@@ -172,12 +172,26 @@ so the whole team gets them, rather than in one person's browser.
   placed both above and below centred text. At 75 or 100 there is nowhere legal
   to put one and the bubble appears frozen. Do not raise it without re-running
   the free-space count.
+- Tests live in `tests/`, committed, and are run against a local
+  `python3 -m http.server` as plain `node tests/<name>.js` — no runner, no
+  build step. They were kept in a temporary directory until it was cleared
+  and took every one of them with it; that is why they are in the repository
+  now. `tests/README.md` says how to run and how to write one. The hashes
+  they assert are the ones recorded here: if a test and this file disagree,
+  one of them is wrong, and which matters more than making the test pass.
 - `social-templates/social-card/` is the **Carousel Builder** now: a workspace
   of many cards around the same single card engine. `app.js` renders the card
   and binds element ids, never a layout, which is why the workspace could be
   built around it without forking it — keep it that way. `carousel.js` owns
   the cards, the rail, the style selector and the toolbar slot, and reaches
   the card only through `window.__card`.
+- Deleting a card is per card, never "the selected one": the trash carries a
+  card id, because the list shifts under those buttons and an index would
+  delete whichever card moved into that slot. Deleting an UNSELECTED card
+  must not call `setState` — the engine holds edits newer than that card's
+  last snapshot and reloading would throw them away. The carousel keeps a
+  floor of one card, and undo holds the removed card until the next card
+  operation rather than for a number of seconds.
 - One engine, one live card. A page can hold exactly one instance of the card
   because it binds ids, so a second card is a second state object, not a
   second renderer: `getState()` / `setState()` swap the whole document in and

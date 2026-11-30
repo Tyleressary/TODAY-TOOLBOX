@@ -31,6 +31,7 @@
   const styleBar = document.getElementById('styleBar');
   const rail = document.getElementById('cardRail');
   const addBtn = document.getElementById('addCard');
+  const undoRow = document.getElementById('railUndo');
   const toolsTitle = document.getElementById('toolsTitle');
   const panels = [...document.querySelectorAll('.tool-panel')];
   const stubNote = document.getElementById('stubNote');
@@ -97,9 +98,17 @@
 
   /* ---------- the rail ---------- */
 
+  // A rail item is a slot holding two controls: the thumbnail, which
+  // selects, and the trash, which deletes. They are siblings rather than
+  // nested because a button cannot live inside a button -- and because the
+  // trash must never select the card it is deleting.
   function renderRail() {
     rail.textContent = '';
     cards.forEach((c, i) => {
+      const slot = document.createElement('div');
+      slot.className = 'card-slot' + (pendingId === c.id ? ' is-confirming' : '');
+      slot.dataset.card = String(c.id);
+
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'card-thumb' + (i === current ? ' active' : '');
@@ -118,8 +127,141 @@
       no.textContent = String(i + 1);
       b.appendChild(no);
       b.addEventListener('click', () => select(i));
-      rail.appendChild(b);
+      slot.appendChild(b);
+
+      // The trash carries the card's id, not its position: the list shifts
+      // under these buttons every time one is used, and an index would then
+      // delete whichever card had moved into that slot.
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'card-del';
+      del.dataset.del = String(c.id);
+      del.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">'
+        + '<path d="M6.5 2.5h3M3 4.5h10M4.75 4.5l.5 8.25h5.5l.5-8.25M6.9 6.6v4.1M9.1 6.6v4.1"'
+        + ' fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>';
+      const only = cards.length <= 1;
+      del.disabled = only;
+      del.title = only ? 'A carousel keeps at least one card' : `Delete card ${i + 1}`;
+      del.setAttribute('aria-label', del.title);
+      del.addEventListener('click', (e) => { e.stopPropagation(); askDelete(c.id); });
+      slot.appendChild(del);
+
+      if (pendingId === c.id) slot.appendChild(confirmBar(c.id, i));
+      rail.appendChild(slot);
     });
+    renderUndo();
+  }
+
+  // Deleting is permanent, so it asks first -- in the rail rather than in a
+  // native confirm(), which blocks the page, cannot be styled and would sit
+  // outside the document a test can drive.
+  function confirmBar(id, i) {
+    const bar = document.createElement('div');
+    bar.className = 'card-confirm';
+    const label = document.createElement('span');
+    label.textContent = `Delete ${i + 1}?`;
+    bar.appendChild(label);
+    const yes = document.createElement('button');
+    yes.type = 'button';
+    yes.className = 'card-confirm-yes';
+    yes.dataset.confirm = String(id);
+    yes.textContent = 'Delete';
+    yes.addEventListener('click', (e) => { e.stopPropagation(); doDelete(id); });
+    bar.appendChild(yes);
+    const no = document.createElement('button');
+    no.type = 'button';
+    no.className = 'card-confirm-no';
+    no.dataset.cancel = String(id);
+    no.setAttribute('aria-label', 'Keep this card');
+    no.textContent = '\u00d7';
+    no.addEventListener('click', (e) => { e.stopPropagation(); cancelDelete(); });
+    bar.appendChild(no);
+    return bar;
+  }
+
+  /* ---------- delete, and taking it back ---------- */
+
+  let pendingId = null;      // the card whose trash has been clicked once
+  let undoCard = null;       // the card that was deleted, and where it was
+
+  function askDelete(id) {
+    if (cards.length <= 1) return;
+    pendingId = id;
+    renderRail();
+  }
+
+  function cancelDelete() {
+    if (pendingId === null) return;
+    pendingId = null;
+    renderRail();
+  }
+
+  function doDelete(id) {
+    const i = cards.findIndex((c) => c.id === id);
+    // One card is the floor. Without it the workspace would have nothing to
+    // render and the carousel would have to be rebuilt from nothing, which
+    // is not something a single click should be able to do.
+    if (i < 0 || cards.length <= 1) return;
+    pendingId = null;
+
+    const wasSelected = i === current;
+    // Only the selected card's state is live in the engine; a card being
+    // deleted from under the selection is already a snapshot.
+    if (!wasSelected) cards[current].state = card.getState();
+    undoCard = { index: i, card: cards[i] };
+    cards.splice(i, 1);
+
+    if (wasSelected) {
+      // The next card takes the deleted one's place -- the one that slid
+      // into this index, or the last card when the end was deleted.
+      current = Math.min(i, cards.length - 1);
+      card.setState(cards[current].state || blank());
+      cards[current].state = card.getState();
+    } else if (current > i) {
+      // The selection did not change card, only index. The engine is left
+      // alone: it holds edits newer than this card's last snapshot, and
+      // reloading would throw them away.
+      current -= 1;
+    }
+    renderRail();
+    syncStyleBar();
+    captureThumb();
+  }
+
+  // Undo puts the card back where it was and selects it, so what came back
+  // is visible rather than merely counted.
+  function undo() {
+    if (!undoCard) return;
+    const { index, card: back } = undoCard;
+    undoCard = null;
+    cards[current].state = card.getState();
+    captureThumb();
+    cards.splice(Math.min(index, cards.length), 0, back);
+    current = Math.min(index, cards.length - 1);
+    card.setState(cards[current].state || blank());
+    cards[current].state = card.getState();
+    renderRail();
+    syncStyleBar();
+    captureThumb();
+  }
+
+  // Offered until the next card operation rather than for a number of
+  // seconds: a timer would make whether you can undo depend on how fast you
+  // read, and would make the test depend on the clock.
+  function renderUndo() {
+    undoRow.textContent = '';
+    if (!undoCard) { undoRow.hidden = true; return; }
+    undoRow.hidden = false;
+    const label = document.createElement('span');
+    label.textContent = `Card ${undoCard.index + 1} deleted`;
+    undoRow.appendChild(label);
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'rail-undo-btn';
+    b.id = 'undoDelete';
+    b.textContent = 'Undo';
+    b.addEventListener('click', undo);
+    undoRow.appendChild(b);
   }
 
   // The live card's thumbnail, taken from the canvas the engine just drew.
@@ -189,6 +331,8 @@
   }
 
   function addCard() {
+    pendingId = null;
+    undoCard = null;
     cards[current].state = card.getState();
     captureThumb();
     cards.push(newCard());
@@ -212,6 +356,17 @@
     syncStyleBar();
     captureThumb();
     addBtn.addEventListener('click', addCard);
+
+    // A confirmation that cannot be walked away from is a trap: Escape and
+    // a click anywhere outside the rail both take it back.
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && pendingId !== null) { e.preventDefault(); cancelDelete(); }
+    });
+    document.addEventListener('pointerdown', (e) => {
+      if (pendingId === null) return;
+      if (e.target.closest && e.target.closest('.card-slot')) return;
+      cancelDelete();
+    });
   }
 
   // The first render needs the fonts; until then the canvas is empty and a
@@ -230,6 +385,13 @@
     select,
     addCard,
     setStyle,
+    askDelete,
+    cancelDelete,
+    deleteCard: doDelete,
+    undo,
+    pendingDelete: () => pendingId,
+    lastDeleted: () => (undoCard ? { index: undoCard.index, id: undoCard.card.id } : null),
+    idAt: (i) => (cards[i] ? cards[i].id : null),
     stateOf: (i) => (cards[i] ? cards[i].state : null),
     thumbOf: (i) => (cards[i] && cards[i].thumb ? cards[i].thumb.toDataURL('image/png') : null),
     capture: captureThumb,

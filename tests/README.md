@@ -1,0 +1,49 @@
+# Tests
+
+Plain Node scripts driving a real Chromium through Playwright. No runner, no
+build step, no config — the same rules as the rest of the toolbox.
+
+They were kept outside the repository until a temporary directory was cleared
+and took every one of them with it. They live here now.
+
+## Running them
+
+Serve the repository and point a script at it:
+
+```sh
+cd /path/to/TODAY-TOOLBOX
+python3 -m http.server 8000 &
+node tests/card-invariants.js
+node tests/card-delete.js
+```
+
+Each script prints a `PASS` or `FAIL` line per check, ends with
+`all checks passed` or `FAILURES: n`, and exits non-zero when anything failed,
+so `node tests/x.js && node tests/y.js` does the obvious thing.
+
+`BASE` overrides the URL if the server is somewhere else:
+
+```sh
+BASE=http://localhost:9000 node tests/card-delete.js
+```
+
+## What is here
+
+- **`card-invariants.js`** — the things that must not move: the default
+  card's canvas pixels and its exported bytes, the workspace fitting on
+  screen at desktop sizes, and the columns stacking below 1040px.
+- **`card-delete.js`** — deleting a card from the rail: confirmation,
+  undo, renumbering, which card is selected afterwards, and the floor of one
+  card.
+
+The hashes these assert, and the reasoning behind them, are recorded in
+`CLAUDE.md` under Repository conventions. A test that disagrees with that file
+is a bug in one of the two — work out which before changing either.
+
+## Writing another one
+
+Drive the page through `window.__card` (the card engine) and
+`window.__carousel` (the workspace), and check what was **rendered** rather
+than what was set: read pixels off the canvas, hash them, measure geometry
+from `getBoundingClientRect`. A test that only reads back the variable it
+just wrote proves nothing.

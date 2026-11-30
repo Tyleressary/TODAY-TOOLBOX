@@ -510,6 +510,31 @@ More tools will be added to the toolbox over time, linked from the home page (`/
   card and a thumbnail is the last frame its card rendered, refreshed from a
   `window.__cardRendered` hook rather than by polling.
 
+  **Deleting a card.** Each thumbnail carries a quiet trash control in its
+  top-right corner — always present rather than appearing on hover, because
+  there is no hover on a touch screen and a control nobody can find is worse
+  than a quiet one. It deletes **that** card: the button carries a card id,
+  not a position, since the list shifts under those buttons every time one is
+  used and an index would delete whichever card had moved into the slot.
+
+  One click asks rather than deletes, with the question sitting on the card
+  it concerns, so there is no doubt which one is about to go; Escape or a
+  click anywhere outside takes it back. A native `confirm()` was not used: it
+  blocks the page, cannot be styled, and sits outside the document a test can
+  drive. After a deletion the rail offers *Undo*, which restores the card at
+  its own position and selects it so what came back is visible. The offer
+  stands until the next add, delete or undo rather than for a number of
+  seconds — a timer would make whether you can undo depend on how fast you
+  read.
+
+  Two rules carry the weight. Deleting an **unselected** card never touches
+  the engine, because the live card holds edits newer than its last snapshot
+  and reloading it would throw them away; deleting the **selected** card
+  hands the slot to the next card along, or to the last one when the end
+  went. And the carousel keeps a floor of one card: with one left the control
+  is disabled and says why, so a single click can never leave the workspace
+  with nothing to render.
+
   **The toolbar is a slot, not a grab-bag.** Each style registers its own
   panel and the selected style mounts one; Headline's panel is the existing
   controls, moved into the column. The other four styles are in the selector
