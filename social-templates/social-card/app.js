@@ -45,6 +45,14 @@
   const BOX_LEFT = (W - BOX_W) / 2;
   const SAFE_TOP = BOX_LEFT;
 
+  // The quote card's measure is WIDER than the headline's, and that is
+  // measured rather than assumed: on the reference card the widest quote line
+  // inks 1024px with no quote mark on it, which a 1000px box cannot hold.
+  // Greedy wrapping reproduces the reference's four lines for any measure in
+  // [1038.1, 1069), so the box is 1040 -- an 80px inset, the roundest number
+  // in that window.
+  const QUOTE_BOX_W = 1040;
+
   // In the original bottom-anchored composition the headline may never cross
   // the card's vertical centre. Top and centre placements deliberately work
   // above it, so there the limit is the top safe margin instead.
@@ -126,6 +134,29 @@
   const EYEBROW = { family: SANS, weight: 900, size: 38, leading: 0.95, tracking: 0.04, wordSpace: 0.240 };
   const DEK = { family: SANS, weight: 500, size: 50, leading: 1.10, tracking: -0.02, wordSpace: 0.200 };
 
+  // The Quote card's three blocks. Sizes are the TODAY type panel's own --
+  // SANS L QUOTE 65/100, SOURCE 38/110, CAPTION 30/110 -- and every one of
+  // them was checked against the supplied reference card, which is 1200x1500
+  // and therefore measured in canvas pixels directly: four quote lines on
+  // baselines 1064 / 1129 / 1194 / 1259, a pitch of exactly 65, so 65px at
+  // leading 1.00; the source's baseline at 1318 with a 25px cap height; the
+  // caption's at 1367 with a 14px x-height; and the lockup at the headline
+  // card's own 1417, untouched.
+  //
+  // The weights are measured too, not eyeballed. Black at tracking 0.04 puts
+  // `FIRST LAST` at 200.8px against the reference's 202, and the caption line
+  // at 464.7 against 463; Bold cannot reach either at any plausible spacing
+  // (197.5 and 456.8 at best). All three are Black, which is also what the
+  // type panel's own samples show. The quote's 0.01 tracking is confirmed the
+  // same way: it reproduces all four reference line widths, 0 tracking is
+  // narrower than the ink actually measures.
+  const QUOTE = { family: SANS, weight: 900, min: 65, max: 90, maxLines: 3, leading: 1.00,
+                  tracking: 0.01, wordSpace: 0.210, boxW: QUOTE_BOX_W };
+  const SOURCE = { family: SANS, weight: 900, size: 38, leading: 1.10,
+                   tracking: 0.04, wordSpace: 0.240, boxW: QUOTE_BOX_W };
+  const CAPTION = { family: SANS, weight: 900, size: 30, leading: 1.10,
+                    tracking: 0.04, wordSpace: 0.240, boxW: QUOTE_BOX_W };
+
   // Two headline styles. The sans one auto-sizes 90..65 under the rule in
   // chooseLayout(); the serif one is pinned at the size its Figma panel
   // specifies, so copy that will not fit warns rather than being resized.
@@ -161,6 +192,24 @@
   };
   let headPristine = true;
 
+  // The reference's own copy, which is what a new Quote card starts from.
+  // The source is stored in its typed case and drawn in caps, the way the
+  // eyebrow is, so the field stays editable as ordinary text.
+  const DEFAULT_QUOTE = {
+    quote: '\u201cAlways use Source Sans 3 Black at 65 point for longer quotes '
+         + 'that need more emphasis and keep text readable across all layouts.\u201d',
+    source: 'First Last',
+    caption: 'Explanatory caption can go here',
+  };
+
+  // Which card this is. The engine stays ONE renderer: a card style chooses a
+  // layout and a set of editable blocks, never a second canvas, a second
+  // overlay or a second export path. Everything under the layout --
+  // background, gradient, logo, colour, contrast note, export -- is shared and
+  // knows nothing about it.
+  let cardStyle = 'headline';
+  const isQuote = () => cardStyle === 'quote';
+
   // Bottom-anchored gaps, measured from the reference.
   // Back-solved from the reference's two most reliable baselines: headline
   // line 4 has no descenders so its ink bottom (1204) is exactly its baseline,
@@ -169,6 +218,15 @@
   const LOGO_WIDTH = 247;          // logo renders 247 x 34
   const GAP_DEK_LOGO = 85.5;       // dek last baseline -> logo top
                                    // (independent of the headline's face)
+
+  // The quote card's stack, baseline to baseline, off the same reference:
+  // the quote's last line to the source 59, the source to the caption 49, and
+  // the lowest visible block to the lockup's top 50. A hidden block hands its
+  // position to the one above it, which is exactly what the headline card does
+  // when the dek is switched off.
+  const GAP_QUOTE_SOURCE = 59;
+  const GAP_SOURCE_CAPTION = 49;
+  const GAP_QUOTE_LOGO = 50;
 
   // Gradient, decomposed from the reference: it begins 47.5% down and reaches
   // the image's own colour pulled 70% toward --gray-600 at the bottom.
@@ -207,6 +265,9 @@
     eyebrow: document.getElementById('edEyebrow'),
     headline: document.getElementById('edHeadline'),
     dek: document.getElementById('edDek'),
+    quote: document.getElementById('edQuote'),
+    source: document.getElementById('edSource'),
+    caption: document.getElementById('edCaption'),
   };
   const fontSelect = document.getElementById('fontSelect');
   const alignXGroup = document.getElementById('alignX');
@@ -244,7 +305,8 @@
   const filenameInput = document.getElementById('filename');
   const downloadBtn = document.getElementById('downloadBtn');
 
-  const shown = { eyebrow: true, dek: true, gradient: true };
+  const shown = { eyebrow: true, dek: true, gradient: true,
+                  quote: true, source: true, caption: true };
   let photo = null; // { img, scaleMultiplier, panX, panY }
   // Two bubble slots. Each is null or a record carrying the same four panel
   // fields as `photo`, so panelImageMetrics() and drawPanelImage() work on a
@@ -294,6 +356,12 @@
 
   function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
 
+  // The measure a style is set in. Only the quote card's blocks differ from
+  // the headline's 1000, and the left edge is derived from the width rather
+  // than stored, so the two can never disagree.
+  function boxW(st) { return st.boxW || BOX_W; }
+  function boxLeft(st) { return (W - boxW(st)) / 2; }
+
   // The editable's own characters, verbatim. The only transformation is
   // mapping our injected line-break newlines back to the single space each
   // one replaced -- that swap is length-preserving, so this is exactly what
@@ -313,6 +381,21 @@
   // still works if the script is missing rather than throwing on blur.
   function smartText(t) {
     return (typeof window.smartPunctuation === 'function') ? window.smartPunctuation(t) : t;
+  }
+
+  // The quote card's own punctuation. A featured quote is set in quotation
+  // marks, so a committed quote that has none is enclosed in them. This runs
+  // exactly where the punctuation tidy-up runs -- on the way out of the field
+  // and again before an export -- and never while typing, so it cannot
+  // disturb the caret or the one-to-one mapping between the overlay's
+  // characters and the canvas's glyphs. The words are untouched; only the
+  // marks around them are added, and deleting them is an ordinary edit.
+  function commitText(el, t) {
+    if (el !== EDIT.quote || !isQuote() || !t.trim()) return t;
+    let out = t;
+    if (!/^[\u201c\u201d"\u2018\u2019']/.test(out)) out = '\u201c' + out;
+    if (!/[\u201c\u201d"\u2018\u2019']$/.test(out)) out += '\u201d';
+    return out;
   }
 
   // Lays each editable box exactly over the type the canvas draws, so the
@@ -389,8 +472,8 @@
     // element's geometry on every keystroke is a way to disturb the caret.
     setStyles(el, {
       textAlign: alignLeft() ? 'left' : 'center',
-      left: `${BOX_LEFT}px`,
-      width: `${BOX_W}px`,
+      left: `${boxLeft(st)}px`,
+      width: `${boxW(st)}px`,
       top: `${top}px`,
       height: `${lineH * count}px`,
       fontFamily: family,
@@ -593,22 +676,23 @@
   // are the style's own, never stretched to fill the measure.
   function drawLine(text, baseline, st, size, left) {
     setStyle(st, size);
+    const bl = boxLeft(st);
     if (CAP.wordSpacing) {
       ctx.textAlign = left ? 'left' : 'center';
-      ctx.fillText(text, left ? BOX_LEFT : CENTRE_X, baseline);
+      ctx.fillText(text, left ? bl : CENTRE_X, baseline);
       return;
     }
     const words = text.split(' ');
     if (words.length === 1) {
       ctx.textAlign = left ? 'left' : 'center';
-      ctx.fillText(text, left ? BOX_LEFT : CENTRE_X, baseline);
+      ctx.fillText(text, left ? bl : CENTRE_X, baseline);
       return;
     }
     const gap = wordAdvance(st, size);
     const total = measureLine(text, st, size);
     setStyle(st, size);
     ctx.textAlign = 'left';
-    let x = left ? BOX_LEFT : CENTRE_X - total / 2;
+    let x = left ? bl : CENTRE_X - total / 2;
     for (let i = 0; i < words.length; i++) {
       ctx.fillText(words[i], x, baseline);
       x += ctx.measureText(words[i]).width + gap;
@@ -892,23 +976,26 @@
     const ws = hasWS ? ctx.wordSpacing : null;
     const left = alignLeft();
     const out = [];
-    const block = (name, lines, baselines, st, size) => {
+    const block = (b) => {
+      const { lines, baselines, st, size } = b;
       if (!baselines || !baselines.length) return;
       const m = metrics(st, size);
-      // layout() reserves a baseline for an empty headline and for a shown
-      // but empty eyebrow or dek, so baselines can outnumber lines.
+      // A layout reserves a baseline for an empty headline or quote, and for
+      // a shown but empty eyebrow, dek, source or caption, so baselines can
+      // outnumber lines.
       for (let i = 0; i < baselines.length; i++) {
         const text = (lines && lines[i]) || '';
         if (!text.trim()) continue;
         const w = measureLine(text, st, size);
-        const x0 = left ? BOX_LEFT : CENTRE_X - w / 2;
-        out.push({ block: name, x0, x1: x0 + w,
+        const x0 = left ? boxLeft(st) : CENTRE_X - w / 2;
+        out.push({ block: b.name, ink: b.ink, x0, x1: x0 + w,
                    y0: baselines[i] - m.ascent, y1: baselines[i] + m.descent });
       }
     };
-    block('eyebrow', l.eyeLines, l.eyeBaselines, EYEBROW, EYEBROW.size);
-    block('headline', l.headLines, l.headBaselines, headStyle(), l.size);
-    block('dek', l.dekLines, l.dekBaselines, DEK, DEK.size);
+    // Whatever this card's layout actually draws, in the order it draws it.
+    // Naming the three headline blocks here is what would have had to be
+    // rewritten for every new card style.
+    for (const b of l.blocks) if (b.visible) block(b);
     if (hasLS) ctx.letterSpacing = ls;
     if (hasWS) ctx.wordSpacing = ws;
     return out;
@@ -1143,12 +1230,145 @@
       for (let i = 0; i < dekBaselines.length; i++) dekBaselines[i] += shiftY;
     }
 
-    return { size, headLines, dekLines, eyeLines, headBaselines, dekBaselines, eyeBaselines,
+    // The same three blocks the card has always drawn, in the same order,
+    // named once so that render(), the overlay, the bubble keep-out and the
+    // contrast note can all stop naming them individually. The arrays are the
+    // ones above, not copies, so the shift that moved the baselines has
+    // already moved these.
+    const blocks = [
+      { name: 'eyebrow', el: EDIT.eyebrow, lines: eyeLines, baselines: eyeBaselines,
+        st: EYEBROW, size: EYEBROW.size, ink: 'eyebrow', visible: shown.eyebrow },
+      { name: 'headline', el: EDIT.headline, lines: headLines, baselines: headBaselines,
+        st: hs, size, ink: 'body', visible: true },
+      { name: 'dek', el: EDIT.dek, lines: dekLines, baselines: dekBaselines,
+        st: DEK, size: DEK.size, ink: 'body', visible: shown.dek },
+    ];
+
+    return { size, blocks, headLines, dekLines, eyeLines, headBaselines, dekBaselines, eyeBaselines,
              logoTop, logoH,
              top: rawTop + shiftY,
              // Pre-shift, so the fit test is about the group's HEIGHT rather
              // than where it was moved to.
              rawTop, bottomInk: bottomInk + shiftY, groupH: bottomInk - rawTop, shiftY };
+  }
+
+  /* ---------- the quote card's layout ---------- */
+
+  // The same bottom-anchored walk as the headline's, with the quote card's
+  // three blocks and its own measured gaps. Each block that is switched off
+  // hands its position to the one above it, so hiding the caption moves the
+  // source down to the caption's clearance rather than leaving a hole.
+  function layoutQuote(size, polish) {
+    const quoteText = shown.quote ? blockText(EDIT.quote) : '';
+    // Uppercased on the way to the canvas, like the eyebrow: the transform is
+    // length-preserving for Latin and the overlay carries the matching CSS,
+    // so the caret offsets stay one-to-one.
+    const sourceText = shown.source ? blockText(EDIT.source).toUpperCase() : '';
+    const captionText = shown.caption ? blockText(EDIT.caption) : '';
+
+    const P = (txt, lines, st, sz) => (polish ? polishLines(txt, lines, st, sz) : lines);
+    const quoteLines = P(quoteText, wrap(quoteText, QUOTE, size, QUOTE_BOX_W), QUOTE, size);
+    const sourceLines = sourceText.trim()
+      ? P(sourceText, wrap(sourceText, SOURCE, SOURCE.size, QUOTE_BOX_W), SOURCE, SOURCE.size) : [];
+    const captionLines = captionText.trim()
+      ? P(captionText, wrap(captionText, CAPTION, CAPTION.size, QUOTE_BOX_W), CAPTION, CAPTION.size) : [];
+
+    const { h: logoH, y0: logoTop } = logoRect();
+
+    // Walk upward from the lockup. `cursor` is where the next block's LAST
+    // baseline goes.
+    let cursor = logoTop - GAP_QUOTE_LOGO;
+
+    const stack = (lines, show, st, gapAbove) => {
+      const baselines = [];
+      if (!lines.length && !show) return baselines;
+      const n = Math.max(1, lines.length);
+      for (let i = n - 1; i >= 0; i--) baselines[i] = cursor - (n - 1 - i) * st.size * st.leading;
+      cursor = baselines[0] - gapAbove;
+      return baselines;
+    };
+
+    const captionBaselines = stack(captionLines, shown.caption, CAPTION, GAP_SOURCE_CAPTION);
+    const sourceBaselines = stack(sourceLines, shown.source, SOURCE, GAP_QUOTE_SOURCE);
+
+    // An empty quote still reserves a line, so there is always somewhere to
+    // click to start typing -- the same rule the headline follows.
+    const quoteBaselines = [];
+    if (shown.quote) {
+      const n = Math.max(1, quoteLines.length);
+      for (let i = n - 1; i >= 0; i--) quoteBaselines[i] = cursor - (n - 1 - i) * size * QUOTE.leading;
+    }
+
+    const blocks = [
+      { name: 'quote', el: EDIT.quote, lines: quoteLines, baselines: quoteBaselines,
+        st: QUOTE, size, ink: 'body', visible: shown.quote },
+      { name: 'source', el: EDIT.source, lines: sourceLines, baselines: sourceBaselines,
+        st: SOURCE, size: SOURCE.size, ink: 'body', visible: shown.source },
+      { name: 'caption', el: EDIT.caption, lines: captionLines, baselines: captionBaselines,
+        st: CAPTION, size: CAPTION.size, ink: 'body', visible: shown.caption },
+    ];
+
+    // Ink top of the topmost line that is actually drawn, and ink bottom of
+    // the lowest, measured the same way the headline layout measures them.
+    const live = blocks.filter((b) => b.visible && b.baselines.length);
+    const first = live[0];
+    const last = live[live.length - 1];
+    let rawTop = H, bottomInk = H;
+    if (first) {
+      setStyle(first.st, first.size);
+      const probe = ctx.measureText(first.lines[0] || 'H');
+      rawTop = first.baselines[0] - (probe.actualBoundingBoxAscent || first.size * 0.75);
+      setStyle(last.st, last.size);
+      const lastProbe = ctx.measureText(last.lines[last.lines.length - 1] || 'Hg');
+      bottomInk = last.baselines[last.baselines.length - 1]
+                + (lastProbe.actualBoundingBoxDescent || last.size * 0.21);
+    }
+
+    return { size, blocks, quoteLines, sourceLines, captionLines,
+             quoteBaselines, sourceBaselines, captionBaselines,
+             logoTop, logoH, top: rawTop, rawTop, bottomInk,
+             groupH: bottomInk - rawTop, shiftY: 0 };
+  }
+
+  // Automatic quote sizing, which is the Quote card's one piece of real
+  // behaviour, and deliberately the same rule as the headline's: the largest
+  // size from 90 down to 65 that reaches at most three lines and keeps the
+  // block in the bottom half of the card. Shrinking fits more words per line,
+  // so the size falls as the copy grows, which is the whole feature.
+  //
+  // The line gate has to be strict to reproduce the design. Without one the
+  // sweep stops at 89, where the reference copy runs to six lines that
+  // technically still clear the half-way mark; at four it stops at 68, a
+  // four-line composition one step too large. At three, copy that cannot
+  // reach three lines anywhere in the range -- the reference's own included
+  // -- falls through to the floor and is set at 65 in four lines, which IS
+  // the reference card. That is exactly how the headline card arrives at its
+  // own four-line reference.
+  //
+  // 65 is the TODAY panel's quote size and a HARD floor: copy that will not
+  // fit on the card even there warns rather than being shrunk further, which
+  // is the call made when this was specified.
+  function chooseQuoteLayout() {
+    const settle = (size, greedy) => {
+      if (!typeset) return greedy;
+      const q = layoutQuote(size, true);
+      for (const k of ['quoteLines', 'sourceLines', 'captionLines']) {
+        if (q[k].length !== greedy[k].length) return greedy;
+      }
+      if (greedy.rawTop >= TOP_LIMIT && q.rawTop < TOP_LIMIT) return greedy;
+      return q;
+    };
+    for (let size = QUOTE.max; size >= QUOTE.min; size--) {
+      const g = layoutQuote(size);
+      if (g.quoteLines.length <= QUOTE.maxLines && g.rawTop >= TOP_LIMIT) {
+        return { ...settle(size, g), overflow: false };
+      }
+    }
+    const floorG = layoutQuote(QUOTE.min);
+    const floor = settle(QUOTE.min, floorG);
+    // Only a quote that will not fit ON THE CARD is a fault worth saying
+    // something about. Crossing the half-way line at 65 is just a long quote.
+    return { ...floor, overflow: floor.rawTop < SAFE_TOP };
   }
 
   // Two conditions make a headline "comfortable": at most three lines, and a
@@ -1161,6 +1381,7 @@
   // than to some larger size with more lines: that keeps the block compact and
   // is what the Figma reference itself is (four lines at 65px).
   function chooseLayout() {
+    if (isQuote()) return chooseQuoteLayout();
     const hs = headStyle();
     // A style pinned to one size is never resized: copy that will not fit
     // above the centre warns instead, which is the whole point of pinning it.
@@ -1325,10 +1546,11 @@
     // Read the backdrop before any type goes on it, or the check would be
     // measuring the type against itself.
     syncInkNote(l);
-    const hs = headStyle();
-    drawLines(l.eyeLines, l.eyeBaselines, EYEBROW, EYEBROW.size, eyebrowResolved());
-    drawLines(l.headLines, l.headBaselines, hs, l.size, ink);
-    drawLines(l.dekLines, l.dekBaselines, DEK, DEK.size, ink);
+    // One loop, in the layout's own order. The eyebrow is the only block that
+    // can carry a colour of its own, and it still resolves at paint time.
+    for (const b of l.blocks) {
+      drawLines(b.lines, b.baselines, b.st, b.size, b.ink === 'eyebrow' ? eyebrowResolved() : ink);
+    }
     // Leave no spacing set on the context for whatever draws next.
     if (CAP.letterSpacing) ctx.letterSpacing = '0px';
     if ('wordSpacing' in ctx) ctx.wordSpacing = '0px';
@@ -1563,14 +1785,22 @@
 
   function syncEditables(l) {
     syncScale();
-    const hs = headStyle();
-    placeEditable(EDIT.eyebrow, l.eyeLines, l.eyeBaselines, EYEBROW, EYEBROW.size, shown.eyebrow);
-    placeEditable(EDIT.headline, l.headLines, l.headBaselines, hs, l.size, true);
-    placeEditable(EDIT.dek, l.dekLines, l.dekBaselines, DEK, DEK.size, shown.dek);
+    // A block that belongs to the other card style is not merely empty, it is
+    // not on this card at all: hide its box or it would sit over the canvas
+    // catching clicks meant for the type that IS drawn.
+    for (const el of Object.values(EDIT)) {
+      if (el && !l.blocks.some((b) => b.el === el)) el.hidden = true;
+    }
+    for (const b of l.blocks) placeEditable(b.el, b.lines, b.baselines, b.st, b.size, b.visible);
   }
 
   function reportSize(l) {
-    if (l.overflow) {
+    if (l.overflow && isQuote()) {
+      sizeNote.className = 'size-note is-warning';
+      sizeNote.textContent = `Quote is too long — it will not fit on the card even at `
+        + `${QUOTE.min}px, which is the TODAY quote size and the smallest this card sets. `
+        + 'Shorten the quote, or hide the caption.';
+    } else if (l.overflow) {
       sizeNote.className = 'size-note is-warning';
       const hs = headStyle();
       const where = align.v === 'original' ? 'above the centre line' : 'inside the text area';
@@ -1971,7 +2201,7 @@
     const mean = (want) => {
       let r = 0, g = 0, b = 0, n = 0;
       for (const box of boxes) {
-        if (!want(box.block)) continue;
+        if (!want(box)) continue;
         const x0 = Math.max(0, Math.floor(box.x0 / W * 60)), x1 = Math.min(59, Math.ceil(box.x1 / W * 60));
         const y0 = Math.max(0, Math.floor(box.y0 / H * 75)), y1 = Math.min(74, Math.ceil(box.y1 / H * 75));
         for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
@@ -1982,9 +2212,10 @@
       return n ? [r / n, g / n, b / n] : null;
     };
     const out = [];
-    const body = mean((k) => k === 'headline' || k === 'dek');
-    if (body) out.push({ what: 'body', label: 'The headline', ratio: contrast(hexRGB(ink), body) });
-    const eye = mean((k) => k === 'eyebrow');
+    const body = mean((b) => b.ink === 'body');
+    if (body) out.push({ what: 'body', label: isQuote() ? 'The quote' : 'The headline',
+                         ratio: contrast(hexRGB(ink), body) });
+    const eye = mean((b) => b.ink === 'eyebrow');
     if (eye) out.push({ what: 'eyebrow', label: 'The eyebrow', ratio: contrast(hexRGB(eyebrowResolved()), eye) });
     if (!out.length) return null;
     out.sort((a, b2) => a.ratio - b2.ratio);
@@ -2232,6 +2463,26 @@
     render();
   });
 
+  // The quote card's Show group. Same shape as the headline's, one per block.
+  const QUOTE_TOGGLES = [
+    ['quoteToggle', 'quote'],
+    ['sourceToggle', 'source'],
+    ['captionToggle', 'caption'],
+  ].map(([id, key]) => [document.getElementById(id), key]);
+
+  QUOTE_TOGGLES.forEach(([el, key]) => {
+    if (!el) return;
+    el.addEventListener('change', () => {
+      shown[key] = el.checked;
+      if (shown[key] && EDIT[key]) EDIT[key].focus();
+      render();
+    });
+  });
+
+  function syncQuoteToggles() {
+    QUOTE_TOGGLES.forEach(([el, key]) => { if (el) el.checked = shown[key]; });
+  }
+
   // Typing never rewrites the editable's own content, so the caret is never
   // disturbed; render only reads from it and repaints the canvas beneath.
   // Once the headline has been typed into, it is the user's copy.
@@ -2244,7 +2495,7 @@
       stage.classList.remove('is-editing');
       // Commit: while focused the canvas shows exactly what was typed, so the
       // caret can track it. Tidy the stray whitespace once, on the way out.
-      const tidy = smartText(readEditable(el));
+      const tidy = commitText(el, smartText(readEditable(el)));
       if (blockText(el).trim() !== '' && el.textContent.replace(/\n/g, ' ') !== tidy) {
         el.textContent = tidy;
       }
@@ -2329,7 +2580,7 @@
     // is both correct and still identical to the preview.
     let dirty = false;
     Object.values(EDIT).forEach((el) => {
-      const tidy = smartText(readEditable(el));
+      const tidy = commitText(el, smartText(readEditable(el)));
       if (blockText(el).trim() !== '' && blockText(el) !== tidy) { el.textContent = tidy; dirty = true; }
     });
     if (dirty) render();
@@ -2375,6 +2626,10 @@
   function blockStyle(el) {
     if (el === EDIT.eyebrow) return [EYEBROW, EYEBROW.size];
     if (el === EDIT.dek) return [DEK, DEK.size];
+    if (el === EDIT.source) return [SOURCE, SOURCE.size];
+    if (el === EDIT.caption) return [CAPTION, CAPTION.size];
+    // The quote's size is whatever the automatic pass settled on this frame.
+    if (el === EDIT.quote) return [QUOTE, lastLayout ? lastLayout.size : QUOTE.min];
     return [headStyle(), lastLayout ? lastLayout.size : headStyle().min];
   }
 
@@ -2408,9 +2663,12 @@
   function wireProofreading() {
     if (!window.proofreadUI || !window.proofreader) return;
     const blocks = [
-      ['eyebrow', EDIT.eyebrow, 'display', () => !shown.eyebrow],
-      ['headline', EDIT.headline, 'display', () => false],
-      ['dek', EDIT.dek, 'prose', () => !shown.dek],
+      ['eyebrow', EDIT.eyebrow, 'display', () => isQuote() || !shown.eyebrow],
+      ['headline', EDIT.headline, 'display', () => isQuote()],
+      ['dek', EDIT.dek, 'prose', () => isQuote() || !shown.dek],
+      ['quote', EDIT.quote, 'display', () => !isQuote() || !shown.quote],
+      ['source', EDIT.source, 'display', () => !isQuote() || !shown.source],
+      ['caption', EDIT.caption, 'prose', () => !isQuote() || !shown.caption],
     ];
     for (const [name, el, register, hidden] of blocks) {
       window.proofreadUI.attach({
@@ -2431,16 +2689,55 @@
   // card and swap them through the single live engine. Images are kept as
   // the decoded Image objects they already are -- nothing is re-encoded, so
   // a round trip through here cannot cost a card any quality.
+  // The document a new card starts from: the engine's own start-up state,
+  // snapshotted once, with everything that belongs to one particular card --
+  // its photo, its bubbles, a picked colour, its file name -- cleared. It
+  // lives here, beside getState(), so that a field added to the card joins it
+  // automatically instead of having to be remembered in a second list kept
+  // somewhere else.
+  let pristineDoc = null;
+  function blankDoc(style) {
+    const base = pristineDoc || getState();
+    return {
+      ...base,
+      cardStyle: style === 'quote' ? 'quote' : 'headline',
+      text: { ...base.text },
+      align: { ...base.align },
+      shown: { ...base.shown },
+      grad: { ...base.grad },
+      pickedColour: null, photo: null, bubbles: [null, null], filename: '',
+    };
+  }
+
+  // Switching the LIVE card's style. Cards are never converted by the
+  // workspace -- a style button makes a new card -- so this exists for
+  // setState()'s benefit and for the suite.
+  function setCardStyle(key) {
+    const next = key === 'quote' ? 'quote' : 'headline';
+    if (next === cardStyle) return;
+    cardStyle = next;
+    // A quote card is bottom-anchored, the way the reference is, and offers
+    // no Place control; the gradient is derived from Place, so a stale value
+    // here would put the scrim against the wrong edge.
+    if (isQuote()) align.v = 'original';
+    syncGradientEnabled();
+    render();
+  }
+
   function panelState(p) {
     return p ? { img: p.img, scaleMultiplier: p.scaleMultiplier, panX: p.panX, panY: p.panY } : null;
   }
 
   function getState() {
     return {
+      cardStyle,
       text: {
         eyebrow: EDIT.eyebrow.textContent,
         headline: EDIT.headline.textContent,
         dek: EDIT.dek.textContent,
+        quote: EDIT.quote.textContent,
+        source: EDIT.source.textContent,
+        caption: EDIT.caption.textContent,
       },
       headPristine,
       headKey,
@@ -2460,9 +2757,13 @@
 
   function setState(st) {
     if (!st) return;
+    cardStyle = st.cardStyle === 'quote' ? 'quote' : 'headline';
     EDIT.eyebrow.textContent = st.text.eyebrow;
     EDIT.headline.textContent = st.text.headline;
     EDIT.dek.textContent = st.text.dek;
+    EDIT.quote.textContent = st.text.quote || '';
+    EDIT.source.textContent = st.text.source || '';
+    EDIT.caption.textContent = st.text.caption || '';
     headPristine = !!st.headPristine;
     headKey = st.headKey in HEAD_STYLES ? st.headKey : 'sans';
     fontSelect.value = headKey;
@@ -2480,6 +2781,7 @@
     eyebrowToggle.checked = shown.eyebrow;
     dekToggle.checked = shown.dek;
     gradToggle.checked = shown.gradient;
+    syncQuoteToggles();
     Object.assign(grad, st.grad);
     strengthRange.value = String(grad.strength);
     heightRange.value = String(grad.height);
@@ -2517,12 +2819,15 @@
   window.__card = {
     getState,
     setState,
+    blankDoc,
+    cardStyle: () => cardStyle,
+    setCardStyle,
     layout: chooseLayout, grad, gradientColour, sampleAt,
     picked: () => (pickedColour ? pickedColour.slice() : null),
     picking: () => picking,
     headStyle: () => ({ ...headStyle(), key: headKey }),
     shown,
-    styles: { EYEBROW, DEK, HEAD_STYLES },
+    styles: { EYEBROW, DEK, HEAD_STYLES, QUOTE, SOURCE, CAPTION },
     pristine: () => headPristine,
     align,
     setAlign: (h, v) => { if (h) align.h = h; if (v) align.v = v; syncGradientEnabled(); render(); },
@@ -2534,7 +2839,8 @@
     },
     typeset: () => typeset,
     polishLines, blockText, lineFault, isolatedCount, raggedness, endsPhrase, TYPESET,
-    geom: { W, H, BOX_W, BOX_LEFT, SAFE_TOP, TOP_LIMIT, CENTRE_X,
+    geom: { W, H, BOX_W, BOX_LEFT, QUOTE_BOX_W, SAFE_TOP, TOP_LIMIT, CENTRE_X,
+            GAP_QUOTE_SOURCE, GAP_SOURCE_CAPTION, GAP_QUOTE_LOGO,
             BUBBLE_D, BUBBLE_R, BUBBLE_RING, BUBBLE_EDGE, BUBBLE_CLEAR, BUBBLE_GAP },
     // Bubbles. addBubble resolves after decode and render, because a file
     // dialog cannot be driven headlessly.
@@ -2601,4 +2907,8 @@
   buildBubbleControls();
   wireProofreading();
   render();
+  // Taken after the page's own markup has been read into the card and before
+  // anything can have been typed: this is the template every new card starts
+  // from, whichever style it is.
+  pristineDoc = getState();
 })();

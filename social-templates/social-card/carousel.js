@@ -22,7 +22,7 @@
   // waiting for rather than pretending to work.
   const STYLES = [
     { key: 'headline', name: 'Headline', ready: true },
-    { key: 'quote', name: 'Quote', ready: false, phase: 'Phase 3' },
+    { key: 'quote', name: 'Quote', ready: true },
     { key: 'text', name: 'Text', ready: false, phase: 'Phase 3' },
     { key: 'listicle', name: 'Listicle', ready: false, phase: 'Phase 3' },
     { key: 'meme', name: 'Meme', ready: false, phase: 'Phase 3' },
@@ -82,23 +82,29 @@
     });
     const st = STYLES.find((x) => x.key === key) || STYLES[0];
     toolsTitle.textContent = `${st.name} controls`;
-    panels.forEach((p) => { p.hidden = p.dataset.style !== (st.ready ? st.key : 'stub'); });
+    // Two panels are on screen for a working style: the shared controls --
+    // image, logo, gradient, colour, alignment, which belong to the card
+    // rather than to its style -- and that style's own. A style with no
+    // layout yet shows the stub instead of both.
+    panels.forEach((p) => {
+      const k = p.dataset.style;
+      p.hidden = st.ready ? (k !== st.key && k !== 'shared') : k !== 'stub';
+    });
     if (!st.ready) {
       stubNote.textContent = `${st.name} cards and their controls arrive in ${st.phase}. `
         + 'The workspace is built around all five styles, so nothing here moves when they land.';
     }
   }
 
+  // A style button ALWAYS makes a card. It never converts the selected one:
+  // a quote card and a headline card do not hold the same copy, so changing
+  // a card's style in place would either throw work away or leave fields
+  // behind that the new layout cannot show. Choosing a style is therefore how
+  // you start a card -- from the empty state and from any other card alike.
   function setStyle(key) {
     const st = STYLES.find((x) => x.key === key);
     if (!st || !st.ready) return;
-    // With no cards, choosing a style is how you start one -- "ready for me
-    // to select a card style and start creating a new card".
-    if (isEmpty()) { addCard(key); return; }
-    if (cards[current].style === key) return;
-    cards[current].style = key;
-    syncStyleBar();
-    renderRail();
+    addCard(key);
   }
 
   /* ---------- the rail ---------- */
@@ -230,7 +236,7 @@
       // The next card takes the deleted one's place -- the one that slid
       // into this index, or the last card when the end was deleted.
       current = Math.min(i, cards.length - 1);
-      card.setState(cards[current].state || blank());
+      card.setState(cards[current].state || blank(cards[current].style));
       cards[current].state = card.getState();
     } else if (current > i) {
       // The selection did not change card, only index. The engine is left
@@ -258,7 +264,7 @@
     }
     cards.splice(Math.min(index, cards.length), 0, back);
     current = Math.min(index, cards.length - 1);
-    card.setState(cards[current].state || blank());
+    card.setState(cards[current].state || blank(cards[current].style));
     cards[current].state = card.getState();
     renderRail();
     syncStyleBar();
@@ -326,7 +332,7 @@
     if (i === current || !cards[i]) return;
     if (!cards[current]) {            // coming out of the empty state
       current = i;
-      card.setState(cards[current].state || blank());
+      card.setState(cards[current].state || blank(cards[current].style));
       renderRail();
       syncStyleBar();
       captureThumb();
@@ -337,35 +343,30 @@
     captureThumb();
     cards[current].state = card.getState();
     current = i;
-    card.setState(cards[current].state || blank());
+    card.setState(cards[current].state || blank(cards[current].style));
     cards[current].state = card.getState();
     renderRail();
     syncStyleBar();
     captureThumb();
   }
 
-  // A new card starts from the card the engine starts from, not from a copy
-  // of the one being edited: adding a card must not inherit someone else's
-  // photo or headline.
-  let pristine = null;
-  function blank() {
-    const p = pristine;
-    return {
-      text: { ...p.text }, headPristine: p.headPristine, headKey: p.headKey,
-      align: { ...p.align }, typeset: p.typeset, ink: p.ink, eyebrowInk: p.eyebrowInk,
-      logoKey: p.logoKey, shown: { ...p.shown }, grad: { ...p.grad },
-      pickedColour: null, photo: null, bubbles: [null, null], filename: '',
-    };
+  // A new card starts from the document the ENGINE starts from, not from a
+  // copy of the one being edited: adding a card must not inherit someone
+  // else's photo or headline. The engine owns that template -- it is the one
+  // place that knows every field a card has, so a field added to the card
+  // joins this automatically instead of having to be listed again here.
+  function blank(style) {
+    return card.blankDoc(style || 'headline');
   }
 
-  // The blank template: the same reset as a new card, with the three text
-  // fields cleared so the placeholders show through. One function, so no
-  // field can be remembered in one path and forgotten in another -- "no
-  // text, images, logo settings or formatting from the deleted card" is a
-  // single statement here rather than a list to keep in step.
+  // The blank template: the same reset as a new card, with every text field
+  // cleared so the placeholders show through. One function, so no field can
+  // be remembered in one path and forgotten in another -- "no text, images,
+  // logo settings or formatting from the deleted card" is a single statement
+  // here rather than a list to keep in step.
   function emptyDoc() {
-    const b = blank();
-    b.text = { eyebrow: '', headline: '', dek: '' };
+    const b = blank('headline');
+    Object.keys(b.text).forEach((k) => { b.text[k] = ''; });
     b.headPristine = true;
     return b;
   }
@@ -381,7 +382,7 @@
     }
     cards.push(newCard(typeof style === 'string' ? style : undefined));
     current = cards.length - 1;
-    card.setState(blank());
+    card.setState(blank(cards[current].style));
     cards[current].state = card.getState();
     renderRail();
     syncStyleBar();
@@ -406,7 +407,6 @@
   /* ---------- start ---------- */
 
   function start() {
-    pristine = card.getState();
     cards = [newCard()];
     cards[0].state = card.getState();
     current = 0;
@@ -416,7 +416,7 @@
     captureThumb();
     addBtn.addEventListener('click', addCard);
 
-    ['edEyebrow', 'edHeadline', 'edDek'].forEach((id) => {
+    ['edEyebrow', 'edHeadline', 'edDek', 'edQuote', 'edSource', 'edCaption'].forEach((id) => {
       const el = document.getElementById(id);
       if (el) el.addEventListener('input', adoptIfEmpty);
     });
@@ -456,6 +456,7 @@
     pendingDelete: () => pendingId,
     isEmpty,
     emptyDoc,
+    styleOf: (i) => (cards[i] ? cards[i].style : null),
     lastDeleted: () => (undoCard ? { index: undoCard.index, id: undoCard.card.id } : null),
     idAt: (i) => (cards[i] ? cards[i].id : null),
     stateOf: (i) => (cards[i] ? cards[i].state : null),

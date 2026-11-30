@@ -565,6 +565,60 @@ More tools will be added to the toolbox over time, linked from the home page (`/
   disabled with the phase that brings them, rather than faked with a
   placeholder layout that would be thrown away.
 
+  **The Quote card.** The second working style, and a second *layout* rather
+  than a second engine: `cardStyle` chooses which blocks a card has, every
+  layout returns the list of blocks it draws, and `render()`, the overlay, the
+  bubble keep-out and the contrast note all walk that list instead of naming
+  eyebrow, headline and dek. The default headline card still hashes
+  `a14fcf56d18e9ea3` and exports `dadee5dc637029f2`, which is what says the
+  refactor cost it nothing.
+
+  Its geometry is measured off the supplied reference, not estimated. That
+  file is 1200×1500, so its pixels are canvas pixels: the four quote lines sit
+  on baselines 1064 / 1129 / 1194 / 1259 — a pitch of **exactly 65**, which
+  confirms the type panel's `SANS L QUOTE 65/100` — the source on 1318, the
+  caption on 1367 and the lockup at 1417, the headline card's own. The measure
+  is **1040**, not the headline's 1000: the widest reference line inks 1024px
+  with no quote mark on it. The weights were measured the same way — Black at
+  tracking 0.04 puts `FIRST LAST` at 200.8px against the reference's 202 and
+  the caption line at 464.7 against 463, where Bold reaches 197.5 and 456.8 at
+  best — so all three blocks are Black, which is what the type panel's own
+  samples show.
+
+  **The quote sizes itself, by the headline's rule.** The largest size from 90
+  down to 65 that reaches at most three lines and keeps the block below the
+  card's centre. The line gate is what makes it reproduce the design: with no
+  gate the sweep stops at 89, where the reference copy runs to six lines that
+  technically still clear the half-way mark; at a four-line gate it stops at
+  68. At three, copy that cannot reach three lines anywhere in the range — the
+  reference's own included — falls through to the floor and is set at 65 in
+  four lines, which *is* the reference card, exactly as the headline arrives
+  at its own four-line reference. 65 is a hard floor: a quote too long for the
+  card warns rather than shrinking further. The source and the caption keep
+  38 and 30 at every quote size, and hiding the caption drops the source into
+  its clearance above the lockup rather than leaving a hole.
+
+  A featured quote is set in quotation marks, so one committed without them is
+  enclosed in them — on blur and before an export, where the punctuation
+  tidy-up already runs, never while typing, because adding characters mid-edit
+  would break the map between the overlay's offsets and the canvas's glyphs.
+
+  The quote toolbar is the shared controls — image, logo, gradient, type
+  colour, alignment — plus its own three switches. No eyebrow, no dek, no
+  eyebrow colour, no font menu, and no Place: the gradient is derived from
+  Place and the quote composition is the bottom-anchored one. Shared controls
+  live in a panel of their own, above the style's, so that every style reaches
+  the engine's single set of element ids instead of a second Logo control
+  being wired beside the first.
+
+  **A style button adds a card.** It never converts the selected one: a quote
+  card and a headline card do not hold the same copy, so changing a card's
+  style in place would either throw work away or leave fields behind that the
+  new layout cannot show. The template a new card starts from now comes from
+  the engine, `blankDoc(style)`, rather than from a list of fields the
+  workspace kept — that list is exactly what goes stale when a field is added
+  to a card.
+
   **The toolbar fits beside the card.** It held 840px of controls in 630px of
   column at 1440×900, so Bubbles and the swatches sat below the fold. Two
   measurements decided the fix: **209 of those 840 pixels were spacing** — a

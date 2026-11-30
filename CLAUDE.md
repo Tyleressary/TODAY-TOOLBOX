@@ -246,3 +246,57 @@ so the whole team gets them, rather than in one person's browser.
   The photo is also drawn in one pass from the decoded original: a step-down
   pre-pass sounds like a sharpening measure and is the opposite, costing
   contrast below Nyquist (0.93 → 0.89 at a 6.5px period).
+- The Quote card is a second LAYOUT in the one engine, not a second engine.
+  `cardStyle` selects a layout and a set of editable blocks; every layout
+  returns a `blocks` array and `render()`, the overlay, the bubble keep-out
+  and the contrast note iterate that rather than naming eyebrow, headline and
+  dek. A third style is a third layout and nothing else. The default headline
+  card's hashes above are what says the refactor kept its pixels.
+- The Quote card's geometry is measured off the supplied reference, which is
+  1200x1500 and therefore in canvas pixels: quote baselines 1064 / 1129 /
+  1194 / 1259 — a pitch of exactly 65, so 65px at leading 1.00 — source 1318,
+  caption 1367, lockup 1417, i.e. the headline card's own lockup. Gaps are
+  59 quote-to-source, 49 source-to-caption and 50 from the lowest visible
+  block to the lockup's top; a hidden block hands its place to the one above
+  it, as the dek does. The measure is 1040, NOT the headline's 1000: the
+  reference's widest line inks 1024px with no quote mark on it, and greedy
+  wrapping reproduces its four lines for any measure in [1038.1, 1069).
+  All three blocks are Black — measured, not eyeballed: at tracking 0.04
+  Black puts `FIRST LAST` at 200.8px against the reference's 202 and the
+  caption line at 464.7 against 463, where Bold cannot reach either (197.5
+  and 456.8 at best).
+- Quote auto-sizing is the headline's rule with the headline's numbers: the
+  largest size from 90 down to 65 that reaches AT MOST THREE lines and keeps
+  the block below the card's vertical centre. The three-line gate is load
+  bearing. With no line gate the sweep stops at 89, where the reference copy
+  runs to six lines; at four lines it stops at 68. At three, copy that cannot
+  reach three lines anywhere in the range — the reference's own included —
+  falls through to the floor and is set at 65 in four lines, which IS the
+  reference card. 65 is a HARD floor: copy that will not fit on the card even
+  there warns and is not shrunk further. The source (38) and the caption (30)
+  never move with it.
+- A featured quote is set in quotation marks, so a committed quote without
+  them is enclosed in them — at the two points the punctuation tidy-up runs,
+  on blur and before an export, never while typing, because adding characters
+  mid-edit would break the one-to-one map between the overlay's offsets and
+  the canvas's glyphs. The words are untouched; deleting the marks is an
+  ordinary edit.
+- A quote card is bottom-anchored and has no Place control: the gradient is
+  derived from Place, and the reference composition is the bottom one. It has
+  no Font control either — Source Sans 3 is the only family a quote is set in
+  — and no eyebrow, dek or eyebrow colour. It DOES get the background image,
+  because the reference is type over a photograph. Bubbles stay headline-only.
+- The toolbar is two stacked panels: the shared controls (image, logo,
+  gradient and its colour, type colour, alignment) and the selected style's
+  own. Shared is where it is so that every style reaches the engine's single
+  set of element ids — a second Logo or Gradient control would be a second
+  binding to keep in step. The suite counts the groups in panels that are not
+  hidden, which is twelve on a headline card.
+- A style button ALWAYS adds a card and never converts the selected one. A
+  quote card and a headline card do not hold the same copy, so converting in
+  place would either throw work away or leave fields the new layout cannot
+  show. This replaces Phase 1's "change the selected card's style".
+- The template a new card starts from lives in the engine — `blankDoc(style)`,
+  built from a snapshot of the start-up document — not in the workspace. The
+  workspace used to enumerate the fields it copied, which is exactly the list
+  that goes stale when a field is added to `getState()`.

@@ -545,6 +545,20 @@
   margin: 0;
 }
 
+/* The shared controls and the selected style's own are two panels but one
+   surface: the second drops its top padding, so stacking them costs the
+   column nothing beyond the 10px that already separates the rows. */
+.card-tools .layout-panel + .layout-panel { padding-top: 0; }
+
+/* The quote card's one line of explanation -- what the automatic sizing
+   does -- rather than a control for a thing that has no setting. */
+.card-tools .panel-note {
+  margin: 2px 0 0;
+  font-size: var(--text-xs);
+  line-height: 1.45;
+  color: var(--text-dim);
+}
+
 .tool-panel[hidden] { display: none; }
 
 /* Narrow windows and phones. Three columns need about 1040px before the
@@ -866,6 +880,10 @@
 /* The canvas uppercases the eyebrow, so the overlay must too, or the two
    measure different glyphs and the caret drifts from the text. */
 #edEyebrow { text-transform: uppercase; }
+/* The source is drawn in caps, like the eyebrow, and the overlay has to
+   carry the same transform or the caret would sit over different glyphs
+   than the canvas draws. */
+#edSource { text-transform: uppercase; }
 
 /* ---------- image bubbles ---------- */
 

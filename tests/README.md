@@ -15,6 +15,7 @@ cd /path/to/TODAY-TOOLBOX
 python3 -m http.server 8000 &
 node tests/card-invariants.js
 node tests/card-delete.js
+node tests/card-quote.js
 ```
 
 Each script prints a `PASS` or `FAIL` line per check, ends with
@@ -35,6 +36,11 @@ BASE=http://localhost:9000 node tests/card-delete.js
 - **`card-delete.js`** — deleting a card from the rail: confirmation,
   undo, renumbering, which card is selected afterwards, and the floor of one
   card.
+- **`card-quote.js`** — the Quote card: the reference composition read off the
+  rendered canvas, the automatic sizing from a short quote to one too long for
+  the card, a long source, no caption, the quotation marks added on commit,
+  the toolbar it gets and the one it does not, and four cards of two styles in
+  one carousel each keeping its own work.
 
 The hashes these assert, and the reasoning behind them, are recorded in
 `CLAUDE.md` under Repository conventions. A test that disagrees with that file

@@ -1,0 +1,309 @@
+// The Quote card: its composition, its automatic sizing, and its life
+// alongside Headline cards in one carousel.
+//
+// The geometry asserted here is the supplied reference card's own, measured
+// off that file at 1200x1500 -- quote baselines 1064 / 1129 / 1194 / 1259 (a
+// pitch of exactly 65), the source at 1318, the caption at 1367 and the
+// lockup at 1417. Where it can, this reads the CANVAS rather than the
+// layout object: a band of white ink on the rendered pixels is the thing a
+// reader actually sees.
+const { chromium } = require('playwright');
+
+const BASE = process.env.BASE || 'http://localhost:8000';
+const URL = `${BASE}/social-templates/social-card/index.html`;
+
+let fails = 0;
+const ok = (c, m) => { console.log((c ? '  PASS  ' : '  FAIL  ') + m); if (!c) fails++; };
+const near = (a, b, tol = 1) => Math.abs(a - b) <= tol;
+
+const REF = '“Always use Source Sans 3 Black at 65 point for longer quotes that '
+          + 'need more emphasis and keep text readable across all layouts.”';
+const SHORT = '“We did it.”';
+const MEDIUM = '“This is the kind of quote that runs to a couple of lines on the card.”';
+const LONG = '“The storm came through just after midnight and by morning the whole street '
+           + 'had changed, every tree down, every porch light out, and the neighbours were '
+           + 'already outside with chainsaws and coffee for anyone who needed either.”';
+const ABSURD = 'The quick brown fox jumps over the lazy dog. '.repeat(14);
+
+(async () => {
+  const br = await chromium.launch();
+  const page = await (await br.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+  const errs = [];
+  page.on('pageerror', (e) => errs.push('JS: ' + e.message));
+  page.on('console', (m) => { if (m.type() === 'error') errs.push('CON: ' + m.text()); });
+  await page.goto(URL, { waitUntil: 'networkidle' });
+  await page.waitForFunction(() => window.__card && window.__card.layout().headBaselines.length);
+  await page.waitForTimeout(900);
+
+  // Bands of white ink on the rendered canvas, the same scan the reference
+  // card was measured with.
+  await page.evaluate(() => {
+    window.__bands = () => {
+      const d = document.getElementById('canvas').getContext('2d').getImageData(0, 0, 1200, 1500).data;
+      const out = [];
+      let cur = null;
+      for (let y = 0; y < 1500; y++) {
+        let n = 0, x0 = 1200, x1 = 0;
+        for (let x = 0; x < 1200; x++) {
+          const i = (y * 1200 + x) * 4;
+          if (d[i] > 242 && d[i + 1] > 242 && d[i + 2] > 242) { n++; if (x < x0) x0 = x; if (x > x1) x1 = x; }
+        }
+        if (n >= 3) {
+          if (!cur) cur = { y0: y, y1: y, x0, x1 };
+          else { cur.y1 = y; cur.x0 = Math.min(cur.x0, x0); cur.x1 = Math.max(cur.x1, x1); }
+        } else if (cur && y - cur.y1 > 2) { out.push(cur); cur = null; }
+      }
+      if (cur) out.push(cur);
+      return out;
+    };
+    window.__setQuote = async (t) => {
+      const el = document.getElementById('edQuote');
+      el.textContent = t;
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      await new Promise((r) => setTimeout(r, 260));
+      const l = window.__card.layout();
+      return {
+        size: l.size, lines: l.quoteLines.length, over: !!l.overflow,
+        top: Math.round(l.rawTop),
+        source: l.sourceBaselines[0], caption: l.captionBaselines[0],
+        sourceSize: l.blocks.find((b) => b.name === 'source').size,
+        captionSize: l.blocks.find((b) => b.name === 'caption').size,
+        logoTop: l.logoTop,
+        note: document.getElementById('sizeNote').textContent,
+      };
+    };
+  });
+
+  // ---- a quote card is created, not converted
+  const made = await page.evaluate(async () => {
+    const before = { count: window.__carousel.count(),
+                     text: document.getElementById('edHeadline').textContent };
+    window.__carousel.setStyle('quote');
+    await new Promise((r) => setTimeout(r, 500));
+    return { before, after: window.__carousel.count(),
+             styles: [0, 1].map((i) => window.__carousel.styleOf(i)),
+             card1Head: window.__carousel.stateOf(0).text.headline,
+             live: window.__card.cardStyle(),
+             title: document.getElementById('toolsTitle').textContent };
+  });
+  ok(made.after === made.before.count + 1 && made.styles[0] === 'headline' && made.styles[1] === 'quote',
+     `choosing Quote adds a card rather than converting one -> ${JSON.stringify(made.styles)}`);
+  ok(made.card1Head.replace(/\s+/g, ' ').trim() === made.before.text.replace(/\s+/g, ' ').trim(),
+     'and card 1 keeps its own headline, untouched');
+  ok(made.live === 'quote' && made.title === 'Quote controls',
+     `the toolbar switches with it -> "${made.title}"`);
+
+  // ---- the reference composition, off the rendered pixels
+  const ref = await page.evaluate(async (t) => {
+    const r = await window.__setQuote(t);
+    r.bands = window.__bands().filter((b) => b.y0 > 950);
+    return r;
+  }, REF);
+  const b = ref.bands;
+  ok(ref.size === 65 && ref.lines === 4,
+     `the reference copy sets itself at 65px in four lines -> ${ref.size}px, ${ref.lines} lines`);
+  ok(b.length === 7, `seven bands of ink on the canvas: four quote lines, source, caption, lockup -> ${b.length}`);
+  // Baselines are the reference's; the scan reads ink bottoms, which sit a
+  // descender below them, so the quote lines are checked on their pitch and
+  // their measured extents instead.
+  const pitch = b.slice(0, 4).map((r, i, a) => (i ? r.y0 - a[i - 1].y0 : 0)).slice(1);
+  ok(pitch.every((p) => near(p, 65, 2)), `the four lines are 65px apart -> ${JSON.stringify(pitch)}`);
+  ok(near(b[0].y0, 1019, 2) && near(b[3].y1, 1270, 2),
+     `the block sits where the reference's does (ink ${b[0].y0}..${b[3].y1} against 1020..1271)`);
+  ok(near(b[0].x0, 85, 2) && near(b[0].x1, 1116, 2),
+     `and spans the reference's measure (${b[0].x0}..${b[0].x1} against 85..1116)`);
+  ok(near(b[4].y1, 1317, 2) && near(b[5].y1, 1372, 2) && near(b[6].y0, 1418, 1),
+     `source, caption and lockup land on 1318 / 1367 / 1417 -> ${b[4].y1} / ${b[5].y1} / ${b[6].y0}`);
+  ok(b.every((r) => near((r.x0 + r.x1) / 2, 600, 2)), 'every block is centred on the card');
+
+  // ---- automatic sizing
+  const cases = {};
+  for (const [name, text] of [['short', SHORT], ['medium', MEDIUM], ['long', LONG], ['absurd', ABSURD]]) {
+    cases[name] = await page.evaluate((t) => window.__setQuote(t), text);
+  }
+  ok(cases.short.size === 90 && cases.medium.size === 90 && ref.size === 65 && cases.long.size === 65,
+     `size falls as the copy grows: short ${cases.short.size}, medium ${cases.medium.size}, `
+     + `reference ${ref.size}, long ${cases.long.size}`);
+  ok(cases.short.lines === 1 && cases.medium.lines <= 3 && cases.long.lines > 4,
+     `and the wrapping follows: ${cases.short.lines} / ${cases.medium.lines} / ${cases.long.lines} lines`);
+  ok(!cases.long.over && cases.long.top > 100,
+     `a very long quote still fits on the card at 65px (ink top ${cases.long.top})`);
+  ok(cases.absurd.size === 65 && cases.absurd.over && /too long/.test(cases.absurd.note),
+     '65 is a hard floor: copy that cannot fit warns instead of shrinking further');
+  const fixed = [ref, cases.short, cases.medium, cases.long, cases.absurd];
+  ok(fixed.every((r) => r.sourceSize === 38 && r.captionSize === 30
+                     && r.source === 1318 && r.caption === 1367 && r.logoTop === 1417),
+     'the source and the caption keep their own size and position at every quote size');
+
+  // ---- a long source name
+  const longSource = await page.evaluate(async () => {
+    await window.__setQuote('“A short quote with a long attribution.”');
+    const el = document.getElementById('edSource');
+    el.textContent = 'Dr Alexandra Fitzwilliam-Harrington, Senior Research Fellow, '
+                   + 'National Institute of Atmospheric Science';
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    await new Promise((r) => setTimeout(r, 260));
+    const l = window.__card.layout();
+    const bands = window.__bands().filter((x) => x.y0 > 950);
+    return { lines: l.sourceLines.length, size: l.blocks.find((x) => x.name === 'source').size,
+             caption: l.captionBaselines[0], logoTop: l.logoTop,
+             quoteLast: l.quoteBaselines[l.quoteBaselines.length - 1],
+             widest: Math.max(...bands.map((x) => x.x1 - x.x0)) };
+  });
+  ok(longSource.lines > 1 && longSource.size === 38,
+     `a long source wraps instead of shrinking -> ${longSource.lines} lines at ${longSource.size}px`);
+  ok(longSource.caption === 1367 && longSource.logoTop === 1417 && longSource.quoteLast < 1259,
+     'it pushes the quote up and leaves the caption and the lockup where they were');
+  ok(longSource.widest <= 1040, `nothing crosses the measure -> widest ink ${longSource.widest}px of 1040`);
+
+  // ---- no caption
+  const noCap = await page.evaluate(async (refText) => {
+    document.getElementById('edSource').textContent = 'First Last';
+    await window.__setQuote(refText);
+    const t = document.getElementById('captionToggle');
+    t.checked = false; t.dispatchEvent(new Event('change'));
+    await new Promise((r) => setTimeout(r, 260));
+    const l = window.__card.layout();
+    return { bands: window.__bands().filter((x) => x.y0 > 950).length,
+             source: l.sourceBaselines[0], caption: l.captionBaselines.length,
+             logoTop: l.logoTop, size: l.size,
+             editable: !document.getElementById('edCaption').hidden };
+  }, REF);
+  ok(noCap.bands === 6 && noCap.caption === 0 && !noCap.editable,
+     `hiding the caption takes it off the card -> ${noCap.bands} bands of ink`);
+  ok(noCap.source === 1367 && noCap.logoTop === 1417,
+     `and the source drops into its clearance above the lockup -> baseline ${noCap.source}`);
+  await page.evaluate(async () => {
+    const t = document.getElementById('captionToggle');
+    t.checked = true; t.dispatchEvent(new Event('change'));
+    await new Promise((r) => setTimeout(r, 200));
+  });
+
+  // ---- the quote's own punctuation
+  const marks = await page.evaluate(async () => {
+    const el = document.getElementById('edQuote');
+    const commit = async (t) => {
+      el.textContent = t;
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      el.dispatchEvent(new Event('blur'));
+      await new Promise((r) => setTimeout(r, 220));
+      // The overlay mirrors the canvas's line breaks into the field, so the
+      // committed text is read back the way readEditable() reads it.
+      return el.textContent.replace(/\s+/g, ' ').trim();
+    };
+    return {
+      bare: await commit('They told us it could not be done'),
+      quoted: await commit('“Already quoted, thank you.”'),
+      straight: await commit('"Straight quotes and it\'s an apostrophe"'),
+    };
+  });
+  ok(marks.bare === '“They told us it could not be done”',
+     `a quote typed without marks is set in them -> ${marks.bare}`);
+  ok(marks.quoted === '“Already quoted, thank you.”',
+     'one that already has them is left alone');
+  ok(!/["']/.test(marks.straight) && marks.straight.startsWith('“')
+     && /it’s/.test(marks.straight),
+     `straight marks are converted, not doubled -> ${marks.straight}`);
+
+  // ---- the toolbar is the quote's, not everything
+  const tools = await page.evaluate(() => {
+    const vis = (id) => {
+      const el = document.getElementById(id);
+      return !!(el && el.offsetParent !== null);
+    };
+    return {
+      gone: ['fontSelect', 'alignY', 'eyebrowToggle', 'dekToggle', 'eyebrowRow', 'bubbleRow'].filter(vis),
+      here: ['logoRow', 'gradToggle', 'inkRow', 'alignX', 'gradStrength', 'gradHeight',
+             'quoteToggle', 'sourceToggle', 'captionToggle'].filter((id) => !vis(id)),
+    };
+  });
+  ok(!tools.gone.length, `no eyebrow, dek, Place, Bubbles or font control on a quote card `
+     + `(${tools.gone.join(', ') || 'none'})`);
+  ok(!tools.here.length, `logo, gradient, colour, alignment and the three switches are all there `
+     + `(missing: ${tools.here.join(', ') || 'none'})`);
+
+  // ---- five cards of two styles, each keeping its own work
+  const mixed = await page.evaluate(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const type = async (id, t) => {
+      const el = document.getElementById(id);
+      el.textContent = t;
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      await wait(200);
+    };
+    // card 2 is the quote card made earlier; give it known copy and a colour
+    await type('edQuote', '“Card two is a quote.”');
+    await type('edSource', 'Quote Source');
+    window.__card.setInk('#363b43');
+    window.__card.setLogo('black');
+    await wait(200);
+    // card 3: another headline
+    window.__carousel.addCard('headline');
+    await wait(300);
+    await type('edHeadline', 'Card three is a headline');
+    // card 4: another quote
+    window.__carousel.setStyle('quote');
+    await wait(400);
+    await type('edQuote', '“Card four is also a quote.”');
+    await wait(200);
+    const read = async (i) => {
+      window.__carousel.select(i);
+      await wait(400);
+      const l = window.__card.layout();
+      return {
+        style: window.__card.cardStyle(),
+        panel: document.getElementById('toolsTitle').textContent,
+        quote: document.getElementById('edQuote').textContent.replace(/\s+/g, ' ').trim(),
+        head: document.getElementById('edHeadline').textContent.replace(/\s+/g, ' ').trim(),
+        source: document.getElementById('edSource').textContent.trim(),
+        ink: window.__card.ink(), logo: window.__card.logo(),
+        size: l.size,
+      };
+    };
+    return { count: window.__carousel.count(),
+             cards: [await read(0), await read(1), await read(2), await read(3)],
+             again: await read(1) };
+  });
+  ok(mixed.count === 4, `four cards in one carousel -> ${mixed.count}`);
+  ok(mixed.cards.map((c) => c.style).join(',') === 'headline,quote,headline,quote',
+     `each keeps its style -> ${mixed.cards.map((c) => c.style).join(', ')}`);
+  ok(mixed.cards.every((c) => c.panel === (c.style === 'quote' ? 'Quote controls' : 'Headline controls')),
+     'and the toolbar follows the card that is selected');
+  ok(mixed.cards[1].quote === '“Card two is a quote.”'
+     && mixed.cards[3].quote === '“Card four is also a quote.”'
+     && mixed.cards[2].head === 'Card three is a headline',
+     'every card comes back with its own copy');
+  ok(mixed.cards[1].ink === '#363b43' && mixed.cards[1].logo === 'black'
+     && mixed.cards[0].ink === '#ffffff' && mixed.cards[0].logo === 'white',
+     'and its own colour and lockup, which do not leak to its neighbours');
+  ok(mixed.again.quote === mixed.cards[1].quote && mixed.again.source === 'Quote Source'
+     && mixed.again.ink === '#363b43',
+     'switching away and back restores the quote card exactly');
+
+  // ---- it exports what it shows
+  const exp = await page.evaluate(() => {
+    const u = window.__card.exportURL();
+    const bin = Uint8Array.from(atob(u.split(',')[1]), (ch) => ch.charCodeAt(0));
+    let sampling = '?';
+    for (let i = 2; i < 4000; ) {
+      if (bin[i] !== 0xFF) { i++; continue; }
+      const m = bin[i + 1];
+      if (m === 0xC0 || m === 0xC1 || m === 0xC2) {
+        const n = bin[i + 9], comps = [];
+        for (let c = 0; c < n; c++) comps.push(`${bin[i + 11 + c * 3] >> 4}x${bin[i + 11 + c * 3] & 15}`);
+        sampling = comps.join(' ');
+        break;
+      }
+      if (m === 0xD8 || m === 0xD9 || (m >= 0xD0 && m <= 0xD7)) { i += 2; continue; }
+      i += 2 + ((bin[i + 2] << 8) | bin[i + 3]);
+    }
+    return { kb: Math.round(bin.length / 1024), sampling, jpeg: bin[0] === 0xFF && bin[1] === 0xD8 };
+  });
+  ok(exp.jpeg && exp.kb > 20 && exp.sampling === '1x1 1x1 1x1',
+     `a quote card exports a full-colour JPEG -> ${exp.kb} KB, ${exp.sampling}`);
+
+  ok(!errs.length, 'no js errors' + (errs.length ? ': ' + errs.join('; ') : ''));
+  console.log(fails ? `FAILURES: ${fails}` : 'all checks passed');
+  await br.close();
+  process.exit(fails ? 1 : 0);
+})();

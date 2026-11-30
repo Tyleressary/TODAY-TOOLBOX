@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Bodoni:ital,wght@0,400..700;1,400..700&family=Source+Sans+3:wght@400;600;700;900&display=swap">
 <link rel="stylesheet" href="../../assets/toolbox.css?v=12">
   <link rel="stylesheet" href="../../assets/proofread.css?v=2">
-  <link rel="stylesheet" href="style.css?v=29">
+  <link rel="stylesheet" href="style.css?v=30">
 </head>
 <body>
   <header class="page-shell">
@@ -50,6 +50,16 @@
                role="textbox" aria-label="Headline" data-placeholder="Click to add a headline">Use Source Sans 3 Black at 65pt for Long Headlines and Keep Extended Headline Treatments Within Four Lines Maximum</div>
           <div class="edit-text" id="edDek" contenteditable="plaintext-only"
                role="textbox" aria-label="Dek" data-placeholder="Dek">The dek goes here when needed and it’s in Source Sans 3 Medium, 50pt</div>
+          <!-- The quote card's blocks. They share the overlay, the canvas and
+               the export with the headline's; which three are on screen is
+               decided by the layout, not here. Hidden to start, because the
+               workspace opens on a headline card. -->
+          <div class="edit-text" id="edQuote" contenteditable="plaintext-only"
+               role="textbox" aria-label="Quote" data-placeholder="Click to add a quote" hidden>“Always use Source Sans 3 Black at 65 point for longer quotes that need more emphasis and keep text readable across all layouts.”</div>
+          <div class="edit-text" id="edSource" contenteditable="plaintext-only"
+               role="textbox" aria-label="Source" data-placeholder="Source" hidden>First Last</div>
+          <div class="edit-text" id="edCaption" contenteditable="plaintext-only"
+               role="textbox" aria-label="Caption" data-placeholder="Caption" hidden>Explanatory caption can go here</div>
         </div>
         <!-- Bubble chrome and hit targets. Deliberately an SVG over the canvas
              rather than canvas drawing: selection rings and guides can then
@@ -83,25 +93,19 @@
       <aside class="card-tools" aria-label="Editing toolbar">
         <h2 class="col-title" id="toolsTitle">Headline controls</h2>
         <div class="tools-slot" id="toolsSlot">
-          <div class="tool-panel layout-panel" id="panelHeadline" data-style="headline">
-      <!-- One grid, not two rows. The pairs come from the controls'
-           measured widths against the half column: Logo with Font,
-           Gradient with Text colour, the two sliders together, Align
-           with Place, Show with Eyebrow. Image and Bubbles each carry
-           a file input and a zoom slider, so they take the full width
-           rather than being squeezed into a half. -->
+          <div class="tool-panel layout-panel" id="panelShared" data-style="shared">
+      <!-- The controls that belong to the CARD rather than to a style:
+           background image, lockup, scrim and type colour. They sit outside
+           the style panels so that every style gets them from the engine's
+           one set of element ids -- a second Logo or Gradient control would be
+           a second binding to keep in step. Pairs follow the measured widths:
+           Image across the row, then Logo|Gradient, Text|Align,
+           Strength|Height. -->
       <div class="panel-row">
         <div class="control-group is-wide upload-group" id="uploadRow"></div>
         <div class="control-group">
           <span class="control-label" id="logoLabel">Logo</span>
           <div class="logo-row" id="logoRow" role="group" aria-labelledby="logoLabel"></div>
-        </div>
-        <div class="control-group">
-          <label class="control-label" for="fontSelect">Font</label>
-          <select class="select-control" id="fontSelect">
-            <option value="sans" selected>Source Sans 3</option>
-            <option value="serif">Libre Bodoni</option>
-          </select>
         </div>
         <div class="control-group grad-group">
           <label class="control-label check-label" id="colourLabel">
@@ -130,6 +134,13 @@
           <div class="ink-row" id="inkRow" role="group" aria-labelledby="inkLabel"></div>
         </div>
         <div class="control-group">
+          <span class="control-label" id="alignLabel">Align</span>
+          <div class="segmented" id="alignX" role="group" aria-labelledby="alignLabel">
+            <button type="button" data-v="left">Left</button>
+            <button type="button" data-v="center" class="active">Center</button>
+          </div>
+        </div>
+        <div class="control-group">
           <label class="control-label" for="gradStrength">Strength</label>
           <input id="gradStrength" type="range" min="0" max="1" step="0.01" value="0.70">
         </div>
@@ -137,12 +148,18 @@
           <label class="control-label" for="gradHeight">Height</label>
           <input id="gradHeight" type="range" min="0.2" max="0.85" step="0.005" value="0.525">
         </div>
-        <div class="control-group">
-          <span class="control-label" id="alignLabel">Align</span>
-          <div class="segmented" id="alignX" role="group" aria-labelledby="alignLabel">
-            <button type="button" data-v="left">Left</button>
-            <button type="button" data-v="center" class="active">Center</button>
+      </div>
           </div>
+          <div class="tool-panel layout-panel" id="panelHeadline" data-style="headline">
+      <!-- The headline card's own: Font|Place, Show|Eyebrow, and Bubbles
+           across both columns. Nothing here appears on a quote card. -->
+      <div class="panel-row">
+        <div class="control-group">
+          <label class="control-label" for="fontSelect">Font</label>
+          <select class="select-control" id="fontSelect">
+            <option value="sans" selected>Source Sans 3</option>
+            <option value="serif">Libre Bodoni</option>
+          </select>
         </div>
         <div class="control-group">
           <span class="control-label" id="placeLabel">Place</span>
@@ -169,6 +186,20 @@
         </div>
       </div>
           </div>
+          <div class="tool-panel layout-panel" id="panelQuote" data-style="quote" hidden>
+            <div class="panel-row">
+              <div class="control-group is-wide">
+                <span class="control-label">Show</span>
+                <div class="toggle-row">
+                  <label><input type="checkbox" id="quoteToggle" checked> Quote</label>
+                  <label><input type="checkbox" id="sourceToggle" checked> Source</label>
+                  <label><input type="checkbox" id="captionToggle" checked> Caption</label>
+                </div>
+              </div>
+            </div>
+            <p class="panel-note">The quote sizes itself: 90px down to the TODAY quote size of
+              65px as the copy grows. The source and the caption keep their own sizes.</p>
+          </div>
           <div class="tool-panel is-stub" id="panelStub" data-style="stub" hidden>
             <p class="stub-note" id="stubNote"></p>
           </div>
@@ -191,7 +222,7 @@
   <script src="../../assets/smart-punctuation.js?v=19"></script>
   <script src="../../assets/proofreader.js?v=1"></script>
   <script src="../../assets/proofread-ui.js?v=1"></script>
-  <script src="app.js?v=31"></script>
-  <script src="carousel.js?v=3"></script>
+  <script src="app.js?v=32"></script>
+  <script src="carousel.js?v=4"></script>
 </body>
 </html>
