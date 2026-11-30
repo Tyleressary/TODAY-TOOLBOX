@@ -168,21 +168,25 @@ so the whole team gets them, rather than in one person's browser.
   algebraically identical `height * H` differs by an ulp and moves the
   default card's pixels.
 - The gradient's Strength has a deep end, and the PIVOT is the whole shape of
-  it. The scrim's colour used to stop at `--gray-600` whatever the slider said:
-  white over the headline band measured 1.63:1 at the design's 0.70 and only
-  1.84:1 at 1.00, and the card's foot went no darker than rgb(54,59,67). Above
-  0.70 the target now travels to `--gray-800` (`NEUTRAL_DEEP`), reaching
-  rgb(29,33,38) at full strength. At and BELOW 0.70 `gradNeutral()` returns
-  `--gray-600` exactly, so the reference card, every look already made and the
-  recorded hashes are untouched — the range was added where there was none, not
-  spread over the existing one. Do not "simplify" it into a single ramp from 0:
-  that moves the default card's pixels. `gradOpacity()` already reaches 1 at
-  about 0.69, so past the pivot only the colour deepens, which is why no
-  opacity curve is involved. Measured gain at full strength: mid-scrim
-  rgb(115,134,144) → rgb(101,118,127), white there 3.79:1 → 4.72:1, and the
-  contrast note's own reading over the type 1.84 → 1.96 — modest there because
-  the headline sits high in the scrim, where Height rather than Strength is the
-  control that moves it.
+  it. The scrim used to stop at `--gray-600` whatever the slider said: white
+  over the type measured 1.63:1 at the design's 0.70 and only 1.84:1 at 1.00,
+  and the card's foot went no darker than rgb(54,59,67). Past 0.70 TWO things
+  now travel, and both are needed: `gradNeutral()` takes the colour to
+  `NEUTRAL_DEEP` — near-black, rgb(11,13,16) at full strength — and
+  `gradSoftness()` eases the exponent from the reference's 1.15 toward 0.9.
+  The colour alone is not enough, and that is measured: it is the foot of the
+  card that has all the density, so near-black there moves the headline's own
+  first line only from 2.4:1 to 2.6:1. Easing the ramp brings the density up
+  the band, and the same line reads 3.26:1 with the note's reading over the
+  whole of the type at 2.55.
+  At and BELOW 0.70 `gradNeutral()` returns `--gray-600` and `gradSoftness()`
+  returns `SOFTNESS` itself, so the expressions evaluated are the identical
+  ones and the reference card, every look already made and the recorded hashes
+  are untouched — the range was added where there was none, not spread over
+  the existing one. Do not "simplify" either into a single ramp from 0: that
+  moves the default card's pixels. `gradOpacity()` is NOT part of this and
+  must not be: it already reaches 1 at about 0.69, which is exactly why the
+  shape of the ramp, not the opacity, is what was left to give.
 - The Social Card's bubble edge inset is 60px, and that number is load-bearing
   rather than cosmetic: it is the largest inset at which a 433px bubble can be
   placed both above and below centred text. At 75 or 100 there is nowhere legal

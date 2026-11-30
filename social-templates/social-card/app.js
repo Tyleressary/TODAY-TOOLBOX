@@ -270,14 +270,35 @@
   // target travels to --gray-800. gradOpacity() already reaches 1 at about
   // 0.69, so past the pivot it is only the colour that deepens, which is
   // what "darker" needs: no opacity curve is touched.
-  const NEUTRAL_DEEP = [0x1d, 0x21, 0x26];
+  // Near-black rather than a deeper charcoal, because the foot of the card is
+  // where the scrim has all of its density: at full strength the alpha there
+  // is already 1, so this colour IS the bottom edge.
+  const NEUTRAL_DEEP = [0x0b, 0x0d, 0x10];
   const GRAD_PIVOT = 0.70;
 
+  // The ramp's shape also eases past the pivot, and that is the half of this
+  // that reaches the TYPE. Colour alone barely moves the headline's own
+  // backdrop -- the scrim is thin that high up, so a near-black foot takes
+  // the first line from 2.4:1 to only about 2.6:1. Easing the exponent from
+  // the reference's 1.15 toward 0.9 brings the density up the band instead of
+  // piling it at the bottom, and the same line reads about 3.3:1. Below the
+  // pivot this returns SOFTNESS itself, so the expression drawGradient()
+  // evaluates is the identical one and the reference card cannot move.
+  const SOFTNESS_DEEP = 0.9;
+
+  function gradDeep() {
+    return Math.max(0, (grad.strength - GRAD_PIVOT) / (1 - GRAD_PIVOT));
+  }
+
   function gradNeutral() {
-    const s = grad.strength;
-    if (s <= GRAD_PIVOT) return NEUTRAL;
-    const t = (s - GRAD_PIVOT) / (1 - GRAD_PIVOT);
+    if (grad.strength <= GRAD_PIVOT) return NEUTRAL;
+    const t = gradDeep();
     return NEUTRAL.map((c, i) => c + (NEUTRAL_DEEP[i] - c) * t);
+  }
+
+  function gradSoftness() {
+    if (grad.strength <= GRAD_PIVOT) return SOFTNESS;
+    return SOFTNESS + (SOFTNESS_DEEP - SOFTNESS) * gradDeep();
   }
 
   const canvas = document.getElementById('canvas');
@@ -1535,8 +1556,9 @@
     // A few eased stops rather than one linear ramp, so the onset stays soft.
     const stops = [0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1];
     const op = gradOpacity();
+    const soft = gradSoftness();
     stops.forEach((p) => {
-      const a = Math.pow(p, SOFTNESS) * op;
+      const a = Math.pow(p, soft) * op;
       gr.addColorStop(p, `rgba(${r}, ${g}, ${b}, ${a})`);
     });
     ctx.fillStyle = gr;

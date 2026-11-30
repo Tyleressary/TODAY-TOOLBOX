@@ -65,15 +65,23 @@ const ok = (c, m) => { console.log((c ? '  PASS  ' : '  FAIL  ') + m); if (!c) f
   // before the deep end existed. Above it the target travels to --gray-800,
   // which is the range the slider did not have.
   const scrim = await page.evaluate(async () => {
+    const ctx = document.getElementById('canvas').getContext('2d');
+    // Sampled at x = 20: outside the 100px text box, so it is the backdrop
+    // itself rather than a glyph, whatever the copy does.
+    const band = (y) => { const d = ctx.getImageData(20, y, 1, 1).data; return [d[0], d[1], d[2]]; };
     const set = async (v) => {
       const r = document.getElementById('gradStrength');
       r.value = String(v); r.dispatchEvent(new Event('input', { bubbles: true }));
-      await new Promise((res) => setTimeout(res, 220));
+      await new Promise((res) => setTimeout(res, 260));
       return window.__card.gradientColour();
     };
     const out = {};
     for (const v of [0.25, 0.5, 0.7, 0.85, 1]) out[v] = await set(v);
     out.lum = [0.7, 0.85, 1].map((v) => out[v].reduce((a, b) => a + b, 0));
+    // The ramp, read off the rendered pixels high in the scrim rather than
+    // off the exponent: this is what "reaches higher" has to mean.
+    await set(0.7); out.high70 = band(1000); out.foot70 = band(1495);
+    await set(1);   out.high100 = band(1000); out.foot100 = band(1495);
     await set(0.7);
     return out;
   });
@@ -81,10 +89,18 @@ const ok = (c, m) => { console.log((c ? '  PASS  ' : '  FAIL  ') + m); if (!c) f
      && String(scrim[0.7]) === '98,112,122',
      `below the pivot the scrim's colour is exactly what it always was `
      + `-> ${scrim[0.5]} at half, ${scrim[0.7]} at the design's 0.70`);
-  ok(String(scrim[1]) === '29,33,38',
-     `and full strength now reaches --gray-800 -> rgb(${scrim[1]}), where it stopped at 54,59,67`);
+  ok(String(scrim[1]) === '11,13,16',
+     `and full strength reaches near-black -> rgb(${scrim[1]}), where it stopped at 54,59,67`);
   ok(scrim.lum[0] > scrim.lum[1] && scrim.lum[1] > scrim.lum[2],
      `darkening all the way up the slider, not in a step -> ${scrim.lum.join(' > ')}`);
+  ok(Math.abs(scrim.foot100[0] - 12) <= 2 && Math.abs(scrim.foot70[0] - 99) <= 2,
+     `the card's foot goes rgb(${scrim.foot70}) at the design's strength to `
+     + `rgb(${scrim.foot100}) at full`);
+  // The easing eases with it, so the density arrives up the band and not only
+  // at the bottom. Without it this sample would sit around 141.
+  ok(Math.abs(scrim.high70[0] - 168) <= 2 && Math.abs(scrim.high100[0] - 124) <= 3,
+     `and the scrim reaches higher: behind the headline's first line `
+     + `rgb(${scrim.high70}) at 0.70 against rgb(${scrim.high100}) at full`);
   await page.evaluate(async () => {
     const r = document.getElementById('gradStrength');
     r.value = '0.7'; r.dispatchEvent(new Event('input', { bubbles: true }));
