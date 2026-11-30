@@ -527,13 +527,25 @@ More tools will be added to the toolbox over time, linked from the home page (`/
   seconds — a timer would make whether you can undo depend on how fast you
   read.
 
-  Two rules carry the weight. Deleting an **unselected** card never touches
-  the engine, because the live card holds edits newer than its last snapshot
-  and reloading it would throw them away; deleting the **selected** card
-  hands the slot to the next card along, or to the last one when the end
-  went. And the carousel keeps a floor of one card: with one left the control
-  is disabled and says why, so a single click can never leave the workspace
-  with nothing to render.
+  Deleting an **unselected** card never touches the engine, because the live
+  card holds edits newer than its last snapshot and reloading it would throw
+  them away. Deleting the **selected** card snapshots it first, for the same
+  reason in reverse — without that, undo brings back the card as it was at
+  its last snapshot and silently drops everything typed since — and hands the
+  slot to the next card along, or to the last one when the end went.
+
+  **The last card can go too.** There is no floor: deleting it empties the
+  carousel and the workspace falls back to a blank template rather than an
+  error. The rail says *No cards yet* and still offers Add card, the style
+  selector is untouched, and the canvas shows the template with its
+  placeholders — no text, no photo, no bubbles, the white lockup, default
+  gradient and placement, nothing at all of the card that went, which the
+  suite checks field by field and then again on the rendered pixels. The
+  deletion is still undoable. From there, typing adopts the blank document as
+  Card 1 and keeps what was typed, and choosing a style creates a card;
+  `Add card` still hands over the template's sample copy exactly as it always
+  has. Internally `current` is `-1` while empty, so every path that reaches
+  for `cards[current]` guards on it.
 
   **The toolbar is a slot, not a grab-bag.** Each style registers its own
   panel and the selected style mounts one; Headline's panel is the existing

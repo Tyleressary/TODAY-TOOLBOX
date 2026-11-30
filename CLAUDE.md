@@ -189,9 +189,17 @@ so the whole team gets them, rather than in one person's browser.
   card id, because the list shifts under those buttons and an index would
   delete whichever card moved into that slot. Deleting an UNSELECTED card
   must not call `setState` — the engine holds edits newer than that card's
-  last snapshot and reloading would throw them away. The carousel keeps a
-  floor of one card, and undo holds the removed card until the next card
-  operation rather than for a number of seconds.
+  last snapshot and reloading would throw them away; deleting the SELECTED
+  card must snapshot it first for the same reason, or undo brings back a
+  stale copy. Undo holds the removed card until the next card operation
+  rather than for a number of seconds.
+- There is no floor of one card. Deleting the last one empties the carousel
+  and loads `emptyDoc()` — `blank()` with the three text fields cleared —
+  with `current` at `-1`. Every path that touches `cards[current]` has to
+  survive that: `select`, `addCard`, `undo` and `captureThumb` all guard on
+  it. From the empty state, typing adopts the live document as Card 1 and
+  choosing a style creates one; `addCard()` still hands over the template's
+  sample copy, which is what the default-card hashes are taken from.
 - One engine, one live card. A page can hold exactly one instance of the card
   because it binds ids, so a second card is a second state object, not a
   second renderer: `getState()` / `setState()` swap the whole document in and

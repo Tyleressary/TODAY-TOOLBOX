@@ -46,8 +46,8 @@
   let current = 0;
   let nextId = 1;
 
-  function newCard() {
-    return { id: nextId++, style: 'headline', state: null, thumb: null };
+  function newCard(style) {
+    return { id: nextId++, style: style || 'headline', state: null, thumb: null };
   }
 
   /* ---------- the style selector ---------- */
@@ -73,7 +73,8 @@
   // The selector reflects the selected card, so moving between cards shows
   // what each one is rather than what was last clicked.
   function syncStyleBar() {
-    const key = cards[current].style;
+    const key = cards[current] ? cards[current].style : 'headline';
+    document.querySelector('.builder').classList.toggle('is-empty', isEmpty());
     [...styleBar.children].forEach((b) => {
       const on = b.dataset.style === key;
       b.classList.toggle('active', on);
@@ -90,7 +91,11 @@
 
   function setStyle(key) {
     const st = STYLES.find((x) => x.key === key);
-    if (!st || !st.ready || cards[current].style === key) return;
+    if (!st || !st.ready) return;
+    // With no cards, choosing a style is how you start one -- "ready for me
+    // to select a card style and start creating a new card".
+    if (isEmpty()) { addCard(key); return; }
+    if (cards[current].style === key) return;
     cards[current].style = key;
     syncStyleBar();
     renderRail();
@@ -104,6 +109,12 @@
   // trash must never select the card it is deleting.
   function renderRail() {
     rail.textContent = '';
+    if (isEmpty()) {
+      const p = document.createElement('p');
+      p.className = 'rail-empty';
+      p.textContent = 'No cards yet';
+      rail.appendChild(p);
+    }
     cards.forEach((c, i) => {
       const slot = document.createElement('div');
       slot.className = 'card-slot' + (pendingId === c.id ? ' is-confirming' : '');
@@ -139,9 +150,7 @@
       del.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">'
         + '<path d="M6.5 2.5h3M3 4.5h10M4.75 4.5l.5 8.25h5.5l.5-8.25M6.9 6.6v4.1M9.1 6.6v4.1"'
         + ' fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>';
-      const only = cards.length <= 1;
-      del.disabled = only;
-      del.title = only ? 'A carousel keeps at least one card' : `Delete card ${i + 1}`;
+      del.title = `Delete card ${i + 1}`;
       del.setAttribute('aria-label', del.title);
       del.addEventListener('click', (e) => { e.stopPropagation(); askDelete(c.id); });
       slot.appendChild(del);
@@ -185,7 +194,6 @@
   let undoCard = null;       // the card that was deleted, and where it was
 
   function askDelete(id) {
-    if (cards.length <= 1) return;
     pendingId = id;
     renderRail();
   }
@@ -198,20 +206,27 @@
 
   function doDelete(id) {
     const i = cards.findIndex((c) => c.id === id);
-    // One card is the floor. Without it the workspace would have nothing to
-    // render and the carousel would have to be rebuilt from nothing, which
-    // is not something a single click should be able to do.
-    if (i < 0 || cards.length <= 1) return;
+    if (i < 0) return;
     pendingId = null;
 
     const wasSelected = i === current;
-    // Only the selected card's state is live in the engine; a card being
-    // deleted from under the selection is already a snapshot.
-    if (!wasSelected) cards[current].state = card.getState();
+    // The selected card's truth is in the engine, not in its last snapshot,
+    // so take one before it goes -- otherwise undo would bring back the card
+    // as it was at the last snapshot and silently drop everything typed
+    // since. For any other card the snapshot is already current, and the
+    // engine belongs to the selection instead.
+    if (wasSelected) cards[i].state = card.getState();
+    else if (cards[current]) cards[current].state = card.getState();
     undoCard = { index: i, card: cards[i] };
     cards.splice(i, 1);
 
-    if (wasSelected) {
+    if (!cards.length) {
+      // The last card went. The workspace does not close or complain: it
+      // falls back to the blank template, ready for a style to be chosen or
+      // a headline to be typed, and the deletion is still undoable.
+      current = -1;
+      card.setState(emptyDoc());
+    } else if (wasSelected) {
       // The next card takes the deleted one's place -- the one that slid
       // into this index, or the last card when the end was deleted.
       current = Math.min(i, cards.length - 1);
@@ -234,8 +249,13 @@
     if (!undoCard) return;
     const { index, card: back } = undoCard;
     undoCard = null;
-    cards[current].state = card.getState();
-    captureThumb();
+    // There may be no current card at all: undoing the deletion of the last
+    // one starts from the blank template, which belongs to nobody and has
+    // nothing to snapshot.
+    if (cards[current]) {
+      cards[current].state = card.getState();
+      captureThumb();
+    }
     cards.splice(Math.min(index, cards.length), 0, back);
     current = Math.min(index, cards.length - 1);
     card.setState(cards[current].state || blank());
@@ -304,6 +324,14 @@
 
   function select(i) {
     if (i === current || !cards[i]) return;
+    if (!cards[current]) {            // coming out of the empty state
+      current = i;
+      card.setState(cards[current].state || blank());
+      renderRail();
+      syncStyleBar();
+      captureThumb();
+      return;
+    }
     // Snapshot before anything else: the outgoing card's state has to be
     // taken from the engine while it is still the engine's state.
     captureThumb();
@@ -330,14 +358,45 @@
     };
   }
 
-  function addCard() {
+  // The blank template: the same reset as a new card, with the three text
+  // fields cleared so the placeholders show through. One function, so no
+  // field can be remembered in one path and forgotten in another -- "no
+  // text, images, logo settings or formatting from the deleted card" is a
+  // single statement here rather than a list to keep in step.
+  function emptyDoc() {
+    const b = blank();
+    b.text = { eyebrow: '', headline: '', dek: '' };
+    b.headPristine = true;
+    return b;
+  }
+
+  const isEmpty = () => cards.length === 0;
+
+  function addCard(style) {
     pendingId = null;
     undoCard = null;
-    cards[current].state = card.getState();
-    captureThumb();
-    cards.push(newCard());
+    if (cards[current]) {
+      cards[current].state = card.getState();
+      captureThumb();
+    }
+    cards.push(newCard(typeof style === 'string' ? style : undefined));
     current = cards.length - 1;
     card.setState(blank());
+    cards[current].state = card.getState();
+    renderRail();
+    syncStyleBar();
+    captureThumb();
+  }
+
+  // Typing on the blank template is how most people will start, so it makes
+  // the card rather than asking them to press something first: the live
+  // document becomes Card 1 and keeps what was just typed.
+  function adoptIfEmpty() {
+    if (!isEmpty()) return;
+    pendingId = null;
+    undoCard = null;
+    cards.push(newCard());
+    current = 0;
     cards[current].state = card.getState();
     renderRail();
     syncStyleBar();
@@ -356,6 +415,11 @@
     syncStyleBar();
     captureThumb();
     addBtn.addEventListener('click', addCard);
+
+    ['edEyebrow', 'edHeadline', 'edDek'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener('input', adoptIfEmpty);
+    });
 
     // A confirmation that cannot be walked away from is a trap: Escape and
     // a click anywhere outside the rail both take it back.
@@ -390,6 +454,8 @@
     deleteCard: doDelete,
     undo,
     pendingDelete: () => pendingId,
+    isEmpty,
+    emptyDoc,
     lastDeleted: () => (undoCard ? { index: undoCard.index, id: undoCard.card.id } : null),
     idAt: (i) => (cards[i] ? cards[i].id : null),
     stateOf: (i) => (cards[i] ? cards[i].state : null),

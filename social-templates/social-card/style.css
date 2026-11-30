@@ -367,6 +367,25 @@
 .card-slot.is-confirming .card-thumb { border-color: var(--accent); }
 .card-slot.is-confirming .card-del { visibility: hidden; }
 
+/* Nothing in the rail is a state, not a gap: it says so, and the Add
+   button below it is the way out. */
+.rail-empty {
+  margin: 0;
+  padding: var(--space-2) 0;
+  font-size: var(--text-xs);
+  color: var(--text-dim);
+  text-align: center;
+}
+
+/* With no cards the canvas is a template rather than a card, so it says so
+   quietly instead of looking like a card someone emptied. */
+.builder.is-empty .card-stage { opacity: 0.88; }
+
+.builder.is-empty .edit-hint::after {
+  content: " Start typing, or add a card.";
+  color: var(--text-dim);
+}
+
 .rail-undo {
   display: flex;
   align-items: center;

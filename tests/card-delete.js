@@ -157,22 +157,152 @@ const ok = (c, m) => { console.log((c ? '  PASS  ' : '  FAIL  ') + m); if (!c) f
   ok(undone.current === 1 && undone.live === 'TWO', 'and selects it, so what came back is visible');
   ok(undone.numbers === '1,2,3' && undone.rowGone, 'the numbering follows and the undo line stands down');
 
-  // ---- the carousel keeps a floor of one card
+  // ---- the last card can go too, and lands on a blank template
+  // Give the lone survivor everything a card can carry, so "retains nothing
+  // from the deleted card" is checked against a card that had plenty.
   await page.evaluate(async () => {
     while (window.__carousel.count() > 1) {
       window.__carousel.deleteCard(window.__carousel.idAt(window.__carousel.count() - 1));
       await new Promise(r => setTimeout(r, 120));
     }
   });
-  await page.waitForTimeout(350);
-  const floor = await page.evaluate(() => {
-    const b = document.querySelector('.card-del');
-    return { count: window.__carousel.count(), disabled: b.disabled, title: b.title,
-             clicked: (b.click(), window.__carousel.count()) };
+  await page.waitForTimeout(300);
+  await page.evaluate(async () => {
+    window.__card.setInk('#363b43');
+    window.__card.setEyebrowInk('#cc0e00');
+    window.__card.setLogo('black');
+    window.__card.setAlign('left', 'top');
+    window.__card.setTypeset(false);
+    const c = document.createElement('canvas'); c.width = c.height = 600;
+    const g = c.getContext('2d'); g.fillStyle = '#204060'; g.fillRect(0, 0, 600, 600);
+    await window.__card.addBubble(0, c.toDataURL('image/png'));
+    await new Promise(r => setTimeout(r, 250));
   });
-  ok(floor.count === 1 && floor.disabled && /at least one card/i.test(floor.title),
-     `the last card cannot be deleted -> "${floor.title}"`);
-  ok(floor.clicked === 1, 'and clicking it anyway does nothing');
+  await setHead('THE LAST ONE');
+  await page.waitForTimeout(250);
+
+  const lone = await page.evaluate(() => {
+    const b = document.querySelector('.card-del');
+    return { count: window.__carousel.count(), disabled: b.disabled, title: b.title };
+  });
+  ok(lone.count === 1 && !lone.disabled && lone.title === 'Delete card 1',
+     `the only card's trash is live, not refused -> "${lone.title}"`);
+
+  await page.click('.card-slot:nth-child(1) .card-del');
+  await page.waitForTimeout(150);
+  await page.click('.card-confirm-yes');
+  await page.waitForTimeout(450);
+
+  const empty = await page.evaluate(() => ({
+    count: window.__carousel.count(),
+    isEmpty: window.__carousel.isEmpty(),
+    current: window.__carousel.current(),
+    railLine: (document.querySelector('.rail-empty') || {}).textContent,
+    addCard: !!document.getElementById('addCard'),
+    styles: [...document.querySelectorAll('.style-btn')].map(b => b.dataset.style).join(','),
+    headlineLive: !document.querySelector('.style-btn[data-style="headline"]').disabled,
+    text: {
+      eyebrow: document.getElementById('edEyebrow').textContent,
+      headline: document.getElementById('edHeadline').textContent,
+      dek: document.getElementById('edDek').textContent,
+    },
+    ink: window.__card.ink(), eyebrowInk: window.__card.eyebrowInk(),
+    logo: window.__card.logo(), align: { ...window.__card.align },
+    typeset: window.__card.typeset(),
+    bubbles: window.__card.bubbles().filter(Boolean).length,
+    photo: !!window.__card.bgPan(),
+  }));
+  ok(empty.count === 0 && empty.isEmpty && empty.current === -1,
+     `deleting the only card empties the carousel rather than refusing -> ${empty.count} cards`);
+  ok(/no cards/i.test(empty.railLine || '') && empty.addCard,
+     `the rail says so and still offers Add card -> "${empty.railLine}"`);
+  ok(empty.styles === 'headline,quote,text,listicle,meme' && empty.headlineLive,
+     'the style selector is intact, with Headline still selectable');
+  ok(!empty.text.eyebrow && !empty.text.headline && !empty.text.dek,
+     'the blank template carries no text at all, sample copy included');
+  ok(empty.ink === '#ffffff' && empty.eyebrowInk === null && empty.logo === 'white'
+     && empty.align.h === 'center' && empty.align.v === 'original' && empty.typeset === true
+     && empty.bubbles === 0 && !empty.photo,
+     'and nothing of the deleted card: colours, logo, placement, typeset, bubble and photo are all back to default');
+
+  // the blank frame is the template's own, not the deleted card's
+  const blankPixels = await page.evaluate(async () => {
+    const d = document.getElementById('canvas').getContext('2d').getImageData(0, 0, 1200, 1500).data;
+    const b = await crypto.subtle.digest('SHA-256', d);
+    return Array.from(new Uint8Array(b)).map(x => x.toString(16).padStart(2, '0')).join('').slice(0, 16);
+  });
+  const freshBlank = await page.evaluate(async () => {
+    const before = window.__card.getState();
+    window.__card.setState(window.__carousel.emptyDoc());
+    await new Promise(r => setTimeout(r, 200));
+    const d = document.getElementById('canvas').getContext('2d').getImageData(0, 0, 1200, 1500).data;
+    const b = await crypto.subtle.digest('SHA-256', d);
+    const h = Array.from(new Uint8Array(b)).map(x => x.toString(16).padStart(2, '0')).join('').slice(0, 16);
+    window.__card.setState(before);
+    await new Promise(r => setTimeout(r, 150));
+    return h;
+  });
+  ok(blankPixels === freshBlank,
+     `the canvas is a freshly loaded blank template, pixel for pixel -> ${blankPixels}`);
+
+  // ---- undo brings the last card back
+  await page.click('#undoDelete');
+  await page.waitForTimeout(450);
+  const restored = await page.evaluate(() => ({
+    count: window.__carousel.count(),
+    head: window.__carousel.stateOf(0).text.headline.replace(/\s+/g, ' ').trim(),
+    ink: window.__card.ink(), logo: window.__card.logo(),
+    bubbles: window.__card.bubbles().filter(Boolean).length,
+    numbers: [...document.querySelectorAll('.card-thumb-no')].map(n => n.textContent).join(','),
+  }));
+  ok(restored.count === 1 && restored.head === 'THE LAST ONE' && restored.ink === '#363b43'
+     && restored.logo === 'black' && restored.bubbles === 1 && restored.numbers === '1',
+     `undo brings the last card back whole -> "${restored.head}", charcoal, black lockup, 1 bubble`);
+
+  // ---- typing on the blank template starts a card
+  await page.evaluate(() => window.__carousel.deleteCard(window.__carousel.idAt(0)));
+  await page.waitForTimeout(400);
+  ok(await page.evaluate(() => window.__carousel.isEmpty()), 'empty again, to type into');
+  await page.click('#edHeadline');
+  await page.keyboard.type('Typed straight onto the blank');
+  await page.waitForTimeout(400);
+  // The selected card's truth is the engine, not its last snapshot -- the
+  // snapshot refreshes on the next card operation, which is checked below.
+  const adopted = await page.evaluate(() => ({
+    count: window.__carousel.count(),
+    current: window.__carousel.current(),
+    head: document.getElementById('edHeadline').textContent.replace(/\s+/g, ' ').trim(),
+    numbers: [...document.querySelectorAll('.card-thumb-no')].map(n => n.textContent).join(','),
+    railLine: !!document.querySelector('.rail-empty'),
+  }));
+  ok(adopted.count === 1 && adopted.current === 0 && adopted.head === 'Typed straight onto the blank',
+     `typing on the blank template makes it Card 1 and keeps what was typed -> "${adopted.head}"`);
+  ok(adopted.numbers === '1' && !adopted.railLine, 'and the rail picks it up as card 1');
+  // and the typing is really in the card, not only on screen: add a second
+  // card, which snapshots the first, and read it back
+  await page.evaluate(() => window.__carousel.addCard());
+  await page.waitForTimeout(350);
+  const kept = await page.evaluate(() =>
+    window.__carousel.stateOf(0).text.headline.replace(/\s+/g, ' ').trim());
+  ok(kept === 'Typed straight onto the blank',
+     `and it is stored in the card, not just on screen -> "${kept}"`);
+  await page.evaluate(() => window.__carousel.deleteCard(window.__carousel.idAt(1)));
+  await page.waitForTimeout(300);
+
+  // ---- choosing a style from empty starts a card; Add card is unchanged
+  await page.evaluate(() => window.__carousel.deleteCard(window.__carousel.idAt(0)));
+  await page.waitForTimeout(400);
+  await page.click('.style-btn[data-style="headline"]');
+  await page.waitForTimeout(400);
+  const fromStyle = await page.evaluate(() => ({
+    count: window.__carousel.count(),
+    style: window.__carousel.cards()[0].style,
+    head: window.__carousel.stateOf(0).text.headline.replace(/\s+/g, ' ').trim(),
+  }));
+  ok(fromStyle.count === 1 && fromStyle.style === 'headline',
+     'choosing a style with no cards starts one');
+  ok(/Source Sans 3 Black/.test(fromStyle.head),
+     'a card created this way carries the template copy, as Add card always has');
 
   ok(!errs.length, 'no js errors' + (errs.length ? ': ' + errs.join('; ') : ''));
   console.log(fails ? `FAILURES: ${fails}` : 'all checks passed');
