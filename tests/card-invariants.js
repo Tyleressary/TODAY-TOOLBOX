@@ -106,6 +106,79 @@ const ok = (c, m) => { console.log((c ? '  PASS  ' : '  FAIL  ') + m); if (!c) f
        `${w}x${h}: card still 4:5, download row on screen (${fit.exportBottom} of ${fit.vh}), no sideways scroll`);
   }
 
+  // ---- the toolbar fits beside the card on a desktop
+  // It held 840px of controls in 630px of column and had to be scrolled.
+  // Pairing them two abreast in a 360px column brought it to ~483. These
+  // check the result rather than the method: it fits, nothing is clipped,
+  // nothing overlaps, and no control got smaller to achieve it.
+  for (const [w, h] of [[1920, 1080], [1680, 1050], [1512, 982], [1440, 900], [1366, 768], [1280, 800]]) {
+    await page.setViewportSize({ width: w, height: h });
+    await page.waitForTimeout(300);
+    const t = await page.evaluate(() => {
+      const col = document.querySelector('.card-tools');
+      const groups = [...col.querySelectorAll('.control-group')];
+      const clipped = groups.filter(g => g.scrollWidth > g.clientWidth + 1).length;
+      // no two groups may overlap
+      let overlaps = 0;
+      const boxes = groups.map(g => g.getBoundingClientRect());
+      for (let i = 0; i < boxes.length; i++) {
+        for (let j = i + 1; j < boxes.length; j++) {
+          const a = boxes[i], b = boxes[j];
+          if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) overlaps++;
+        }
+      }
+      return { content: col.scrollHeight, visible: col.clientHeight, groups: groups.length, clipped, overlaps };
+    });
+    ok(t.content <= t.visible + 1 && t.groups === 12 && !t.clipped && !t.overlaps,
+       `${w}x${h}: all 12 control groups visible at once (${t.content} of ${t.visible}px), ` +
+       `none clipped, none overlapping`);
+  }
+
+  // A deliberately short window: it may scroll, but every control stays
+  // reachable inside the column rather than being cut off below it.
+  await page.setViewportSize({ width: 1440, height: 620 });
+  await page.waitForTimeout(300);
+  const short = await page.evaluate(() => {
+    const col = document.querySelector('.card-tools');
+    const groups = [...col.querySelectorAll('.control-group')];
+    const last = groups[groups.length - 1].getBoundingClientRect();
+    const top = col.getBoundingClientRect().top;
+    return { scrolls: col.scrollHeight > col.clientHeight,
+             reachable: Math.round(last.bottom - top + col.scrollTop) <= col.scrollHeight + 1 };
+  });
+  ok(short.scrolls && short.reachable,
+     'on a short window the column scrolls and the last control is still reachable, not clipped');
+
+  // ---- compact did not become cramped
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.waitForTimeout(300);
+  const sizes = await page.evaluate(() => {
+    const col = document.querySelector('.card-tools');
+    const segH = Math.min(...[...col.querySelectorAll('.segmented button')].map(b => b.getBoundingClientRect().height));
+    const sliders = ['gradStrength', 'gradHeight'].map(id => document.getElementById(id).getBoundingClientRect().width);
+    const swatch = Math.min(...[...col.querySelectorAll('.ink-swatch')].map(b => b.getBoundingClientRect().width));
+    const logo = Math.min(...[...col.querySelectorAll('.logo-pick')].map(b => b.getBoundingClientRect().height));
+    const font = document.getElementById('fontSelect').getBoundingClientRect().height;
+    return { segH: Math.round(segH), slider: Math.round(Math.min(...sliders)),
+             swatch: Math.round(swatch), logo: Math.round(logo), font: Math.round(font) };
+  });
+  ok(sizes.segH >= 32 && sizes.slider >= 150 && sizes.swatch >= 18 && sizes.logo >= 20 && sizes.font >= 28,
+     `controls keep their size: segmented ${sizes.segH}px tall, sliders ${sizes.slider}px wide ` +
+     `(132 in the old bar), swatches ${sizes.swatch}px, logo chips ${sizes.logo}px, font select ${sizes.font}px`);
+
+  // ---- and the canvas did not pay for the room
+  const cards = {};
+  for (const [w, h] of [[1440, 900], [1100, 800]]) {
+    await page.setViewportSize({ width: w, height: h });
+    await page.waitForTimeout(300);
+    cards[`${w}x${h}`] = await page.evaluate(() => {
+      const r = document.querySelector('.card-stage').getBoundingClientRect();
+      return Math.round(r.width) + 'x' + Math.round(r.height);
+    });
+  }
+  ok(cards['1440x900'] === '504x630' && cards['1100x800'] === '424x530',
+     `the card is the size it was before the toolbar was widened -> ${JSON.stringify(cards)}`);
+
   // ---- narrow windows stack instead of overlapping
   // Without this the style bar sits on top of the card and a click on the
   // card's top-left corner lands on a style button.

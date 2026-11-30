@@ -249,7 +249,11 @@
 
 .builder-grid {
   display: grid;
-  grid-template-columns: 136px minmax(0, 1fr) 286px;
+  /* The toolbar column is 360 rather than 286 so its controls can sit two
+     abreast. It costs the canvas nothing: the card is capped by the height
+     left on screen, not by width, and the centre column had 322px of slack
+     at 1440 -- the card measures 504x630 either way. */
+  grid-template-columns: 136px minmax(0, 1fr) 360px;
   gap: var(--space-3);
   align-items: start;
 }
@@ -490,17 +494,27 @@
 .card-tools .layout-panel {
   flex-direction: column;
   align-items: stretch;
-  gap: var(--space-2);
-  padding: var(--space-2);
+  gap: var(--space-1);
+  padding: 10px;
 }
 
-/* The control groups were laid out as a horizontal bar; in a column they
-   stack, and the rows that used to split them are just two stacks. */
+/* Two abreast. 840px of controls in 630px of column was 631px of controls
+   and 209px of spacing, so the fix is pairing and tighter gaps rather than
+   smaller controls: everything here keeps the size it had. Pairs follow the
+   measured widths -- Logo 109 with Font 144, Gradient 144 with Text 41,
+   the two sliders, Align 110 with Place 178, Show 136 with Eyebrow 64 --
+   against the ~165px a half column gives. */
 .card-tools .panel-row {
-  flex-direction: column;
-  align-items: stretch;
-  gap: var(--space-2);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 10px;
+  row-gap: 8px;
+  align-items: start;
 }
+
+/* Image and Bubbles each carry a file input and a zoom slider, so they take
+   the width rather than being squeezed into a half. */
+.card-tools .control-group.is-wide { grid-column: 1 / -1; }
 
 /* In a column the groups read as a list, so they align left rather than
    inheriting the centring the horizontal bar needed. */
@@ -510,17 +524,26 @@
 }
 
 .card-tools .control-label,
-.card-tools .check-label { text-align: left; }
+.card-tools .check-label,
+.card-tools .upload-group .upload-slot label { text-align: left; }
 
-.card-tools .panel-row + .panel-row {
-  margin-top: var(--space-2);
-  padding-top: var(--space-2);
-  border-top: 1px solid var(--border);
-}
+.card-tools .upload-group .upload-slot { align-items: stretch; }
+
+/* Place needs 178px in a 164px half, so its buttons lose 3px of side
+   padding each. Height, text size and hit area are untouched. The extra
+   class is needed, not decorative: `.layout-panel .segmented button` carries
+   the same specificity and is declared later in this file. */
+.card-tools .panel-row .segmented button { padding: 7px 8px; }
 
 .card-tools .upload-group .file-input,
 .card-tools .upload-group .zoom-row,
-.card-tools input[type="range"] { width: 100%; }
+/* A range input carries 2px of UA margin each side, so a 100% width
+   overflows its column by 4px. The slider keeps its full width; the margin
+   is what goes. */
+.card-tools .panel-row input[type="range"] {
+  width: 100%;
+  margin: 0;
+}
 
 .tool-panel[hidden] { display: none; }
 
@@ -603,7 +626,7 @@
 
 /* The side columns get the same budget, and scroll inside it. */
 .card-rail { max-height: calc(100vh - 400px); }
-.card-tools { max-height: calc(100vh - 270px); }
+.card-tools { max-height: calc(100vh - 262px); }
 
 .canvas-col .export-panel {
   margin-top: var(--space-1);

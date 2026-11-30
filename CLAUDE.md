@@ -211,6 +211,14 @@ so the whole team gets them, rather than in one person's browser.
   second renderer: `getState()` / `setState()` swap the whole document in and
   out. Add a field to the card and it must join `getState()`, or that field
   will leak from one card to the next.
+- The Headline toolbar is a two-column grid in a 360px track, and the width
+  is what buys the pairing: 840px of controls in a 630px column was 631px of
+  controls and 209px of spacing, and the centre column had 322px of slack
+  because the card is capped by height, not width — so widening the toolbar
+  costs the canvas nothing. Image and Bubbles span both columns; everything
+  else pairs. Do not shrink controls to save room: the suite pins segmented
+  buttons at 32px tall and the gradient sliders at 150px wide, and pins the
+  card at 504x630 at 1440x900 so the canvas cannot be spent on the toolbar.
 - The workspace's own layout rules, replacing the one-row control bar's page
   height of 1244 and row heights of 71/61, which no longer exist: at 1440x900
   the card keeps its 4:5 aspect and the download row stays on screen, the rail

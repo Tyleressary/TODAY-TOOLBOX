@@ -565,6 +565,36 @@ More tools will be added to the toolbox over time, linked from the home page (`/
   disabled with the phase that brings them, rather than faked with a
   placeholder layout that would be thrown away.
 
+  **The toolbar fits beside the card.** It held 840px of controls in 630px of
+  column at 1440×900, so Bubbles and the swatches sat below the fold. Two
+  measurements decided the fix: **209 of those 840 pixels were spacing** — a
+  12px gap between each of twelve groups, the panel's padding, a divider and
+  the title — and the centre column had **322px of slack**, because the card
+  is capped by the height left on screen rather than by width. So the column
+  went from 286px to 360px and the controls pair two abreast, instead of
+  anything getting smaller.
+
+  The pairs come from the controls' measured widths against the ~164px a half
+  column gives: Logo (109) with Font (144), Gradient (144) with Text colour
+  (41), the two sliders, Align (110) with Place (178, its segmented buttons
+  easing from 11px of side padding to 8px), Show (136) with Eyebrow (64).
+  Image (211) and Bubbles (214) each carry a file input and a zoom slider, so
+  they take the full width. Content fell from 840px to **483px**, which fits
+  whole at every desktop size down to 1280×800, and the card is still
+  504×630 at 1440×900 and 424×530 at 1100×800 — unchanged, as the slack
+  predicted.
+
+  Two things were overflowing by a few pixels and are worth knowing about,
+  because both look like sloppy sizing and neither is: a range input carries
+  2px of UA margin on each side, so `width: 100%` overflows its column by 4;
+  and `.layout-panel .segmented button` has exactly the same specificity as
+  `.card-tools .segmented button` and is declared later in the file, so the
+  Place padding needed the extra class to take effect.
+
+  Below 1040px the columns stack and the toolbar goes back to one column. On
+  a window too short for the panel, it scrolls inside its own column — the
+  suite checks that the last control is still reachable rather than clipped.
+
   **What replaced the one-screen rule.** The page used to be pinned at 1244px
   tall with two control rows at 71/61px on one line; that described the bar
   this workspace removes. In its place: at 1440×900 the card holds its 4:5
