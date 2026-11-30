@@ -290,11 +290,19 @@ so the whole team gets them, rather than in one person's browser.
   mid-edit would break the one-to-one map between the overlay's offsets and
   the canvas's glyphs. The words are untouched; deleting the marks is an
   ordinary edit.
-- A quote card is bottom-anchored and has no Place control: the gradient is
-  derived from Place, and the reference composition is the bottom one. It has
-  no Font control either — Source Sans 3 is the only family a quote is set in
-  — and no eyebrow, dek or eyebrow colour. It DOES get the background image,
-  because the reference is type over a photograph. Bubbles stay headline-only.
+- A quote card has Place, like the headline card, and the quote stack is
+  always BUILT bottom-anchored against the lockup and then moved as one by it
+  — Top puts the ink top on the safe margin, Centre halves that, and the
+  lockup never travels with it. Building it downward for Top instead would
+  put the gaps in a different order, so the card would not be the same
+  composition moved but a different one. The gradient follows Place as it
+  always has, and the sizing sweep reads `placeLimit()` rather than the
+  vertical centre, so Top and Centre get the whole card above the safe
+  margin. Place therefore lives in the SHARED panel: both working styles have
+  it. A quote card still has no Font control — Source Sans 3 is the only
+  family a quote is set in — and no eyebrow, dek or eyebrow colour. It DOES
+  get the background image, because the reference is type over a photograph.
+  Bubbles stay headline-only.
 - The toolbar is still two panels — the shared controls (image, logo,
   gradient and its colour, type colour, alignment) and the selected style's
   own — but they are no longer two boxes. Shared is where it is so that every
@@ -306,11 +314,11 @@ so the whole team gets them, rather than in one person's browser.
   placed by their `ctl-` class. The `:not([hidden])` is deliberate, not tidy:
   `.tool-panel[hidden]` is the weaker selector, so without it a hidden style's
   panel would reappear. The stub panel is excluded and keeps its dashed box.
-  Known cost: `order` moves Font and Place visually but not in the DOM, so
-  tabbing reaches those two out of visual sequence. The alternative was moving
-  two headline-only controls into the shared panel, which is the arrangement
-  the Quote card exists to avoid. The suite counts the groups in panels that
-  are not hidden, which is twelve on a headline card.
+  Known cost: `order` moves Font visually but not in the DOM, so tabbing
+  reaches it out of visual sequence — the shared panel's groups are in source
+  order the way the grid lays them out, so Font is the only one. The suite
+  counts the groups in panels that are not hidden, which is twelve on a
+  headline card.
 - A style button ALWAYS adds a card and never converts the selected one. A
   quote card and a headline card do not hold the same copy, so converting in
   place would either throw work away or leave fields the new layout cannot

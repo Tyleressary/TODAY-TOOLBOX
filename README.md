@@ -604,9 +604,12 @@ More tools will be added to the toolbox over time, linked from the home page (`/
   would break the map between the overlay's offsets and the canvas's glyphs.
 
   The quote toolbar is the shared controls — image, logo, gradient, type
-  colour, alignment — plus its own three switches. No eyebrow, no dek, no
-  eyebrow colour, no font menu, and no Place: the gradient is derived from
-  Place and the quote composition is the bottom-anchored one. Shared controls
+  colour, alignment, placement — plus its own three switches. No eyebrow, no
+  dek, no eyebrow colour and no font menu. Place is shared because both
+  working styles have one: the quote stack is built bottom-anchored against
+  the lockup and then moved as one, Top landing its ink on the safe margin
+  and Centre halving that, with the lockup staying put and the gradient
+  following Place as it always has. Shared controls
   live in a panel of their own, above the style's, so that every style reaches
   the engine's single set of element ids instead of a second Logo control
   being wired beside the first.
@@ -654,10 +657,9 @@ More tools will be added to the toolbox over time, linked from the home page (`/
   Content is **464px** of the 492 the column has at 1440×900, so the toolbar
   never scrolls there, and the card is still 504×630 at 1440×900 and 424×530
   at 1100×800 — unchanged, as the slack predicted. The cost of `order` is
-  that Font and Place move visually without moving in the DOM, so tabbing
-  reaches those two out of visual sequence; the alternative was moving two
-  headline-only controls into the shared panel, which is the arrangement the
-  Quote card exists to avoid.
+  that Font moves visually without moving in the DOM, so tabbing reaches it
+  out of visual sequence; the shared panel's groups are in source order the
+  way the grid lays them out, so Font is the only one.
 
   Two things were overflowing by a few pixels and are worth knowing about,
   because both look like sloppy sizing and neither is: a range input carries

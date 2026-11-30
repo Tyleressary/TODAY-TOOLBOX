@@ -1254,10 +1254,16 @@
 
   /* ---------- the quote card's layout ---------- */
 
-  // The same bottom-anchored walk as the headline's, with the quote card's
-  // three blocks and its own measured gaps. Each block that is switched off
-  // hands its position to the one above it, so hiding the caption moves the
-  // source down to the caption's clearance rather than leaving a hole.
+  // The same walk as the headline's, with the quote card's three blocks and
+  // its own measured gaps. Each block that is switched off hands its position
+  // to the one above it, so hiding the caption moves the source down to the
+  // caption's clearance rather than leaving a hole.
+  //
+  // The stack is always BUILT bottom-anchored, against the lockup, and then
+  // moved as one by Place -- the same two steps, and the same two shifts, the
+  // headline layout uses. Building it the other way round for Top would put
+  // the gaps in a different order and the card would not be the same
+  // composition moved; it would be a different one.
   function layoutQuote(size, polish) {
     const quoteText = shown.quote ? blockText(EDIT.quote) : '';
     // Uppercased on the way to the canvas, like the eyebrow: the transform is
@@ -1324,17 +1330,36 @@
                 + (lastProbe.actualBoundingBoxDescent || last.size * 0.21);
     }
 
+    // Top puts the ink top on the safe margin; Centre is half of that, since
+    // both share the same bottom edge. Every gap inside the stack is already
+    // in the baselines and is untouched by the move, and the lockup does not
+    // move with it -- it is drawn from logoRect(), not from here.
+    let shiftY = 0;
+    if (align.v === 'top') shiftY = SAFE_TOP - rawTop;
+    else if (align.v === 'center') shiftY = (SAFE_TOP - rawTop) / 2;
+    if (shiftY) {
+      for (const b of blocks) {
+        for (let i = 0; i < b.baselines.length; i++) b.baselines[i] += shiftY;
+      }
+    }
+
     return { size, blocks, quoteLines, sourceLines, captionLines,
              quoteBaselines, sourceBaselines, captionBaselines,
-             logoTop, logoH, top: rawTop, rawTop, bottomInk,
-             groupH: bottomInk - rawTop, shiftY: 0 };
+             logoTop, logoH, top: rawTop + shiftY,
+             // Pre-shift, so the fit test is about the stack's HEIGHT rather
+             // than where Place has moved it to.
+             rawTop, bottomInk: bottomInk + shiftY,
+             groupH: bottomInk - rawTop, shiftY };
   }
 
   // Automatic quote sizing, which is the Quote card's one piece of real
   // behaviour, and deliberately the same rule as the headline's: the largest
   // size from 90 down to 65 that reaches at most three lines and keeps the
-  // block in the bottom half of the card. Shrinking fits more words per line,
-  // so the size falls as the copy grows, which is the whole feature.
+  // block inside the area Place leaves it -- the bottom half of the card for
+  // the bottom-anchored composition, the whole card above the safe margin for
+  // Top and Centre, which is placeLimit()'s own rule. Shrinking fits more
+  // words per line, so the size falls as the copy grows, which is the whole
+  // feature.
   //
   // The line gate has to be strict to reproduce the design. Without one the
   // sweep stops at 89, where the reference copy runs to six lines that
@@ -1349,18 +1374,19 @@
   // fit on the card even there warns rather than being shrunk further, which
   // is the call made when this was specified.
   function chooseQuoteLayout() {
+    const limit = placeLimit();
     const settle = (size, greedy) => {
       if (!typeset) return greedy;
       const q = layoutQuote(size, true);
       for (const k of ['quoteLines', 'sourceLines', 'captionLines']) {
         if (q[k].length !== greedy[k].length) return greedy;
       }
-      if (greedy.rawTop >= TOP_LIMIT && q.rawTop < TOP_LIMIT) return greedy;
+      if (greedy.rawTop >= limit && q.rawTop < limit) return greedy;
       return q;
     };
     for (let size = QUOTE.max; size >= QUOTE.min; size--) {
       const g = layoutQuote(size);
-      if (g.quoteLines.length <= QUOTE.maxLines && g.rawTop >= TOP_LIMIT) {
+      if (g.quoteLines.length <= QUOTE.maxLines && g.rawTop >= limit) {
         return { ...settle(size, g), overflow: false };
       }
     }
@@ -2716,10 +2742,6 @@
     const next = key === 'quote' ? 'quote' : 'headline';
     if (next === cardStyle) return;
     cardStyle = next;
-    // A quote card is bottom-anchored, the way the reference is, and offers
-    // no Place control; the gradient is derived from Place, so a stale value
-    // here would put the scrim against the wrong edge.
-    if (isQuote()) align.v = 'original';
     syncGradientEnabled();
     render();
   }

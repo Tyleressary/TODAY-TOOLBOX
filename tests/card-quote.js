@@ -212,15 +212,57 @@ const ABSURD = 'The quick brown fox jumps over the lazy dog. '.repeat(14);
       return !!(el && el.offsetParent !== null);
     };
     return {
-      gone: ['fontSelect', 'alignY', 'eyebrowToggle', 'dekToggle', 'eyebrowRow', 'bubbleRow'].filter(vis),
-      here: ['logoRow', 'gradToggle', 'inkRow', 'alignX', 'gradStrength', 'gradHeight',
+      gone: ['fontSelect', 'eyebrowToggle', 'dekToggle', 'eyebrowRow', 'bubbleRow'].filter(vis),
+      here: ['logoRow', 'gradToggle', 'inkRow', 'alignX', 'alignY', 'gradStrength', 'gradHeight',
              'quoteToggle', 'sourceToggle', 'captionToggle'].filter((id) => !vis(id)),
     };
   });
-  ok(!tools.gone.length, `no eyebrow, dek, Place, Bubbles or font control on a quote card `
+  ok(!tools.gone.length, `no eyebrow, dek, Bubbles or font control on a quote card `
      + `(${tools.gone.join(', ') || 'none'})`);
-  ok(!tools.here.length, `logo, gradient, colour, alignment and the three switches are all there `
-     + `(missing: ${tools.here.join(', ') || 'none'})`);
+  ok(!tools.here.length, `logo, gradient, colour, alignment, placement and the three switches `
+     + `are all there (missing: ${tools.here.join(', ') || 'none'})`);
+
+  // ---- Place moves the quote stack, and only the stack
+  // The same two shifts the headline card uses: Top puts the ink top on the
+  // 100px safe margin, Centre halves it. The lockup does not travel with it,
+  // the gaps inside the stack do not change, and the gradient follows Place
+  // because it is derived from it.
+  const placed = await page.evaluate(async (refText) => {
+    // The sections above left their own copy in the field; put the reference
+    // back, so the baselines being compared are the reference's.
+    document.getElementById('edSource').textContent = 'First Last';
+    document.getElementById('edCaption').textContent = 'Explanatory caption can go here';
+    await window.__setQuote(refText);
+    const out = {};
+    for (const v of ['original', 'top', 'center', 'original']) {
+      document.querySelector(`#alignY button[data-v="${v}"]`).click();
+      await new Promise((r) => setTimeout(r, 320));
+      const l = window.__card.layout();
+      const key = out[v] ? v + '-again' : v;
+      out[key] = { size: l.size, top: Math.round(l.top),
+                   quote: Math.round(l.quoteBaselines[0]),
+                   source: Math.round(l.sourceBaselines[0]),
+                   caption: Math.round(l.captionBaselines[0]),
+                   logoTop: l.logoTop, grad: window.__card.gradSide(),
+                   on: window.__card.gradientOn() };
+    }
+    return out;
+  }, REF);
+  const gap = (p) => [p.source - p.quote, p.caption - p.source].join('/');
+  ok(placed.original.quote === 1064 && placed.original.source === 1318 && placed.original.caption === 1367,
+     'Bottom is the reference composition, untouched');
+  ok(placed.top.top === 100 && placed.center.top > placed.top.top && placed.center.top < placed.original.top,
+     `Top lands the ink on the safe margin and Centre halves the move `
+     + `(${placed.top.top} / ${placed.center.top} / ${placed.original.top})`);
+  ok(gap(placed.top) === gap(placed.original) && gap(placed.center) === gap(placed.original),
+     `the stack moves as one: the gaps inside it are ${gap(placed.original)} at every placement`);
+  ok([placed.top, placed.center].every((p) => p.logoTop === 1417 && p.size === placed.original.size),
+     'the lockup stays where it is, and Place does not resize the quote');
+  ok(placed.original.grad === 'bottom' && placed.top.grad === 'top'
+     && placed.center.grad === 'none' && !placed.center.on,
+     `the gradient follows Place -> ${placed.original.grad} / ${placed.top.grad} / ${placed.center.grad}`);
+  ok(placed['original-again'].quote === 1064 && placed['original-again'].caption === 1367,
+     'and going back to Bottom restores the reference exactly');
 
   // ---- five cards of two styles, each keeping its own work
   const mixed = await page.evaluate(async () => {
