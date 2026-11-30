@@ -28,7 +28,10 @@ const ok = (c, m) => { console.log((c ? '  PASS  ' : '  FAIL  ') + m); if (!c) f
     const el = document.getElementById('edHeadline');
     el.textContent = text;
     el.dispatchEvent(new Event('input', { bubbles: true }));
-    await new Promise(r => setTimeout(r, 160));
+    // Long enough for the workspace's debounced commit to run: typing is
+    // what turns the provisional card into a card, and the next step here
+    // assumes it already has.
+    await new Promise(r => setTimeout(r, 320));
   }, t);
   // The overlay mirrors the canvas's line breaks into the text, so a headline
   // that wraps is stored with a newline where it wrapped. That is the card
@@ -289,20 +292,33 @@ const ok = (c, m) => { console.log((c ? '  PASS  ' : '  FAIL  ') + m); if (!c) f
   await page.evaluate(() => window.__carousel.deleteCard(window.__carousel.idAt(1)));
   await page.waitForTimeout(300);
 
-  // ---- choosing a style from empty starts a card; Add card is unchanged
+  // ---- from empty, a style is a provisional card until it is kept
   await page.evaluate(() => window.__carousel.deleteCard(window.__carousel.idAt(0)));
   await page.waitForTimeout(400);
-  await page.click('.style-btn[data-style="headline"]');
-  await page.waitForTimeout(400);
+  const emptyTemp = await page.evaluate(() => ({
+    count: window.__carousel.count(), temp: window.__carousel.isTemp(),
+    style: window.__carousel.tempStyle(),
+  }));
+  ok(emptyTemp.count === 0 && emptyTemp.temp && emptyTemp.style === 'headline',
+     'the blank left by the last deletion is itself a provisional card');
+  await page.click('.style-btn[data-style="quote"]');
+  await page.waitForTimeout(450);
+  const switched = await page.evaluate(() => ({
+    count: window.__carousel.count(), style: window.__carousel.tempStyle(),
+  }));
+  ok(switched.count === 0 && switched.style === 'quote',
+     'choosing a style from empty swaps that provisional card rather than adding one');
+  await page.click('#keepCard');
+  await page.waitForTimeout(450);
   const fromStyle = await page.evaluate(() => ({
     count: window.__carousel.count(),
     style: window.__carousel.cards()[0].style,
-    head: window.__carousel.stateOf(0).text.headline.replace(/\s+/g, ' ').trim(),
+    quote: window.__carousel.stateOf(0).text.quote.replace(/\s+/g, ' ').trim(),
   }));
-  ok(fromStyle.count === 1 && fromStyle.style === 'headline',
-     'choosing a style with no cards starts one');
-  ok(/Source Sans 3 Black/.test(fromStyle.head),
-     'a card created this way carries the template copy, as Add card always has');
+  ok(fromStyle.count === 1 && fromStyle.style === 'quote',
+     'and the plus is what puts it in the carousel');
+  ok(/Source Sans 3 Black/.test(fromStyle.quote),
+     'a card kept this way carries the template copy, as Add card always has');
 
   ok(!errs.length, 'no js errors' + (errs.length ? ': ' + errs.join('; ') : ''));
   console.log(fails ? `FAILURES: ${fails}` : 'all checks passed');

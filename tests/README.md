@@ -16,6 +16,7 @@ python3 -m http.server 8000 &
 node tests/card-invariants.js
 node tests/card-delete.js
 node tests/card-quote.js
+node tests/card-temp.js
 ```
 
 Each script prints a `PASS` or `FAIL` line per check, ends with
@@ -36,6 +37,10 @@ BASE=http://localhost:9000 node tests/card-delete.js
 - **`card-delete.js`** — deleting a card from the rail: confirmation,
   undo, renumbering, which card is selected afterwards, and the floor of one
   card.
+- **`card-temp.js`** — provisional cards: the workspace opening on one,
+  styles swapping it rather than adding, the plus and each kind of first edit
+  committing it, committed cards surviving the exploring, and delete and undo
+  behaving with a preview on screen.
 - **`card-quote.js`** — the Quote card: the reference composition read off the
   rendered canvas, the automatic sizing from a short quote to one too long for
   the card, a long source, no caption, the quotation marks added on commit,

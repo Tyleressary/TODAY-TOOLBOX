@@ -371,6 +371,48 @@
 .card-slot.is-confirming .card-thumb { border-color: var(--accent); }
 .card-slot.is-confirming .card-del { visibility: hidden; }
 
+/* The provisional card. Dashed where a committed card is solid, and no
+   number, because it has no place in the carousel yet -- the distinction
+   has to read at a glance without shouting. The plus is the only thing
+   over the thumbnail: semi-transparent at rest, solid under the pointer,
+   and it is what keeps an otherwise blank card. */
+.card-slot.is-temp .card-thumb {
+  border-style: dashed;
+  border-color: var(--purple-500);
+}
+
+.card-plus {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  border-radius: 50%;
+  background: rgba(38, 42, 49, 0.52);
+  color: #ffffff;
+  cursor: pointer;
+  transition: background 0.14s ease, transform 0.14s ease;
+}
+
+.card-plus svg { width: 16px; height: 16px; }
+
+.card-plus:hover,
+.card-plus:focus-visible {
+  background: rgba(38, 42, 49, 0.82);
+  transform: translate(-50%, -50%) scale(1.07);
+}
+
+.card-plus:focus-visible {
+  outline: 2px solid var(--purple-500);
+  outline-offset: 2px;
+}
+
 /* Nothing in the rail is a state, not a gap: it says so, and the Add
    button below it is the way out. */
 .rail-empty {

@@ -200,12 +200,37 @@ so the whole team gets them, rather than in one person's browser.
   stays `true`, `window.__card.setTypeset()` stays for the suite, and every
   reference to `typesetToggle` guards on the element being absent.
 - There is no floor of one card. Deleting the last one empties the carousel
-  and loads `emptyDoc()` — `blank()` with the three text fields cleared —
-  with `current` at `-1`. Every path that touches `cards[current]` has to
-  survive that: `select`, `addCard`, `undo` and `captureThumb` all guard on
-  it. From the empty state, typing adopts the live document as Card 1 and
-  choosing a style creates one; `addCard()` still hands over the template's
-  sample copy, which is what the default-card hashes are taken from.
+  and loads `emptyDoc()` — `blank()` with the text fields cleared — with
+  `current` at `-1`. Every path that touches `cards[current]` has to survive
+  that: `select`, `addCard`, `undo` and `captureThumb` all guard on it. That
+  `current === -1` state is now the provisional card below, so the blank left
+  by the last deletion arrives in the rail with its plus.
+- A card is in the carousel only when it has been kept on purpose.
+  `cards[]` holds COMMITTED cards; `temp` holds the provisional one and is
+  non-null exactly when `current === -1`. A style button previews — it
+  starts a provisional card, swaps the live one where it stands if the style
+  differs, and does nothing at all if it does not, so no amount of clicking
+  piles cards up. Two things commit: the floating plus on its thumbnail, and
+  the first edit. Committing is ONE-WAY — typing a character and deleting it
+  again does not hand the card back. Selecting a committed thumbnail drops
+  the provisional card, which costs nothing because anything done to it would
+  already have committed it. The workspace opens on one, so a session never
+  begins by putting a card nobody asked for in the carousel.
+- "The user started working on it" is ONE comparison, not a list of
+  listeners: `signature()` flattens the state the engine already hands back,
+  and `maybeCommit()` compares it on the debounced `window.__cardRendered`
+  hook that refreshes thumbnails. That catches typing, an upload, a bubble, a
+  colour, the logo, a gradient slider, alignment, placement, the show toggles
+  and the proofreader's Accept — including controls a hand-written list would
+  miss, and anything added to the card later. Renders that are not edits — a
+  font landing, a resize, a selection — leave the signature identical. A new
+  field therefore has to join `getState()`, which it must anyway, and nothing
+  else.
+- The rail's `+ Add card` with a provisional card live COMMITS that one
+  rather than adding a second blank beside it; with none live it adds a
+  committed card as it always has. `addCard()` still hands over the
+  template's sample copy, which is what the default-card hashes are taken
+  from.
 - One engine, one live card. A page can hold exactly one instance of the card
   because it binds ids, so a second card is a second state object, not a
   second renderer: `getState()` / `setState()` swap the whole document in and
@@ -319,10 +344,13 @@ so the whole team gets them, rather than in one person's browser.
   order the way the grid lays them out, so Font is the only one. The suite
   counts the groups in panels that are not hidden, which is twelve on a
   headline card.
-- A style button ALWAYS adds a card and never converts the selected one. A
-  quote card and a headline card do not hold the same copy, so converting in
-  place would either throw work away or leave fields the new layout cannot
-  show. This replaces Phase 1's "change the selected card's style".
+- A style button never converts the selected card. A quote card and a
+  headline card do not hold the same copy, so converting in place would
+  either throw work away or leave fields the new layout cannot show. With a
+  committed card selected it begins a new provisional card — including when
+  the style is the one that card already is, because the button means "start
+  a card of this style". This replaces Phase 1's "change the selected card's
+  style".
 - The template a new card starts from lives in the engine — `blankDoc(style)`,
   built from a snapshot of the start-up document — not in the workspace. The
   workspace used to enumerate the fields it copied, which is exactly the list

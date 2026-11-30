@@ -614,13 +614,41 @@ More tools will be added to the toolbox over time, linked from the home page (`/
   the engine's single set of element ids instead of a second Logo control
   being wired beside the first.
 
-  **A style button adds a card.** It never converts the selected one: a quote
+  **A style button previews; it never converts the selected card.** A quote
   card and a headline card do not hold the same copy, so changing a card's
   style in place would either throw work away or leave fields behind that the
-  new layout cannot show. The template a new card starts from now comes from
-  the engine, `blankDoc(style)`, rather than from a list of fields the
-  workspace kept — that list is exactly what goes stale when a field is added
-  to a card.
+  new layout cannot show. The template a new card starts from comes from the
+  engine, `blankDoc(style)`, rather than from a list of fields the workspace
+  kept — that list is exactly what goes stale when a field is added to a card.
+
+  **Provisional cards.** A card is in the carousel only once it has been kept
+  on purpose. `cards[]` holds the committed ones; `temp` holds the single
+  provisional card, and is non-null exactly when `current === -1` — the state
+  the workspace already had for the blank template, which is why this fits
+  rather than being bolted on. Clicking a style starts one, clicking a
+  different style swaps it where it stands, and clicking the same style again
+  does nothing, so no amount of exploring fills the rail. It shows in the rail
+  as a dashed slot with a semi-transparent **+** and no number, because it has
+  no place in the carousel yet. The workspace opens on one: a session should
+  not begin with a card nobody asked for.
+
+  Two things commit it: the plus, for keeping a blank card to fill in later,
+  and the first edit. Committing is one-way — typing a character and deleting
+  it again does not hand the card back. Selecting a committed thumbnail simply
+  drops the preview, which costs nothing, because anything done to it would
+  already have committed it. The rail's `+ Add card`, with a preview live,
+  keeps *that* card rather than adding a second blank beside it.
+
+  **"Started working on it" is one comparison, not a list of listeners.**
+  `signature()` flattens the state the engine already hands back, and
+  `maybeCommit()` compares it against the signature taken when the provisional
+  card began — on the same debounced `window.__cardRendered` hook that
+  refreshes thumbnails. One mechanism therefore catches typing, an upload, a
+  bubble, a colour, the logo, a gradient slider, alignment, placement, the
+  show toggles and the proofreader's Accept, including controls a
+  hand-written list would miss and anything added to the card later. Renders
+  that are not edits — a font landing, a resize, a selection — leave the
+  signature identical, so they commit nothing.
 
   **The toolbar fits beside the card.** It held 840px of controls in 630px of
   column at 1440×900, so Bubbles and the swatches sat below the fold. Two

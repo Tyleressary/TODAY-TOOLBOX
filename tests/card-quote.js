@@ -75,21 +75,30 @@ const ABSURD = 'The quick brown fox jumps over the lazy dog. '.repeat(14);
   });
 
   // ---- a quote card is created, not converted
+  // The workspace opens on a provisional headline card: keep it, so there is
+  // a committed card for Quote to leave alone.
   const made = await page.evaluate(async () => {
+    document.getElementById('keepCard').click();
+    await new Promise((r) => setTimeout(r, 400));
     const before = { count: window.__carousel.count(),
                      text: document.getElementById('edHeadline').textContent };
     window.__carousel.setStyle('quote');
-    await new Promise((r) => setTimeout(r, 500));
-    return { before, after: window.__carousel.count(),
+    await new Promise((r) => setTimeout(r, 450));
+    const provisional = { count: window.__carousel.count(), temp: window.__carousel.isTemp() };
+    document.getElementById('keepCard').click();
+    await new Promise((r) => setTimeout(r, 450));
+    return { before, provisional, after: window.__carousel.count(),
              styles: [0, 1].map((i) => window.__carousel.styleOf(i)),
              card1Head: window.__carousel.stateOf(0).text.headline,
              live: window.__card.cardStyle(),
              title: document.getElementById('toolsTitle').textContent };
   });
+  ok(made.provisional.count === made.before.count && made.provisional.temp,
+     'choosing Quote starts a provisional card rather than adding one');
   ok(made.after === made.before.count + 1 && made.styles[0] === 'headline' && made.styles[1] === 'quote',
-     `choosing Quote adds a card rather than converting one -> ${JSON.stringify(made.styles)}`);
+     `and keeping it adds a quote card beside the headline one -> ${JSON.stringify(made.styles)}`);
   ok(made.card1Head.replace(/\s+/g, ' ').trim() === made.before.text.replace(/\s+/g, ' ').trim(),
-     'and card 1 keeps its own headline, untouched');
+     'card 1 keeps its own headline, untouched');
   ok(made.live === 'quote' && made.title === 'Quote controls',
      `the toolbar switches with it -> "${made.title}"`);
 

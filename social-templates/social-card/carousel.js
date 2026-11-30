@@ -42,9 +42,39 @@
   // A card is its style and its state. The state is whatever the engine
   // says a card is -- this file never reaches inside it, so a field added
   // to the card later rides along without a change here.
-  let cards = [];
+  let cards = [];          // COMMITTED cards only
   let current = 0;
   let nextId = 1;
+
+  // The provisional card. A style button is a preview, not an addition: the
+  // card it shows is live in the engine and visible in the rail, but it is
+  // not in the carousel until it is committed -- by its floating plus, or by
+  // the first edit made to it.
+  //
+  // `temp` is non-null exactly when `current` is -1, which is the state the
+  // workspace already had for the blank template. Every path that reaches for
+  // cards[current] already guards on it, which is why this fits here instead
+  // of being bolted on.
+  let temp = null;         // { style, thumb, sig } while one is live
+
+  // What makes a document itself, flattened. Committing on "the user started
+  // working" is ONE comparison against this rather than a list of listeners:
+  // the state the engine hands back is the same one the workspace already
+  // stores, so typing, an upload, a bubble, a colour, the logo, a gradient
+  // slider, alignment, placement, a show toggle and the proofreader's Accept
+  // all move it -- including controls a hand-written list would miss, and
+  // anything added to the card later. A render that is not an edit -- a font
+  // landing, a resize, a selection -- leaves it identical.
+  function signature(st) {
+    const panel = (x) => (x ? [x.img ? x.img.src.length : 0,
+                               x.img ? x.img.src.slice(-24) : '',
+                               x.scaleMultiplier, x.panX, x.panY] : null);
+    return JSON.stringify([
+      st.cardStyle, st.text, st.headKey, st.align, st.ink, st.eyebrowInk, st.logoKey,
+      st.shown, st.grad, st.pickedColour, st.filename, panel(st.photo),
+      st.bubbles.map((b) => (b ? [panel(b), Math.round(b.cx), Math.round(b.cy)] : null)),
+    ]);
+  }
 
   function newCard(style) {
     return { id: nextId++, style: style || 'headline', state: null, thumb: null };
@@ -73,7 +103,7 @@
   // The selector reflects the selected card, so moving between cards shows
   // what each one is rather than what was last clicked.
   function syncStyleBar() {
-    const key = cards[current] ? cards[current].style : 'headline';
+    const key = temp ? temp.style : (cards[current] ? cards[current].style : 'headline');
     document.querySelector('.builder').classList.toggle('is-empty', isEmpty());
     [...styleBar.children].forEach((b) => {
       const on = b.dataset.style === key;
@@ -96,15 +126,62 @@
     }
   }
 
-  // A style button ALWAYS makes a card. It never converts the selected one:
-  // a quote card and a headline card do not hold the same copy, so changing
-  // a card's style in place would either throw work away or leave fields
-  // behind that the new layout cannot show. Choosing a style is therefore how
-  // you start a card -- from the empty state and from any other card alike.
+  // A style button starts a PROVISIONAL card, and never converts or touches
+  // a committed one: a quote card and a headline card do not hold the same
+  // copy, so changing a card's style in place would either throw work away or
+  // leave fields behind that the new layout cannot show.
+  //
+  // Clicking the style a provisional card already is does nothing, so no
+  // amount of clicking can pile up cards; clicking a different one replaces
+  // it where it stands. With a committed card selected it begins a new
+  // provisional card -- including when the style is the one that card already
+  // is, because the button means "start a card of this style".
   function setStyle(key) {
     const st = STYLES.find((x) => x.key === key);
     if (!st || !st.ready) return;
-    addCard(key);
+    if (temp) {
+      if (temp.style === key) return;
+      startTemp(key);
+      return;
+    }
+    if (cards[current]) {
+      captureThumb();
+      cards[current].state = card.getState();
+    }
+    startTemp(key);
+  }
+
+  // Loads a fresh document of that style into the engine and makes it the
+  // live card without putting it in the carousel. `doc` is only passed when
+  // the caller has one already -- the blank left behind by deleting the last
+  // card -- so that the canvas is not re-rendered for nothing.
+  function startTemp(style, doc) {
+    pendingId = null;
+    temp = { style: style || 'headline', thumb: null, sig: '' };
+    current = -1;
+    if (doc !== false) card.setState(doc || blank(temp.style));
+    temp.sig = signature(card.getState());
+    renderRail();
+    syncStyleBar();
+    captureThumb();
+  }
+
+  // The provisional card becomes a real one. Both routes end here: the plus
+  // on its thumbnail, and the first edit. Committing is one-way -- typing a
+  // character and deleting it again does not hand the card back.
+  function commitTemp() {
+    if (!temp) return;
+    const c = newCard(temp.style);
+    c.state = card.getState();
+    c.thumb = temp.thumb;          // the frame already drawn for the rail
+    temp = null;
+    pendingId = null;
+    undoCard = null;
+    cards.push(c);
+    current = cards.length - 1;
+    renderRail();
+    syncStyleBar();
+    captureThumb();
   }
 
   /* ---------- the rail ---------- */
@@ -164,7 +241,44 @@
       if (pendingId === c.id) slot.appendChild(confirmBar(c.id, i));
       rail.appendChild(slot);
     });
+    if (temp) rail.appendChild(tempSlot());
     renderUndo();
+  }
+
+  // The provisional card's slot: the live frame, a dashed outline and the
+  // plus that keeps it. No number, because it has no place in the carousel
+  // yet, and no trash, because choosing another style replaces it and
+  // selecting a committed card drops it.
+  function tempSlot() {
+    const slot = document.createElement('div');
+    slot.className = 'card-slot is-temp';
+
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'card-thumb active';
+    b.title = 'Not in the carousel yet \u2014 keep it with the plus, or just start editing';
+    b.setAttribute('aria-pressed', 'true');
+    const cv = document.createElement('canvas');
+    cv.width = THUMB_W; cv.height = THUMB_H;
+    const g = cv.getContext('2d');
+    g.fillStyle = '#c9edfa';
+    g.fillRect(0, 0, THUMB_W, THUMB_H);
+    if (temp.thumb) g.drawImage(temp.thumb, 0, 0, THUMB_W, THUMB_H);
+    b.appendChild(cv);
+    slot.appendChild(b);
+
+    const plus = document.createElement('button');
+    plus.type = 'button';
+    plus.className = 'card-plus';
+    plus.id = 'keepCard';
+    plus.title = 'Keep this card';
+    plus.setAttribute('aria-label', 'Keep this card in the carousel');
+    plus.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">'
+      + '<path d="M8 3.6v8.8M3.6 8h8.8" fill="none" stroke="currentColor"'
+      + ' stroke-width="1.6" stroke-linecap="round"/></svg>';
+    plus.addEventListener('click', (e) => { e.stopPropagation(); commitTemp(); });
+    slot.appendChild(plus);
+    return slot;
   }
 
   // Deleting is permanent, so it asks first -- in the rail rather than in a
@@ -228,10 +342,12 @@
 
     if (!cards.length) {
       // The last card went. The workspace does not close or complain: it
-      // falls back to the blank template, ready for a style to be chosen or
-      // a headline to be typed, and the deletion is still undoable.
-      current = -1;
-      card.setState(emptyDoc());
+      // falls back to the blank template, which is now a provisional card --
+      // in the rail with its plus, ready for a style to be chosen or a
+      // headline to be typed. The deletion is still undoable.
+      const keep = undoCard;
+      startTemp('headline', emptyDoc());
+      undoCard = keep;
     } else if (wasSelected) {
       // The next card takes the deleted one's place -- the one that slid
       // into this index, or the last card when the end was deleted.
@@ -255,6 +371,7 @@
     if (!undoCard) return;
     const { index, card: back } = undoCard;
     undoCard = null;
+    temp = null;
     // There may be no current card at all: undoing the deletion of the last
     // one starts from the blank template, which belongs to nobody and has
     // nothing to snapshot.
@@ -298,16 +415,25 @@
     if (thumbTimer) return;
     thumbTimer = setTimeout(() => {
       thumbTimer = null;
+      maybeCommit();
       captureThumb();
     }, 180);
+  }
+
+  // "The user started working on it." One comparison, on the hook the card
+  // already calls when it has repainted, so every edit route arrives here.
+  function maybeCommit() {
+    if (!temp || signature(card.getState()) === temp.sig) return;
+    commitTemp();
   }
 
   function captureThumb() {
     const src = document.getElementById('canvas');
     // The engine paints as soon as it loads, which is before this file has
-    // any cards to attach a thumbnail to.
-    if (!src || !src.width || !cards[current]) return;
-    const c = cards[current];
+    // anything to attach a thumbnail to. The provisional card gets one the
+    // same way a committed card does -- it is the live card, after all.
+    const c = temp || cards[current];
+    if (!src || !src.width || !c) return;
     if (!c.thumb) {
       c.thumb = document.createElement('canvas');
       c.thumb.width = THUMB_W; c.thumb.height = THUMB_H;
@@ -316,7 +442,7 @@
     g.clearRect(0, 0, THUMB_W, THUMB_H);
     g.imageSmoothingQuality = 'high';
     g.drawImage(src, 0, 0, THUMB_W, THUMB_H);
-    const live = rail.children[current];
+    const live = temp ? rail.querySelector('.card-slot.is-temp') : rail.children[current];
     if (live) {
       const lg = live.querySelector('canvas').getContext('2d');
       lg.clearRect(0, 0, THUMB_W, THUMB_H);
@@ -329,8 +455,12 @@
   /* ---------- selection ---------- */
 
   function select(i) {
-    if (i === current || !cards[i]) return;
-    if (!cards[current]) {            // coming out of the empty state
+    if (!cards[i] || (i === current && !temp)) return;
+    // A provisional card is a preview: nothing was committed and nothing was
+    // typed into it, or it would have committed itself. Choosing another card
+    // simply drops it.
+    temp = null;
+    if (!cards[current]) {            // coming from the provisional card
       current = i;
       card.setState(cards[current].state || blank(cards[current].style));
       renderRail();
@@ -374,6 +504,10 @@
   const isEmpty = () => cards.length === 0;
 
   function addCard(style) {
+    // The rail's own button, with a provisional card live, means "keep this
+    // one": adding a second blank beside it is not what was asked for.
+    if (temp && typeof style !== 'string') { commitTemp(); return; }
+    temp = null;
     pendingId = null;
     undoCard = null;
     if (cards[current]) {
@@ -389,37 +523,19 @@
     captureThumb();
   }
 
-  // Typing on the blank template is how most people will start, so it makes
-  // the card rather than asking them to press something first: the live
-  // document becomes Card 1 and keeps what was just typed.
-  function adoptIfEmpty() {
-    if (!isEmpty()) return;
-    pendingId = null;
-    undoCard = null;
-    cards.push(newCard());
-    current = 0;
-    cards[current].state = card.getState();
-    renderRail();
-    syncStyleBar();
-    captureThumb();
-  }
-
   /* ---------- start ---------- */
 
   function start() {
-    cards = [newCard()];
-    cards[0].state = card.getState();
-    current = 0;
+    cards = [];
     buildStyleBar();
-    renderRail();
-    syncStyleBar();
-    captureThumb();
+    // The workspace opens on a provisional card, for the same reason a style
+    // button makes one: it is blank and nobody has worked on it. Starting
+    // with a committed card would put something in the carousel that was
+    // never asked for, which is the whole complaint. The live document is
+    // adopted as it stands rather than re-set, so the card the engine has
+    // already painted is untouched.
+    startTemp('headline', false);
     addBtn.addEventListener('click', addCard);
-
-    ['edEyebrow', 'edHeadline', 'edDek', 'edQuote', 'edSource', 'edCaption'].forEach((id) => {
-      const el = document.getElementById(id);
-      if (el) el.addEventListener('input', adoptIfEmpty);
-    });
 
     // A confirmation that cannot be walked away from is a trap: Escape and
     // a click anywhere outside the rail both take it back.
@@ -456,6 +572,9 @@
     pendingDelete: () => pendingId,
     isEmpty,
     emptyDoc,
+    isTemp: () => !!temp,
+    tempStyle: () => (temp ? temp.style : null),
+    commitTemp,
     styleOf: (i) => (cards[i] ? cards[i].style : null),
     lastDeleted: () => (undoCard ? { index: undoCard.index, id: undoCard.card.id } : null),
     idAt: (i) => (cards[i] ? cards[i].id : null),
