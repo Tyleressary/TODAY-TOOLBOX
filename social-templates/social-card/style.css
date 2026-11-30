@@ -550,15 +550,6 @@
    column nothing beyond the 10px that already separates the rows. */
 .card-tools .layout-panel + .layout-panel { padding-top: 0; }
 
-/* The quote card's one line of explanation -- what the automatic sizing
-   does -- rather than a control for a thing that has no setting. */
-.card-tools .panel-note {
-  margin: 2px 0 0;
-  font-size: var(--text-xs);
-  line-height: 1.45;
-  color: var(--text-dim);
-}
-
 .tool-panel[hidden] { display: none; }
 
 /* Narrow windows and phones. Three columns need about 1040px before the
