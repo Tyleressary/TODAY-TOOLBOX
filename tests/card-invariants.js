@@ -59,6 +59,36 @@ const ok = (c, m) => { console.log((c ? '  PASS  ' : '  FAIL  ') + m); if (!c) f
   });
   ok(sampling === '1x1 1x1 1x1', `the export keeps full-resolution colour (4:4:4) -> ${sampling}`);
 
+  // ---- the editorial line-breaking pass is on, and has no control
+  // It lost its checkbox: it is gated on a genuine fault and does nothing
+  // otherwise, so the switch only ever bought a widow. With no UI left, this
+  // is what says the behaviour is still there.
+  const typeset = await page.evaluate(async () => {
+    const el = document.getElementById('edHeadline');
+    document.getElementById('fontSelect').value = 'serif';
+    document.getElementById('fontSelect').dispatchEvent(new Event('change'));
+    await new Promise(r => setTimeout(r, 300));
+    const text = 'A Decision on the Downtown Redevelopment System';
+    window.__card.setTypeset(false);
+    el.textContent = text; el.dispatchEvent(new Event('input', { bubbles: true }));
+    await new Promise(r => setTimeout(r, 350));
+    const greedy = window.__card.layout().headLines.slice();
+    window.__card.setTypeset(true);
+    await new Promise(r => setTimeout(r, 350));
+    const polished = window.__card.layout().headLines.slice();
+    return { greedy, polished, on: window.__card.typeset(),
+             control: !!document.getElementById('typesetToggle') };
+  });
+  ok(!typeset.control && typeset.on,
+     'the Typeset control is gone and the pass is on');
+  ok(typeset.greedy[typeset.greedy.length - 1] === 'System'
+     && typeset.polished[typeset.polished.length - 1] !== 'System',
+     `and it still does its job: greedy strands "${typeset.greedy[typeset.greedy.length - 1]}", ` +
+     `the pass gives ${JSON.stringify(typeset.polished)}`);
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.waitForFunction(() => window.__card && window.__card.layout().headBaselines.length);
+  await page.waitForTimeout(700);
+
   // ---- the workspace fits, and the card keeps its shape
   for (const [w, h] of [[1440, 900], [1280, 900], [1100, 800]]) {
     await page.setViewportSize({ width: w, height: h });

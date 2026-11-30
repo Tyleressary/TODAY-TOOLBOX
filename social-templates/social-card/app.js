@@ -211,6 +211,11 @@
   const fontSelect = document.getElementById('fontSelect');
   const alignXGroup = document.getElementById('alignX');
   const alignYGroup = document.getElementById('alignY');
+  // The editorial line-breaking pass has no control any more: it is gated on
+  // a genuine fault -- a one-word last line under 45% of the longest, or any
+  // last line under 30% -- and does nothing at all otherwise, so switching it
+  // off only ever bought a widow. The element may be absent; everything that
+  // touched it checks.
   const typesetToggle = document.getElementById('typesetToggle');
   const gradToggle = document.getElementById('gradToggle');
   const dropperBtn = document.getElementById('dropperBtn');
@@ -2179,7 +2184,9 @@
     [...group.querySelectorAll('button')].forEach((b) =>
       b.setAttribute('aria-pressed', String(b.dataset.v === align[axis])));
   }
-  typesetToggle.addEventListener('change', () => { typeset = typesetToggle.checked; render(); });
+  if (typesetToggle) {
+    typesetToggle.addEventListener('change', () => { typeset = typesetToggle.checked; render(); });
+  }
 
   wireSegmented(alignXGroup, 'h');
   wireSegmented(alignYGroup, 'v');
@@ -2467,8 +2474,8 @@
         b.setAttribute('aria-pressed', String(on));
       });
     });
-    typeset = !!st.typeset;
-    typesetToggle.checked = typeset;
+    typeset = st.typeset !== false;
+    if (typesetToggle) typesetToggle.checked = typeset;
     Object.assign(shown, st.shown);
     eyebrowToggle.checked = shown.eyebrow;
     dekToggle.checked = shown.dek;
@@ -2520,7 +2527,11 @@
     align,
     setAlign: (h, v) => { if (h) align.h = h; if (v) align.v = v; syncGradientEnabled(); render(); },
     gradSide, gradientOn: () => gradientOn(),
-    setTypeset: (on) => { typeset = !!on; typesetToggle.checked = !!on; render(); },
+    setTypeset: (on) => {
+      typeset = !!on;
+      if (typesetToggle) typesetToggle.checked = !!on;
+      render();
+    },
     typeset: () => typeset,
     polishLines, blockText, lineFault, isolatedCount, raggedness, endsPhrase, TYPESET,
     geom: { W, H, BOX_W, BOX_LEFT, SAFE_TOP, TOP_LIMIT, CENTRE_X,

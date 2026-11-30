@@ -193,6 +193,12 @@ so the whole team gets them, rather than in one person's browser.
   card must snapshot it first for the same reason, or undo brings back a
   stale copy. Undo holds the removed card until the next card operation
   rather than for a number of seconds.
+- The editorial line-breaking pass has no UI and should not be given one
+  back: it is gated on a genuine fault (a one-word last line under 45% of the
+  longest, or any last line under 30%) and does nothing otherwise, so the old
+  Typeset checkbox could only ever turn a good break into a widow. `typeset`
+  stays `true`, `window.__card.setTypeset()` stays for the suite, and every
+  reference to `typesetToggle` guards on the element being absent.
 - There is no floor of one card. Deleting the last one empties the carousel
   and loads `emptyDoc()` — `blank()` with the three text fields cleared —
   with `current` at `-1`. Every path that touches `cards[current]` has to

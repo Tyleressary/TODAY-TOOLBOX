@@ -216,6 +216,17 @@ edit the copy, export a 1200×1500 JPG.
   preposition, conjunction or bare numeral — then by raggedness. Nothing
   qualifies, or the enumeration hits its cap: greedy is kept untouched.
 
+  It has **no control**. There was a Typeset: Auto checkbox in the bar; it is
+  gone, because switching the pass off only ever bought a widow. The pass is
+  gated on a genuine fault and leaves everything else exactly as greedy
+  wrapped it, and nothing in the card lets you break a line by hand —
+  `blockText()` flattens newlines to spaces, so the renderer owns the wrap
+  either way. `window.__card.setTypeset()` stays, because the suite drives
+  the greedy path through it to prove the pass still does something: on the
+  serif face, `A Decision on the Downtown Redevelopment System` greedy-wraps
+  to four lines ending on `System` alone, and the pass returns
+  `A Decision / on the Downtown / Redevelopment System`.
+
   Two obvious designs were built, measured and rejected. Minimising line-length
   variance everywhere turned a clean descending rag (984/861/638) into a zigzag
   (720/954/810) — evenness is not the goal. Treating a function-word line
