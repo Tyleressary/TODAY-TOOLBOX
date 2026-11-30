@@ -256,6 +256,29 @@
   // is actually drawn. Both have to be true.
   function gradientOn() { return shown.gradient && gradSide() !== 'none'; }
   const NEUTRAL = [0x36, 0x3b, 0x43]; // --gray-600
+  // Where the dense end goes at full Strength, and why there are two of
+  // them. The scrim's colour used to stop at --gray-600 whatever the slider
+  // said, so the control had no authority at its top: measured on the
+  // default card, white over the headline band reads 1.63:1 at the design's
+  // 0.70 and only 1.84:1 at 1.00, and the card's foot went no darker than
+  // rgb(54,59,67). The target now deepens past the design's own strength.
+  //
+  // The PIVOT is the whole shape of it. At and below 0.70 -- the strength
+  // the reference card is drawn at -- the target is --gray-600 exactly, so
+  // the default card, every look already made and the recorded hashes are
+  // untouched; the new range is added where there was none. Above it the
+  // target travels to --gray-800. gradOpacity() already reaches 1 at about
+  // 0.69, so past the pivot it is only the colour that deepens, which is
+  // what "darker" needs: no opacity curve is touched.
+  const NEUTRAL_DEEP = [0x1d, 0x21, 0x26];
+  const GRAD_PIVOT = 0.70;
+
+  function gradNeutral() {
+    const s = grad.strength;
+    if (s <= GRAD_PIVOT) return NEUTRAL;
+    const t = (s - GRAD_PIVOT) / (1 - GRAD_PIVOT);
+    return NEUTRAL.map((c, i) => c + (NEUTRAL_DEEP[i] - c) * t);
+  }
 
   const canvas = document.getElementById('canvas');
   const ctx = canvas.getContext('2d');
@@ -1490,7 +1513,10 @@
   function gradientColour() {
     const base = pickedColour || dominantColour();
     const t = gradNeutralise();
-    return base.map((c, i) => Math.round(c + (NEUTRAL[i] - c) * t));
+    const target = gradNeutral();
+    // Rounded, as it always was, so below the pivot this returns the same
+    // integers it returned before the deep end existed -- not merely close.
+    return base.map((c, i) => Math.round(c + (target[i] - c) * t));
   }
 
   function drawGradient() {

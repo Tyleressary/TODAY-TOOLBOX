@@ -59,6 +59,38 @@ const ok = (c, m) => { console.log((c ? '  PASS  ' : '  FAIL  ') + m); if (!c) f
   });
   ok(sampling === '1x1 1x1 1x1', `the export keeps full-resolution colour (4:4:4) -> ${sampling}`);
 
+  // ---- the scrim's reach, and that nothing below the pivot moved
+  // Half of this is a statement that nothing changed: at and below the
+  // design's own 0.70 the gradient's colour is the same integers it was
+  // before the deep end existed. Above it the target travels to --gray-800,
+  // which is the range the slider did not have.
+  const scrim = await page.evaluate(async () => {
+    const set = async (v) => {
+      const r = document.getElementById('gradStrength');
+      r.value = String(v); r.dispatchEvent(new Event('input', { bubbles: true }));
+      await new Promise((res) => setTimeout(res, 220));
+      return window.__card.gradientColour();
+    };
+    const out = {};
+    for (const v of [0.25, 0.5, 0.7, 0.85, 1]) out[v] = await set(v);
+    out.lum = [0.7, 0.85, 1].map((v) => out[v].reduce((a, b) => a + b, 0));
+    await set(0.7);
+    return out;
+  });
+  ok(String(scrim[0.25]) === '164,193,204' && String(scrim[0.5]) === '128,148,159'
+     && String(scrim[0.7]) === '98,112,122',
+     `below the pivot the scrim's colour is exactly what it always was `
+     + `-> ${scrim[0.5]} at half, ${scrim[0.7]} at the design's 0.70`);
+  ok(String(scrim[1]) === '29,33,38',
+     `and full strength now reaches --gray-800 -> rgb(${scrim[1]}), where it stopped at 54,59,67`);
+  ok(scrim.lum[0] > scrim.lum[1] && scrim.lum[1] > scrim.lum[2],
+     `darkening all the way up the slider, not in a step -> ${scrim.lum.join(' > ')}`);
+  await page.evaluate(async () => {
+    const r = document.getElementById('gradStrength');
+    r.value = '0.7'; r.dispatchEvent(new Event('input', { bubbles: true }));
+    await new Promise((res) => setTimeout(res, 250));
+  });
+
   // ---- the editorial line-breaking pass is on, and has no control
   // It lost its checkbox: it is gated on a genuine fault and does nothing
   // otherwise, so the switch only ever bought a widow. With no UI left, this

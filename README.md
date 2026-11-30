@@ -200,6 +200,16 @@ edit the copy, export a 1200×1500 JPG.
   (drives both how far the colour is pulled toward the neutral and how opaque it
   gets) and **Height** (how far up the card it reaches). The easing exponent is
   fixed at the 1.15 the reference measures.
+- **Strength has a deep end, pivoted at the design's own 0.70.** The scrim used
+  to stop at `--gray-600` whatever the slider said, so the control had no
+  authority at its top: white over the headline band measured 1.63:1 at 0.70 and
+  only 1.84:1 at full strength, and the card's foot went no darker than
+  rgb(54,59,67). Above 0.70 the target now travels to `--gray-800`, reaching
+  rgb(29,33,38) at 1.00 — at mid-scrim the backdrop goes rgb(115,134,144) →
+  rgb(101,118,127) and white there 3.79:1 → 4.72:1. At and below 0.70 the colour
+  is the same integers it always was, which is what leaves the reference card and
+  every look already made untouched. The opacity curve is not touched at all: it
+  already reaches 1 at about 0.69, so past the pivot only the colour deepens.
 - **Automatic editorial line breaking.** Greedy wrapping — take as many words
   as fit — is what strands widows, and on a 48-headline corpus run through the
   real pipeline **12 produced one**: `System` at 303px under a 958px line,

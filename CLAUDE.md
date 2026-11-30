@@ -167,6 +167,22 @@ so the whole team gets them, rather than in one person's browser.
   (`gradStart() * H`, `H - startY`) is left exactly as written — the
   algebraically identical `height * H` differs by an ulp and moves the
   default card's pixels.
+- The gradient's Strength has a deep end, and the PIVOT is the whole shape of
+  it. The scrim's colour used to stop at `--gray-600` whatever the slider said:
+  white over the headline band measured 1.63:1 at the design's 0.70 and only
+  1.84:1 at 1.00, and the card's foot went no darker than rgb(54,59,67). Above
+  0.70 the target now travels to `--gray-800` (`NEUTRAL_DEEP`), reaching
+  rgb(29,33,38) at full strength. At and BELOW 0.70 `gradNeutral()` returns
+  `--gray-600` exactly, so the reference card, every look already made and the
+  recorded hashes are untouched — the range was added where there was none, not
+  spread over the existing one. Do not "simplify" it into a single ramp from 0:
+  that moves the default card's pixels. `gradOpacity()` already reaches 1 at
+  about 0.69, so past the pivot only the colour deepens, which is why no
+  opacity curve is involved. Measured gain at full strength: mid-scrim
+  rgb(115,134,144) → rgb(101,118,127), white there 3.79:1 → 4.72:1, and the
+  contrast note's own reading over the type 1.84 → 1.96 — modest there because
+  the headline sits high in the scrim, where Height rather than Strength is the
+  control that moves it.
 - The Social Card's bubble edge inset is 60px, and that number is load-bearing
   rather than cosmetic: it is the largest inset at which a 433px bubble can be
   placed both above and below centred text. At 75 or 100 there is nowhere legal
