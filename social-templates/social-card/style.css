@@ -491,30 +491,61 @@
   overflow-y: auto;
 }
 
-.card-tools .layout-panel {
-  flex-direction: column;
-  align-items: stretch;
-  gap: var(--space-1);
+/* ONE surface, and the slot itself is the grid that lays it out.
+   The reference's rows interleave the shared controls with the selected
+   style's own -- Font sits between the gradient sliders and the Text row,
+   Place beside Text and Align -- so the panels cannot be two stacked boxes.
+   They stop generating boxes at all and their groups become items of this
+   grid, placed by the ctl- classes below. */
+.card-tools .tools-slot {
+  display: grid;
+  grid-template-columns: repeat(24, minmax(0, 1fr));
+  column-gap: 2px;
+  row-gap: 12px;
+  align-items: start;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
   padding: 10px;
 }
 
-/* Two abreast. 840px of controls in 630px of column was 631px of controls
-   and 209px of spacing, so the fix is pairing and tighter gaps rather than
-   smaller controls: everything here keeps the size it had. Pairs follow the
-   measured widths -- Logo 109 with Font 144, Gradient 144 with Text 41,
-   the two sliders, Align 110 with Place 178, Show 136 with Eyebrow 64 --
-   against the ~165px a half column gives. */
-.card-tools .panel-row {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  column-gap: 10px;
-  row-gap: 8px;
-  align-items: start;
-}
+/* :not([hidden]) is deliberate rather than tidy: .tool-panel[hidden] is a
+   weaker selector, so without it a hidden style's panel would reappear. The
+   stub panel keeps its own dashed box and is excluded. */
+.card-tools .tool-panel.layout-panel:not([hidden]) { display: contents; }
+.card-tools .is-stub { grid-column: 1 / -1; }
 
-/* Image and Bubbles each carry a file input and a zoom slider, so they take
-   the width rather than being squeezed into a half. */
-.card-tools .control-group.is-wide { grid-column: 1 / -1; }
+/* Twenty-four columns, because that is what the reference's proportions
+   need. Measured against what the controls actually render at in the 338px
+   this column gives: the upload slot 211, Logo's chips 109, the gradient's
+   colour row 144, the font select 144, Text 41, Align 98, Place 160, Show
+   136, Eyebrow 64. Twelve columns would leave Logo 1.7px of slack; at
+   twenty-four it gets a 125px cell and Place a 169px one.
+   The ORDER properties are what interleave the two panels. They move Font
+   and Place visually without moving them in the DOM, so tabbing reaches
+   those two out of visual sequence -- the alternative was moving two
+   headline-only controls into the shared panel, which is the arrangement
+   the Quote card exists to avoid. */
+.card-tools .ctl-image    { order: 1;  grid-column: 1 / span 15; }
+.card-tools .ctl-logo     { order: 2;  grid-column: span 9; }
+/* The gradient's two-row span is what stacks Strength and Height beside it
+   in the right column, as the reference has them. */
+.card-tools .ctl-gradient { order: 3;  grid-column: 1 / span 12; grid-row: span 2; }
+.card-tools .ctl-strength { order: 4;  grid-column: span 12; }
+.card-tools .ctl-height   { order: 5;  grid-column: span 12; }
+/* Each row's FIRST group starts at column 1 explicitly, and that is what
+   makes the rows the reference's rows. A span alone is not enough: sparse
+   placement still fills forward along the current row, which put Text and
+   Align in the empty half of the Font row. Demanding column 1 sends an item
+   to the next row where column 1 is free. */
+.card-tools .ctl-font     { order: 6;  grid-column: 1 / span 12; }
+.card-tools .ctl-text     { order: 7;  grid-column: 1 / span 4; }
+.card-tools .ctl-align    { order: 8;  grid-column: span 8; }
+.card-tools .ctl-place    { order: 9;  grid-column: span 12; }
+.card-tools .ctl-show     { order: 10; grid-column: 1 / span 12; }
+.card-tools .ctl-eyebrow  { order: 11; grid-column: span 12; }
+.card-tools .ctl-bubbles  { order: 12; grid-column: 1 / -1; }
+.card-tools .ctl-quote-show { order: 10; grid-column: 1 / -1; }
 
 /* In a column the groups read as a list, so they align left rather than
    inheriting the centring the horizontal bar needed. */
@@ -529,26 +560,21 @@
 
 .card-tools .upload-group .upload-slot { align-items: stretch; }
 
-/* Place needs 178px in a 164px half, so its buttons lose 3px of side
-   padding each. Height, text size and hit area are untouched. The extra
-   class is needed, not decorative: `.layout-panel .segmented button` carries
-   the same specificity and is declared later in this file. */
-.card-tools .panel-row .segmented button { padding: 7px 8px; }
+/* Place has three buttons to fit, so they lose 3px of side padding each.
+   Height, text size and hit area are untouched. The extra class is needed,
+   not decorative: `.layout-panel .segmented button` carries the same
+   specificity and is declared later in this file. */
+.card-tools .tools-slot .segmented button { padding: 7px 8px; }
 
 .card-tools .upload-group .file-input,
 .card-tools .upload-group .zoom-row,
 /* A range input carries 2px of UA margin each side, so a 100% width
    overflows its column by 4px. The slider keeps its full width; the margin
    is what goes. */
-.card-tools .panel-row input[type="range"] {
+.card-tools .tools-slot input[type="range"] {
   width: 100%;
   margin: 0;
 }
-
-/* The shared controls and the selected style's own are two panels but one
-   surface: the second drops its top padding, so stacking them costs the
-   column nothing beyond the 10px that already separates the rows. */
-.card-tools .layout-panel + .layout-panel { padding-top: 0; }
 
 .tool-panel[hidden] { display: none; }
 

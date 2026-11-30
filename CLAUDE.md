@@ -211,14 +211,23 @@ so the whole team gets them, rather than in one person's browser.
   second renderer: `getState()` / `setState()` swap the whole document in and
   out. Add a field to the card and it must join `getState()`, or that field
   will leak from one card to the next.
-- The Headline toolbar is a two-column grid in a 360px track, and the width
-  is what buys the pairing: 840px of controls in a 630px column was 631px of
-  controls and 209px of spacing, and the centre column had 322px of slack
-  because the card is capped by height, not width — so widening the toolbar
-  costs the canvas nothing. Image and Bubbles span both columns; everything
-  else pairs. Do not shrink controls to save room: the suite pins segmented
-  buttons at 32px tall and the gradient sliders at 150px wide, and pins the
-  card at 504x630 at 1440x900 so the canvas cannot be spent on the toolbar.
+- The Headline toolbar is ONE surface in a 360px track, laid out as a
+  24-column grid on `.tools-slot` in six rows from the supplied reference:
+  Image | Logo; Gradient with Strength over Height beside it; Font alone;
+  Text | Align | Place; Show | Eyebrow; Bubbles across the width. The width
+  is what buys it: the centre column had 322px of slack because the card is
+  capped by height, not width, so widening the toolbar costs the canvas
+  nothing. Twenty-four columns is not arbitrary — it is the smallest count
+  that fits the reference's proportions against what the controls actually
+  render at (upload slot 211, logo chips 109, gradient colour row 144, font
+  select 144, Text 41, Align 98, Place 160, Show 136, Eyebrow 64); twelve
+  leaves Logo 1.7px of slack. Each row's FIRST group declares
+  `grid-column: 1 / span n`, and that is load-bearing: a span alone lets
+  sparse placement fill forward along the current row, which put Text and
+  Align in the empty half of the Font row. Do not shrink controls to save
+  room: the suite pins segmented buttons at 32px tall and the gradient
+  sliders at 150px wide, and pins the card at 504x630 at 1440x900 so the
+  canvas cannot be spent on the toolbar.
 - The workspace's own layout rules, replacing the one-row control bar's page
   height of 1244 and row heights of 71/61, which no longer exist: at 1440x900
   the card keeps its 4:5 aspect and the download row stays on screen, the rail
@@ -286,12 +295,22 @@ so the whole team gets them, rather than in one person's browser.
   no Font control either — Source Sans 3 is the only family a quote is set in
   — and no eyebrow, dek or eyebrow colour. It DOES get the background image,
   because the reference is type over a photograph. Bubbles stay headline-only.
-- The toolbar is two stacked panels: the shared controls (image, logo,
+- The toolbar is still two panels — the shared controls (image, logo,
   gradient and its colour, type colour, alignment) and the selected style's
-  own. Shared is where it is so that every style reaches the engine's single
-  set of element ids — a second Logo or Gradient control would be a second
-  binding to keep in step. The suite counts the groups in panels that are not
-  hidden, which is twelve on a headline card.
+  own — but they are no longer two boxes. Shared is where it is so that every
+  style reaches the engine's single set of element ids; a second Logo or
+  Gradient control would be a second binding to keep in step. The reference's
+  rows interleave the two (Font between the sliders and the Text row, Place
+  beside Text and Align), so `.card-tools .tool-panel.layout-panel:not([hidden])`
+  is `display: contents` and the groups are items of the slot's one grid,
+  placed by their `ctl-` class. The `:not([hidden])` is deliberate, not tidy:
+  `.tool-panel[hidden]` is the weaker selector, so without it a hidden style's
+  panel would reappear. The stub panel is excluded and keeps its dashed box.
+  Known cost: `order` moves Font and Place visually but not in the DOM, so
+  tabbing reaches those two out of visual sequence. The alternative was moving
+  two headline-only controls into the shared panel, which is the arrangement
+  the Quote card exists to avoid. The suite counts the groups in panels that
+  are not hidden, which is twelve on a headline card.
 - A style button ALWAYS adds a card and never converts the selected one. A
   quote card and a headline card do not hold the same copy, so converting in
   place would either throw work away or leave fields the new layout cannot

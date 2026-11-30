@@ -628,24 +628,46 @@ More tools will be added to the toolbox over time, linked from the home page (`/
   went from 286px to 360px and the controls pair two abreast, instead of
   anything getting smaller.
 
-  The pairs come from the controls' measured widths against the ~164px a half
-  column gives: Logo (109) with Font (144), Gradient (144) with Text colour
-  (41), the two sliders, Align (110) with Place (178, its segmented buttons
-  easing from 11px of side padding to 8px), Show (136) with Eyebrow (64).
-  Image (211) and Bubbles (214) each carry a file input and a zoom slider, so
-  they take the full width. Content fell from 840px to **483px**, which fits
-  whole at every desktop size down to 1280×800, and the card is still
-  504×630 at 1440×900 and 424×530 at 1100×800 — unchanged, as the slack
-  predicted.
+  **The six rows.** The arrangement itself is a supplied reference: Image |
+  Logo; Gradient with Strength over Height beside it; Font alone; Text |
+  Align | Place; Show | Eyebrow; Bubbles across the width — on **one**
+  surface rather than a box per panel. Getting there took the slot itself
+  becoming the grid, because those rows interleave the shared controls with
+  the selected style's own: Font sits between the gradient sliders and the
+  Text row, Place beside Text and Align, so two stacked panels cannot express
+  it. The panels are `display: contents` inside a 24-column grid and their
+  groups are placed by an `order` and a span.
+
+  Twenty-four columns is the smallest count that fits the reference's
+  proportions against what the controls actually render at in the 338px the
+  column gives: upload slot 211, logo chips 109, gradient colour row 144,
+  font select 144, Text 41, Align 98, Place 160, Show 136, Eyebrow 64. At
+  twelve, Logo gets 1.7px of slack; at twenty-four it gets a 125px cell and
+  Place a 169px one.
+
+  One trap, recorded because it cost a cycle: each row's first group declares
+  `grid-column: 1 / span n`. A span alone is not enough — sparse auto-placement
+  still fills **forward along the current row**, which put Text and Align in
+  the empty half of the Font row. Asking for column 1 sends an item to the
+  next row where column 1 is free.
+
+  Content is **464px** of the 492 the column has at 1440×900, so the toolbar
+  never scrolls there, and the card is still 504×630 at 1440×900 and 424×530
+  at 1100×800 — unchanged, as the slack predicted. The cost of `order` is
+  that Font and Place move visually without moving in the DOM, so tabbing
+  reaches those two out of visual sequence; the alternative was moving two
+  headline-only controls into the shared panel, which is the arrangement the
+  Quote card exists to avoid.
 
   Two things were overflowing by a few pixels and are worth knowing about,
   because both look like sloppy sizing and neither is: a range input carries
   2px of UA margin on each side, so `width: 100%` overflows its column by 4;
   and `.layout-panel .segmented button` has exactly the same specificity as
   `.card-tools .segmented button` and is declared later in the file, so the
-  Place padding needed the extra class to take effect.
+  Place padding needs the extra class — `.card-tools .tools-slot .segmented
+  button` — to take effect.
 
-  Below 1040px the columns stack and the toolbar goes back to one column. On
+  Below 1040px the columns stack and the toolbar runs full width. On
   a window too short for the panel, it scrolls inside its own column — the
   suite checks that the last control is still reachable rather than clipped.
 

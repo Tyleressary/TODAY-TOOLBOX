@@ -172,6 +172,54 @@ const ok = (c, m) => { console.log((c ? '  PASS  ' : '  FAIL  ') + m); if (!c) f
      `controls keep their size: segmented ${sizes.segH}px tall, sliders ${sizes.slider}px wide ` +
      `(132 in the old bar), swatches ${sizes.swatch}px, logo chips ${sizes.logo}px, font select ${sizes.font}px`);
 
+  // ---- the toolbar is the reference's six rows
+  // Image | Logo; Gradient with Strength over Height beside it; Font alone;
+  // Text | Align | Place; Show | Eyebrow; Bubbles across the width -- all on
+  // ONE surface. Read from rendered geometry, so this fails if the grid stops
+  // producing the arrangement rather than if the CSS merely changes.
+  const L = await page.evaluate(() => {
+    const col = document.querySelector('.card-tools');
+    const r = {};
+    for (const g of col.querySelectorAll('.tool-panel:not([hidden]) .control-group')) {
+      const cls = [...g.classList].find((c) => c.startsWith('ctl-'));
+      const b = g.getBoundingClientRect();
+      r[cls] = { top: Math.round(b.top), left: Math.round(b.left), right: Math.round(b.right),
+                 bottom: Math.round(b.bottom), w: Math.round(b.width) };
+    }
+    const slot = document.getElementById('toolsSlot');
+    // How many boxes the column draws: the slot is the one surface, and the
+    // panels inside it must be display:contents rather than panels of their own.
+    const boxed = [...col.querySelectorAll('.tools-slot, .tool-panel')].filter((e) => {
+      const st = getComputedStyle(e);
+      return st.display !== 'contents' && st.display !== 'none' && parseFloat(st.borderTopWidth) > 0;
+    }).length;
+    return { r, slotW: Math.round(slot.getBoundingClientRect().width), boxed,
+             content: slot.scrollHeight, visible: col.clientHeight };
+  });
+  const R = L.r;
+  const row = (a, b) => Math.abs(R[a].top - R[b].top) <= 2;
+  ok(Object.keys(R).length === 12, `twelve groups placed on the grid -> ${Object.keys(R).length}`);
+  ok(row('ctl-image', 'ctl-logo') && R['ctl-image'].left < R['ctl-logo'].left,
+     'row 1: Image, then Logo');
+  ok(row('ctl-gradient', 'ctl-strength') && R['ctl-gradient'].left < R['ctl-strength'].left
+     && R['ctl-height'].top > R['ctl-strength'].top
+     && R['ctl-height'].left === R['ctl-strength'].left,
+     'row 2: Gradient, with Strength and Height stacked in the column beside it');
+  ok(R['ctl-font'].top > R['ctl-height'].top
+     && !['ctl-text', 'ctl-align', 'ctl-place', 'ctl-logo', 'ctl-strength'].some((k) => row('ctl-font', k))
+     && R['ctl-font'].w < L.slotW * 0.6,
+     'row 3: Font has its row to itself, in the left half');
+  ok(row('ctl-text', 'ctl-align') && row('ctl-text', 'ctl-place')
+     && R['ctl-text'].right <= R['ctl-align'].left && R['ctl-align'].right <= R['ctl-place'].left,
+     'row 4: Text, Align and Place across the width, in that order');
+  ok(row('ctl-show', 'ctl-eyebrow') && R['ctl-show'].left < R['ctl-eyebrow'].left,
+     'row 5: Show, then Eyebrow');
+  ok(R['ctl-bubbles'].top > R['ctl-show'].top && R['ctl-bubbles'].w >= L.slotW - 24,
+     'row 6: Bubbles last, across the full width');
+  ok(L.boxed === 1, `one surface around the whole toolbar, not a box per panel -> ${L.boxed}`);
+  ok(L.content <= L.visible + 1,
+     `the whole toolbar fits without scrolling at 1440x900 (${L.content} of ${L.visible})`);
+
   // ---- and the canvas did not pay for the room
   const cards = {};
   for (const [w, h] of [[1440, 900], [1100, 800]]) {
