@@ -158,7 +158,7 @@
                     tracking: 0.04, wordSpace: 0.240, boxW: QUOTE_BOX_W };
 
   // The Text card: a Libre Bodoni display headline over Source Sans 3 body
-  // copy on cream. Its headline IS the serif headline style already here, at
+  // copy. Its headline IS the serif headline style already here, at
   // the panel's 100/114 -- measured on the supplied reference, the headline's
   // line pitch is 111 and the body's is 65, which confirms both specs.
   //
@@ -177,14 +177,42 @@
   // block is top-anchored rather than centred -- the headline's last baseline
   // to the body's first at 112 to 130, and 92 between paragraph baselines
   // against 65 within one.
+  // The display headline, in either committed family. The SIZE and LEADING
+  // are the panel's -- 100/114 -- whichever face it is set in, so choosing a
+  // font changes the face and nothing else about the composition; the floor
+  // is the same 85. Each family keeps its own tracking, which is a property
+  // of the drawing rather than of the layout.
+  const TEXT_HEADS = {
+    serif: { label: 'Libre Bodoni', family: SERIF, weight: 700, fixed: 100, min: 85,
+             leading: 1.14, tracking: -0.01, wordSpace: 0.210 },
+    sans: { label: 'Source Sans 3', family: SANS, weight: 900, fixed: 100, min: 85,
+            leading: 1.14, tracking: 0.01, wordSpace: 0.210 },
+  };
+  let textHeadKey = 'serif';
+  function textHeadStyle() { return TEXT_HEADS[textHeadKey]; }
+
+  // What an untouched text headline says, which names the face it is set in.
+  // Swapped on a font change only while nothing has been typed -- the same
+  // rule the headline card's copy follows.
+  const DEFAULT_TEXT_HEAD = {
+    serif: 'Use this Display font Libre Bodoni Bold',
+    sans: 'Use this Display font Source Sans 3 Black',
+  };
+  let textPristine = true;
+
   const TEXT_TOP = 230;
   const GAP_HEAD_BODY = 120;
   const PARA_EXTRA = 27;
   // The body may come no closer than this to the lockup; past it the card
   // says the copy is too long rather than shrinking the type away.
   const TEXT_LOGO_CLEAR = 100;
-  // Flat, and named: the later background-colour phase extends here.
-  const TEXT_BG = '#fff6ea';
+  // ONE background for every style: the pale blue the headline and quote
+  // cards show with no photo on them. The text card was built on the
+  // reference's cream (#fff6ea) and was moved onto this by request, so that
+  // a carousel of mixed cards reads as one set. Named, because the later
+  // background-colour phase extends here, and shared, because a second
+  // constant is a second thing to keep in step.
+  const CARD_BG = '#c9edfa';
 
   // Two headline styles. The sans one auto-sizes 90..65 under the rule in
   // chooseLayout(); the serif one is pinned at the size its Figma panel
@@ -284,8 +312,8 @@
 
   // The checkbox stays the user's own preference; this is whether anything
   // is actually drawn. Both have to be true.
-  // A text card is set on flat cream: no photo, and therefore no scrim. One
-  // test here rather than at each call site.
+  // A text card is set on the flat background: no photo, and therefore no
+  // scrim. One test here rather than at each call site.
   function gradientOn() { return !isText() && shown.gradient && gradSide() !== 'none'; }
   const NEUTRAL = [0x36, 0x3b, 0x43]; // --gray-600
   // Where the dense end goes at full Strength, and why there are two of
@@ -415,7 +443,8 @@
   const downloadBtn = document.getElementById('downloadBtn');
 
   const shown = { eyebrow: true, dek: true, gradient: true,
-                  quote: true, source: true, caption: true };
+                  quote: true, source: true, caption: true,
+                  textHead: true, body: true };
   let photo = null; // { img, scaleMultiplier, panX, panY }
   // Two bubble slots. Each is null or a record carrying the same four panel
   // fields as `photo`, so panelImageMetrics() and drawPanelImage() work on a
@@ -474,6 +503,18 @@
   // the headline's 1000, and the left edge is derived from the width rather
   // than stored, so the two can never disagree.
   function boxW(st) { return st.boxW || BOX_W; }
+
+  // An empty block still has to hold its place, because the overlay shows a
+  // placeholder there and that is what the writer clicks. Reserved as the
+  // placeholder's OWN number of lines, not one: at display size "Click to
+  // add a headline" is two lines in the box, and reserving one put the next
+  // block's placeholder on top of it. The lines are blank, so the canvas
+  // draws nothing and only the geometry is kept.
+  function placeholderLines(el, st, size) {
+    const t = (el && el.dataset.placeholder) || '';
+    if (!t) return [''];
+    return wrap(t, st, size, boxW(st), null).map(() => '');
+  }
   function boxLeft(st) { return (W - boxW(st)) / 2; }
 
   // The editable's own characters, verbatim. The only transformation is
@@ -1570,7 +1611,8 @@
     let dekBaselines = [];
     let cursor;
     if (dekLines.length || (shown.dek && !dekText.trim())) {
-      const n = Math.max(1, dekLines.length);
+      const n = dekLines.length
+        || placeholderLines(EDIT.dek, DEK, DEK.size).length;
       const lastDekBaseline = logoTop - GAP_DEK_LOGO;
       for (let i = n - 1; i >= 0; i--) {
         dekBaselines[i] = lastDekBaseline - (n - 1 - i) * DEK.size * DEK.leading;
@@ -1580,17 +1622,19 @@
       cursor = logoTop - GAP_DEK_LOGO;
     }
 
-    // An empty headline still reserves one line, so there is always somewhere
-    // to click to start typing.
+    // An empty headline still reserves its placeholder, so there is always
+    // somewhere to click to start typing.
     const headBaselines = [];
-    const headCount = Math.max(1, headLines.length);
+    const headCount = headLines.length
+      || placeholderLines(EDIT.headline, hs, size).length;
     for (let i = headCount - 1; i >= 0; i--) {
       headBaselines[i] = cursor - (headCount - 1 - i) * size * hs.leading;
     }
 
     const eyeBaselines = [];
     if (eyeLines.length || (shown.eyebrow && !eyebrowText.trim())) {
-      const n = Math.max(1, eyeLines.length);
+      const n = eyeLines.length
+        || placeholderLines(EDIT.eyebrow, EYEBROW, EYEBROW.size).length;
       const lastEye = (headBaselines[0] ?? cursor) - hs.gapEye;
       for (let i = n - 1; i >= 0; i--) {
         eyeBaselines[i] = lastEye - (n - 1 - i) * EYEBROW.size * EYEBROW.leading;
@@ -1669,11 +1713,11 @@
   // middle. The body flows down from a fixed gap below the headline, with
   // paragraphs spaced by PARA_EXTRA, and the lockup never moves.
   function layoutText(headSize, bodySize, polish) {
-    const hs = HEAD_STYLES.serif;
+    const hs = textHeadStyle();
     const headRich = blockRich(EDIT.textHead);
-    const headText = headRich.text;
-    const headFlags = emFlags(headRich.flags);
-    const paras = blockParas(EDIT.body);
+    const headText = shown.textHead ? headRich.text : '';
+    const headFlags = shown.textHead ? emFlags(headRich.flags) : null;
+    const paras = shown.body ? blockParas(EDIT.body) : [];
 
     // The editorial break pass runs on the HEADLINE only. The body is the one
     // block the overlay wraps for itself, so its breaks have to be the greedy
@@ -1683,9 +1727,9 @@
       ? polishLines(headText, wrap(headText, hs, headSize, BOX_W, headFlags), hs, headSize)
       : wrap(headText, hs, headSize, BOX_W, headFlags);
 
-    const bodyLines = [];
-    const bodyFlags = [];
-    const bodyStarts = [];      // true where a line opens a paragraph
+    let bodyLines = [];
+    let bodyFlags = [];
+    let bodyStarts = [];      // true where a line opens a paragraph
     for (const para of paras) {
       const flags = emFlags(para.flags);
       const lines = wrap(para.text, BODY, bodySize, BOX_W, flags);
@@ -1698,29 +1742,59 @@
       });
     }
 
+    // Each block is optional and each may be empty, and the two are not the
+    // same thing: a block switched off takes no room at all, while an empty
+    // one that is still switched on reserves its placeholder, because that
+    // is the target the writer clicks. Blank lines, so nothing is drawn.
+    const headCount = shown.textHead
+      ? (headLines.length || placeholderLines(EDIT.textHead, hs, headSize).length)
+      : 0;
+    while (headLines.length < headCount) headLines.push('');
+    if (!shown.body) { bodyLines = []; bodyFlags = []; bodyStarts = []; }
+    if (shown.body && !bodyLines.some((ln) => ln.trim())) {
+      const n = placeholderLines(EDIT.body, BODY, bodySize).length;
+      bodyLines = new Array(n).fill('');
+      bodyFlags = new Array(n).fill(null);
+      bodyStarts = bodyLines.map((x, i) => i === 0);
+    }
+
     const { h: logoH, y0: logoTop } = logoRect();
 
-    setStyle(hs, headSize);
-    const probe = ctx.measureText(headLines[0] || 'H');
-    const ascent = probe.actualBoundingBoxAscent || headSize * 0.75;
+    // The stack is TOP-ANCHORED, so whichever block comes first starts on the
+    // card's top margin: drop the headline and the body begins where the
+    // headline would have.
     const headBaselines = [];
-    for (let i = 0; i < Math.max(1, headLines.length); i++) {
-      headBaselines.push(TEXT_TOP + ascent + i * headSize * hs.leading);
+    if (headCount) {
+      setStyle(hs, headSize);
+      const probe = ctx.measureText(headLines[0] || 'H');
+      const ascent = probe.actualBoundingBoxAscent || headSize * 0.75;
+      for (let i = 0; i < headCount; i++) {
+        headBaselines.push(TEXT_TOP + ascent + i * headSize * hs.leading);
+      }
     }
 
     const bodyBaselines = [];
-    let y = headBaselines[headBaselines.length - 1] + GAP_HEAD_BODY;
-    bodyLines.forEach((ln, i) => {
-      if (i) y += bodySize * BODY.leading + (bodyStarts[i] ? PARA_EXTRA : 0);
-      bodyBaselines.push(y);
-    });
+    if (bodyLines.length) {
+      setStyle(BODY, bodySize);
+      let y;
+      if (headBaselines.length) {
+        y = headBaselines[headBaselines.length - 1] + GAP_HEAD_BODY;
+      } else {
+        const probe = ctx.measureText(bodyLines[0] || 'H');
+        y = TEXT_TOP + (probe.actualBoundingBoxAscent || bodySize * 0.75);
+      }
+      bodyLines.forEach((ln, i) => {
+        if (i) y += bodySize * BODY.leading + (bodyStarts[i] ? PARA_EXTRA : 0);
+        bodyBaselines.push(y);
+      });
+    }
 
     const blocks = [
       { name: 'textHead', el: EDIT.textHead, lines: headLines, baselines: headBaselines,
-        st: hs, size: headSize, ink: 'body', visible: true,
+        st: hs, size: headSize, ink: 'body', visible: shown.textHead,
         flags: sliceFlags(headText, headFlags, headLines) },
       { name: 'body', el: EDIT.body, lines: bodyLines, baselines: bodyBaselines,
-        st: BODY, size: bodySize, ink: 'body', visible: true,
+        st: BODY, size: bodySize, ink: 'body', visible: shown.body,
         flags: bodyFlags, starts: bodyStarts, wrapsItself: true, paras: true },
     ];
 
@@ -1728,7 +1802,8 @@
     const lastProbe = ctx.measureText(bodyLines[bodyLines.length - 1] || 'Hg');
     const descent = lastProbe.actualBoundingBoxDescent || bodySize * 0.21;
     const bottomInk = (bodyBaselines[bodyBaselines.length - 1]
-                       ?? headBaselines[headBaselines.length - 1]) + descent;
+                       ?? headBaselines[headBaselines.length - 1]
+                       ?? TEXT_TOP) + descent;
 
     return { size: headSize, bodySize, blocks, headLines, bodyLines, bodyFlags, bodyStarts,
              headBaselines, bodyBaselines, logoTop, logoH,
@@ -1742,7 +1817,7 @@
   // headline, to the floor the serif style already has; and then the card
   // says the copy is too long rather than shrinking the type away.
   function chooseTextLayout() {
-    const hs = HEAD_STYLES.serif;
+    const hs = textHeadStyle();
     let l = layoutText(hs.fixed, BODY.size, typeset);
     if (!l.over) return { ...l, overflow: false };
     // Copy that will not fit even at the floor is answered in two layouts
@@ -1801,23 +1876,24 @@
     // baseline goes.
     let cursor = logoTop - GAP_QUOTE_LOGO;
 
-    const stack = (lines, show, st, gapAbove) => {
+    const stack = (lines, show, st, el, gapAbove) => {
       const baselines = [];
       if (!lines.length && !show) return baselines;
-      const n = Math.max(1, lines.length);
+      const n = lines.length || placeholderLines(el, st, st.size).length;
       for (let i = n - 1; i >= 0; i--) baselines[i] = cursor - (n - 1 - i) * st.size * st.leading;
       cursor = baselines[0] - gapAbove;
       return baselines;
     };
 
-    const captionBaselines = stack(captionLines, shown.caption, CAPTION, GAP_SOURCE_CAPTION);
-    const sourceBaselines = stack(sourceLines, shown.source, SOURCE, GAP_QUOTE_SOURCE);
+    const captionBaselines = stack(captionLines, shown.caption, CAPTION, EDIT.caption, GAP_SOURCE_CAPTION);
+    const sourceBaselines = stack(sourceLines, shown.source, SOURCE, EDIT.source, GAP_QUOTE_SOURCE);
 
-    // An empty quote still reserves a line, so there is always somewhere to
-    // click to start typing -- the same rule the headline follows.
+    // An empty quote still reserves its placeholder, so there is always
+    // somewhere to click to start typing -- the same rule the headline
+    // follows.
     const quoteBaselines = [];
     if (shown.quote) {
-      const n = Math.max(1, quoteLines.length);
+      const n = quoteLines.length || placeholderLines(EDIT.quote, QUOTE, size).length;
       for (let i = n - 1; i >= 0; i--) quoteBaselines[i] = cursor - (n - 1 - i) * size * QUOTE.leading;
     }
 
@@ -2063,13 +2139,12 @@
     ctx.fillRect(0, 0, W, H);
 
     if (isText()) {
-      // The reference's own cream, measured off it: 50k of its pixels.
-      ctx.fillStyle = TEXT_BG;
+      ctx.fillStyle = CARD_BG;
       ctx.fillRect(0, 0, W, H);
     } else if (photo && photo.img) {
       drawPanelImage(photo, getPanelRect());
     } else {
-      ctx.fillStyle = '#c9edfa';
+      ctx.fillStyle = CARD_BG;
       ctx.fillRect(0, 0, W, H);
     }
 
@@ -2951,6 +3026,17 @@
   /* ---------- controls ---------- */
 
   fontSelect.addEventListener('change', () => {
+    // One control, two cards. A text card is set in the same two families
+    // and keeps its own choice, so the select drives whichever headline is
+    // on screen rather than being duplicated per style.
+    if (isText()) {
+      textHeadKey = fontSelect.value in TEXT_HEADS ? fontSelect.value : 'serif';
+      if (textPristine && DEFAULT_TEXT_HEAD[textHeadKey]) {
+        EDIT.textHead.textContent = DEFAULT_TEXT_HEAD[textHeadKey];
+      }
+      render();
+      return;
+    }
     headKey = fontSelect.value in HEAD_STYLES ? fontSelect.value : 'sans';
     if (headPristine && DEFAULT_HEAD[headKey]) EDIT.headline.textContent = DEFAULT_HEAD[headKey];
     render();
@@ -3040,14 +3126,40 @@
     });
   });
 
+  // The select shows the font of the card that is on screen.
+  function syncFontSelect() {
+    fontSelect.value = isText() ? textHeadKey : headKey;
+  }
+
   function syncQuoteToggles() {
     QUOTE_TOGGLES.forEach(([el, key]) => { if (el) el.checked = shown[key]; });
+  }
+
+  // The text card's, in the same shape again: both of its blocks are
+  // optional, and a card may be a headline alone or body copy alone.
+  const TEXT_TOGGLES = [
+    ['textHeadToggle', 'textHead'],
+    ['bodyToggle', 'body'],
+  ].map(([id, key]) => [document.getElementById(id), key]);
+
+  TEXT_TOGGLES.forEach(([el, key]) => {
+    if (!el) return;
+    el.addEventListener('change', () => {
+      shown[key] = el.checked;
+      if (shown[key] && EDIT[key]) EDIT[key].focus();
+      render();
+    });
+  });
+
+  function syncTextToggles() {
+    TEXT_TOGGLES.forEach(([el, key]) => { if (el) el.checked = shown[key]; });
   }
 
   // Typing never rewrites the editable's own content, so the caret is never
   // disturbed; render only reads from it and repaints the canvas beneath.
   // Once the headline has been typed into, it is the user's copy.
   EDIT.headline.addEventListener('input', () => { headPristine = false; });
+  EDIT.textHead.addEventListener('input', () => { textPristine = false; });
 
   Object.values(EDIT).forEach((el) => {
     el.addEventListener('input', () => {
@@ -3261,6 +3373,7 @@
     el.textContent = next;
     if (document.activeElement === el) setCaretOffset(el, start + text.length);
     if (el === EDIT.headline) headPristine = false;
+    if (el === EDIT.textHead) textPristine = false;
     render();
   }
 
@@ -3398,8 +3511,8 @@
       pickedColour: null, photo: null, bubbles: [null, null], filename: '',
     };
     if (kind === 'text') {
-      // Charcoal on cream, and the dark lockup: white would vanish on this
-      // background. Measured off the reference, whose ink is rgb(54,59,67) --
+      // Charcoal and the dark lockup: white would vanish on a background
+      // this pale. Measured off the reference, whose ink is rgb(54,59,67) --
       // the Charcoal already here.
       doc.ink = TEXT_INKS[1].hex;
       doc.logoKey = 'black';
@@ -3415,6 +3528,7 @@
     if (next === cardStyle) return;
     cardStyle = next;
     syncGradientEnabled();
+    syncFontSelect();
     render();
   }
 
@@ -3442,6 +3556,8 @@
       },
       headPristine,
       headKey,
+      textHeadKey,
+      textPristine,
       align: { ...align },
       typeset,
       ink,
@@ -3471,7 +3587,9 @@
     Object.values(EDIT).forEach((el) => { if (el) sanitiseRich(el); });
     headPristine = !!st.headPristine;
     headKey = st.headKey in HEAD_STYLES ? st.headKey : 'sans';
-    fontSelect.value = headKey;
+    textHeadKey = st.textHeadKey in TEXT_HEADS ? st.textHeadKey : 'serif';
+    textPristine = st.textPristine !== false;
+    syncFontSelect();
     align.h = st.align.h; align.v = st.align.v;
     [[alignXGroup, 'h'], [alignYGroup, 'v']].forEach(([group, axis]) => {
       [...group.querySelectorAll('button')].forEach((b) => {
@@ -3487,6 +3605,7 @@
     dekToggle.checked = shown.dek;
     gradToggle.checked = shown.gradient;
     syncQuoteToggles();
+    syncTextToggles();
     Object.assign(grad, st.grad);
     strengthRange.value = String(grad.strength);
     heightRange.value = String(grad.height);
@@ -3550,7 +3669,7 @@
     polishLines, blockText, lineFault, isolatedCount, raggedness, endsPhrase, TYPESET,
     geom: { W, H, BOX_W, BOX_LEFT, QUOTE_BOX_W, SAFE_TOP, TOP_LIMIT, CENTRE_X,
             GAP_QUOTE_SOURCE, GAP_SOURCE_CAPTION, GAP_QUOTE_LOGO,
-            TEXT_TOP, GAP_HEAD_BODY, PARA_EXTRA, TEXT_LOGO_CLEAR, TEXT_BG,
+            TEXT_TOP, GAP_HEAD_BODY, PARA_EXTRA, TEXT_LOGO_CLEAR, CARD_BG,
             BUBBLE_D, BUBBLE_R, BUBBLE_RING, BUBBLE_EDGE, BUBBLE_CLEAR, BUBBLE_GAP },
     // Bubbles. addBubble resolves after decode and render, because a file
     // dialog cannot be driven headlessly.

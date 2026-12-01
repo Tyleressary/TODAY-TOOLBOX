@@ -597,6 +597,9 @@
 .card-tools .ctl-eyebrow  { order: 12; grid-column: span 12; }
 .card-tools .ctl-bubbles  { order: 13; grid-column: 1 / -1; }
 .card-tools .ctl-quote-show { order: 11; grid-column: 1 / -1; }
+/* The text card's Show sits beside Align, on the row Align starts: that
+   card has few enough controls that a row of its own would be a gap. */
+.card-tools .ctl-text-show { order: 11; grid-column: span 15; }
 
 /* In a column the groups read as a list, so they align left rather than
    inheriting the centring the horizontal bar needed. */

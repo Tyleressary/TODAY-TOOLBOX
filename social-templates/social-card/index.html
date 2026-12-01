@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Bodoni:ital,wght@0,400..700;1,400..700&family=Source+Sans+3:wght@400;600;700;900&display=swap">
 <link rel="stylesheet" href="../../assets/toolbox.css?v=12">
   <link rel="stylesheet" href="../../assets/proofread.css?v=2">
-  <link rel="stylesheet" href="style.css?v=36">
+  <link rel="stylesheet" href="style.css?v=37">
 </head>
 <body>
   <header class="page-shell">
@@ -154,6 +154,17 @@
         <label class="control-label" for="gradHeight">Height</label>
         <input id="gradHeight" type="range" min="0.2" max="0.85" step="0.005" value="0.525">
       </div>
+      <!-- Two styles set their headline in a choice of the two committed
+           families, and both reach the same select: a second one would be a
+           second binding to keep in step. A quote has no font control --
+           Source Sans 3 is the only family a quote is set in. -->
+      <div data-styles="headline text" class="control-group ctl-font">
+        <label class="control-label" for="fontSelect">Font</label>
+        <select class="select-control" id="fontSelect">
+          <option value="sans" selected>Source Sans 3</option>
+          <option value="serif">Libre Bodoni</option>
+        </select>
+      </div>
       <div class="control-group ctl-emphasis">
         <span class="control-label" id="emphasisLabel">Emphasis</span>
         <div class="segmented" id="emphasisRow" role="group" aria-labelledby="emphasisLabel">
@@ -182,16 +193,8 @@
       </div>
           </div>
           <div class="tool-panel layout-panel" id="panelHeadline" data-style="headline">
-      <!-- The headline card's own. Font keeps the row after the gradient
-           sliders, then Show|Eyebrow and Bubbles across both columns.
-           Nothing here appears on a quote card. -->
-      <div class="control-group ctl-font">
-        <label class="control-label" for="fontSelect">Font</label>
-        <select class="select-control" id="fontSelect">
-          <option value="sans" selected>Source Sans 3</option>
-          <option value="serif">Libre Bodoni</option>
-        </select>
-      </div>
+      <!-- The headline card's own: Show|Eyebrow, then Bubbles across both
+           columns. Nothing here appears on a quote or a text card. -->
       <div class="control-group ctl-show">
         <span class="control-label">Show</span>
         <div class="toggle-row">
@@ -218,10 +221,18 @@
               </div>
             </div>
           </div>
-          <!-- The text card's own panel. Its emphasis buttons moved to the
-               shared panel when every style gained them; it is kept because a
-               style with no panel falls through to the stub. -->
-          <div class="tool-panel layout-panel" id="panelText" data-style="text" hidden></div>
+          <!-- The text card's own. Its emphasis buttons moved to the shared
+               panel when every style gained them; what is left is the pair of
+               blocks, either of which can be switched off. -->
+          <div class="tool-panel layout-panel" id="panelText" data-style="text" hidden>
+            <div class="control-group ctl-text-show">
+              <span class="control-label">Show</span>
+              <div class="toggle-row">
+                <label><input type="checkbox" id="textHeadToggle" checked> Headline</label>
+                <label><input type="checkbox" id="bodyToggle" checked> Body copy</label>
+              </div>
+            </div>
+          </div>
           <div class="tool-panel is-stub" id="panelStub" data-style="stub" hidden>
             <p class="stub-note" id="stubNote"></p>
           </div>
@@ -244,7 +255,7 @@
   <script src="../../assets/smart-punctuation.js?v=19"></script>
   <script src="../../assets/proofreader.js?v=1"></script>
   <script src="../../assets/proofread-ui.js?v=1"></script>
-  <script src="app.js?v=40"></script>
+  <script src="app.js?v=41"></script>
   <script src="carousel.js?v=6"></script>
 </body>
 </html>

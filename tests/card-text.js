@@ -67,10 +67,14 @@ const near = (a, b, tol = 2) => Math.abs(a - b) <= tol;
      `the block is top-anchored at the reference's ink top -> ${ref.inkTop} against 231`);
   ok(near(ref.headToBody, 120, 2) && ref.logoTop === 1417,
      `headline to body ${ref.headToBody}, and the lockup is where it always is (${ref.logoTop})`);
-  ok(String(ref.bg) === '255,246,234' && String(ref.corner) === '255,246,234',
-     `flat cream, the reference's own -> rgb(${ref.bg})`);
+  // The reference's cream was replaced by the one background every style
+  // shares, so that a carousel of mixed cards reads as one set.
+  ok(String(ref.bg) === '201,237,250' && String(ref.corner) === '201,237,250',
+     `the toolbox's one flat background, the same the headline card shows `
+     + `-> rgb(${ref.bg})`);
   ok(ref.ink === '#363b43' && ref.logo === 'black',
-     `charcoal on cream with the dark lockup -> ${ref.ink}, ${ref.logo}`);
+     `charcoal and the dark lockup, which is what this background takes `
+     + `-> ${ref.ink}, ${ref.logo}`);
   ok(!ref.over, 'and the template copy fits without any shrinking');
 
   // ---- no scrim, no photo
@@ -233,22 +237,152 @@ const near = (a, b, tol = 2) => Math.abs(a - b) <= tol;
   ok(fit[2].body === 52 && fit[2].head === 85 && fit[2].over && fit[2].warned,
      'and copy that cannot fit at the floor says so rather than shrinking on');
 
+  // ---- an empty block holds its own place, and the two never overlap
+  const empty = await page.evaluate(async () => {
+    window.__card.setState(window.__card.blankDoc('text'));
+    await new Promise((r) => setTimeout(r, 400));
+    for (const id of ['edTextHead', 'edBody']) {
+      const el = document.getElementById(id);
+      el.innerHTML = '';
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    await new Promise((r) => setTimeout(r, 500));
+    const c = document.getElementById('canvas').getBoundingClientRect();
+    const k = 1200 / c.width;
+    const box = (id) => {
+      const r = document.getElementById(id).getBoundingClientRect();
+      return { top: (r.top - c.top) * k, bottom: (r.bottom - c.top) * k };
+    };
+    const l = window.__card.layout();
+    return { head: box('edTextHead'), body: box('edBody'),
+             lines: l.blocks.map((b) => b.baselines.length),
+             drawn: l.blocks.map((b) => b.lines.filter((x) => x.trim()).length) };
+  });
+  ok(empty.head.bottom <= empty.body.top + 1,
+     `an empty headline reserves the two lines its placeholder takes, so the body's `
+     + `placeholder sits below it rather than on top of it -> headline ends `
+     + `${Math.round(empty.head.bottom)}, body starts ${Math.round(empty.body.top)}`);
+  ok(empty.lines[0] === 2 && empty.drawn.join() === '0,0',
+     `the reserved lines are blank, so the canvas still draws nothing -> `
+     + `${empty.lines[0]} lines reserved, ${empty.drawn[0]} drawn`);
+
+  // ---- either block can be switched off
+  const optional = await page.evaluate(async () => {
+    window.__card.setState(window.__card.blankDoc('text'));
+    await new Promise((r) => setTimeout(r, 450));
+    // Ink top, not baseline: each face sits on its own ascent above the
+    // card's top margin, which is the thing that has to stay put.
+    const inkTop = (b) => {
+      if (!b.baselines.length) return null;
+      const g = document.getElementById('canvas').getContext('2d');
+      g.font = `${b.st.weight} ${b.size}px ${b.st.family}`;
+      const m = g.measureText(b.lines[0] || 'H');
+      return Math.round(b.baselines[0] - (m.actualBoundingBoxAscent || b.size * 0.75));
+    };
+    const read = () => {
+      const l = window.__card.layout();
+      return { head: l.blocks[0].visible, body: l.blocks[1].visible,
+               headTop: Math.round(l.headBaselines[0] || 0),
+               bodyTop: Math.round(l.bodyBaselines[0] || 0),
+               topInk: inkTop(l.blocks.find((b) => b.visible && b.baselines.length)),
+               hidden: ['edTextHead', 'edBody'].filter((id) => document.getElementById(id).hidden) };
+    };
+    const out = { both: read() };
+    const set = async (id, on) => {
+      const b = document.getElementById(id);
+      b.checked = on;
+      b.dispatchEvent(new Event('change', { bubbles: true }));
+      await new Promise((r) => setTimeout(r, 400));
+    };
+    await set('textHeadToggle', false);
+    out.bodyOnly = read();
+    await set('textHeadToggle', true);
+    await set('bodyToggle', false);
+    out.headOnly = read();
+    await set('bodyToggle', true);
+    out.back = read();
+    return out;
+  });
+  ok(optional.bodyOnly.head === false && optional.bodyOnly.hidden.join() === 'edTextHead',
+     'switching the headline off takes it off the card and off the overlay');
+  ok(near(optional.bodyOnly.topInk, 230, 4) && near(optional.both.topInk, 230, 4),
+     `and the body takes the top margin the headline had, because the stack is `
+     + `top-anchored -> ink top ${optional.bodyOnly.topInk} with the headline off, `
+     + `${optional.both.topInk} with it on`);
+  ok(optional.headOnly.body === false && optional.headOnly.headTop === optional.both.headTop,
+     'switching the body off leaves the headline exactly where it was');
+  ok(optional.back.headTop === optional.both.headTop
+     && optional.back.bodyTop === optional.both.bodyTop,
+     'and switching both back on restores the composition');
+
+  // ---- the display headline has a choice of the two committed families
+  const fonts = await page.evaluate(async () => {
+    window.__card.setState(window.__card.blankDoc('text'));
+    await new Promise((r) => setTimeout(r, 450));
+    const read = () => {
+      const l = window.__card.layout();
+      const b = l.blocks[0];
+      const g = document.getElementById('canvas').getContext('2d');
+      g.font = `${b.st.weight} ${b.size}px ${b.st.family}`;
+      const m = g.measureText(b.lines[0] || 'H');
+      return { family: b.st.family, size: l.size, leading: b.st.leading,
+               inkTop: Math.round(b.baselines[0] - m.actualBoundingBoxAscent),
+               copy: document.getElementById('edTextHead').textContent.replace(/\s+/g, ' ') };
+    };
+    const sel = document.getElementById('fontSelect');
+    const pick = async (v) => {
+      sel.value = v;
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+      await new Promise((r) => setTimeout(r, 450));
+      return read();
+    };
+    const serif = read();
+    const sans = await pick('sans');
+    // typed into, the copy is the writer's and is never swapped again
+    const el = document.getElementById('edTextHead');
+    el.textContent = 'My own headline';
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    await new Promise((r) => setTimeout(r, 350));
+    const mine = await pick('serif');
+    // and the headline card keeps its own font
+    window.__card.setCardStyle('headline');
+    await new Promise((r) => setTimeout(r, 400));
+    const onHeadline = { sel: sel.value, family: window.__card.headStyle().family };
+    // back to a text card, which is what the rest of the suite is standing on
+    window.__card.setState(window.__card.blankDoc('text'));
+    await new Promise((r) => setTimeout(r, 450));
+    return { serif, sans, mine, onHeadline };
+  });
+  ok(/Libre Bodoni/.test(fonts.serif.family) && /Source Sans/.test(fonts.sans.family),
+     `the display headline switches family -> ${fonts.sans.family}`);
+  ok(fonts.sans.size === 100 && fonts.sans.leading === 1.14
+     && near(fonts.sans.inkTop, fonts.serif.inkTop, 3),
+     `at the panel's own 100/114 either way, starting on the same margin -> `
+     + `${fonts.sans.size}/${fonts.sans.leading}, ink top ${fonts.sans.inkTop} against `
+     + `${fonts.serif.inkTop}`);
+  ok(/Source Sans 3 Black/.test(fonts.sans.copy) && fonts.mine.copy === 'My own headline',
+     `untouched template copy names the face it is set in, and copy that has been `
+     + `typed is never overwritten -> "${fonts.mine.copy}"`);
+  ok(fonts.onHeadline.sel === 'sans' && /Source Sans/.test(fonts.onHeadline.family),
+     'and the headline card keeps its own font: one control, a choice per style');
+
   // ---- the toolbar is the text card's
   const tools = await page.evaluate(() => {
     const vis = (id) => { const e = document.getElementById(id); return !!(e && e.offsetParent !== null); };
     return {
       title: document.getElementById('toolsTitle').textContent,
       gone: ['uploadRow', 'gradToggle', 'gradStrength', 'gradHeight', 'inkRow', 'alignY',
-             'fontSelect', 'eyebrowToggle', 'eyebrowRow', 'bubbleRow', 'quoteToggle'].filter(vis),
-      here: ['logoRow', 'alignX', 'boldBtn', 'italicBtn'].filter((id) => !vis(id)),
+             'eyebrowToggle', 'eyebrowRow', 'bubbleRow', 'quoteToggle'].filter(vis),
+      here: ['logoRow', 'alignX', 'boldBtn', 'italicBtn', 'fontSelect',
+             'textHeadToggle', 'bodyToggle'].filter((id) => !vis(id)),
     };
   });
   ok(tools.title === 'Text controls' && !tools.gone.length,
-     `no image, scrim, place, font, eyebrow, dek, bubble or quote control on a text card `
+     `no image, scrim, place, eyebrow, dek, bubble or quote control on a text card `
      + `(${tools.gone.join(', ') || 'none'})`);
   ok(!tools.here.length,
-     `logo, the layout selector and the emphasis buttons are all there `
-     + `(missing: ${tools.here.join(', ') || 'none'})`);
+     `logo, the layout selector, the emphasis buttons, the font and both Show `
+     + `boxes are all there (missing: ${tools.here.join(', ') || 'none'})`);
 
   // ---- it exports what it shows
   const exp = await page.evaluate(() => {
@@ -305,9 +439,9 @@ const near = (a, b, tol = 2) => Math.abs(a - b) <= tol;
   });
   ok(mixed.cards.map((c) => c.style).join(',') === 'text,headline,quote',
      `three styles in one carousel -> ${mixed.cards.map((c) => c.style).join(', ')}`);
-  ok(mixed.cards[0].head === 'The text card' && mixed.cards[0].bg === '255,246,234'
-     && mixed.cards[1].bg !== '255,246,234',
-     'the text card keeps its copy and its cream, and does not give the cream to its neighbour');
+  ok(mixed.cards[0].head === 'The text card'
+     && mixed.cards.every((c) => c.bg === '201,237,250'),
+     'each card keeps its own copy, and all three share the one background');
   ok(mixed.cards.every((c) => c.panel
        === { text: 'Text controls', headline: 'Headline controls', quote: 'Quote controls' }[c.style]),
      'and the toolbar follows whichever is selected');

@@ -648,13 +648,19 @@ More tools will be added to the toolbox over time, linked from the home page (`/
   put the caret about half a character off on every multi-line quote's last
   line. Wrapping is untouched, so nothing re-breaks.
 
-  **The Text card.** The third layout: a Libre Bodoni Bold display headline
-  over Source Sans 3 Regular body copy on flat cream, centred or
-  left-aligned. Measured off the supplied reference — a composite about 130px
+  **The Text card.** The third layout: a display headline over Source Sans 3
+  Regular body copy, centred or left-aligned. The headline is set in either
+  committed family — Libre Bodoni Bold or Source Sans 3 Black — at the
+  panel's own 100/114 either way, so choosing a font changes the face and
+  nothing else about the composition. Both blocks are optional: a card can be
+  a headline alone or body copy alone, and because the stack is top-anchored
+  the block that is left starts on the card's top margin. Measured off the supplied reference — a composite about 130px
   per card, so margins to ±9 and sizes confirmed by pitch: headline 111
   against the panel's 100/114, body 65 against its 65/100, background
-  **#FFF6EA**, ink rgb(54,59,67) which is the Charcoal already here, the
-  lockup at its own 1422 and dark on cream. The headline's ink top is 231 on
+  **#FFF6EA** — though the card ships on the toolbox's one background, the
+  pale blue the headline and quote cards show with no photo, so that a
+  carousel of mixed cards reads as one set — ink rgb(54,59,67) which is the
+  Charcoal already here, and the lockup at its own 1422, dark. The headline's ink top is 231 on
   all three of the reference's text cards *including the short one*, which
   leaves its white space at the bottom — so the block is top-anchored, and a
   short card does not float in the middle of the page.
@@ -665,6 +671,12 @@ More tools will be added to the toolbox over time, linked from the home page (`/
   shrinking it away. Copy that cannot fit even at the floor is answered in two
   layouts rather than thirty, because that is someone mid-sentence in a long
   piece — measured, the full walk cost 15.3ms a render against a ~37ms budget.
+
+  **An empty block holds its own place.** The placeholder a writer clicks is
+  reserved as its *own* number of lines rather than one: at display size
+  "Click to add a headline" takes two in the box, and reserving one put the
+  body's placeholder on top of it. The reserved lines are blank, so the
+  canvas still draws nothing.
 
   **Bold and italic, on every card.** One pair of buttons, in the shared
   half of the toolbar, acting on whichever block is being edited — the

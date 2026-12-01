@@ -385,11 +385,11 @@ so the whole team gets them, rather than in one person's browser.
   placed by their `ctl-` class. The `:not([hidden])` is deliberate, not tidy:
   `.tool-panel[hidden]` is the weaker selector, so without it a hidden style's
   panel would reappear. The stub panel is excluded and keeps its dashed box.
-  Known cost: `order` moves Font visually but not in the DOM, so tabbing
-  reaches it out of visual sequence — the shared panel's groups are in source
-  order the way the grid lays them out, so Font is the only one. The suite
-  counts the groups in panels that are not hidden, which is thirteen on a
-  headline card.
+  Every group is now in source order the way the grid lays it out, so tabbing
+  follows the eye: Font moved into the shared panel when the text card gained
+  a font choice, which is what removed the one group that was out of
+  sequence. Keep it that way when adding a row. The suite counts the groups
+  in panels that are not hidden, which is thirteen on a headline card.
 - A style button never converts the selected card. A quote card and a
   headline card do not hold the same copy, so converting in place would
   either throw work away or leave fields the new layout cannot show. With a
@@ -402,7 +402,9 @@ so the whole team gets them, rather than in one person's browser.
   the margins are good to +/-9 while the type sizes are confirmed by pitch,
   which averages the error out. Headline pitch 111 against the panel's
   100/114 and body pitch 65 against its `TEXT COPY 65/100`; background
-  #FFF6EA flat; ink rgb(54,59,67), which is the Charcoal already here; the
+  #FFF6EA flat on the reference, though the card is no longer set on it --
+  see the background note below; ink rgb(54,59,67), which is the Charcoal
+  already here; the
   lockup at 1422-1449, i.e. the card's own position, and dark, so a text card
   defaults to the black one; left margin ~92, so the card's existing 1000px
   box. The headline's ink top is 231 on ALL THREE of the reference's text
@@ -485,11 +487,43 @@ so the whole team gets them, rather than in one person's browser.
   ever written into a block whose newlines mean a paragraph. Verified by
   hit-test: `caretRangeFromPoint` over a glyph on the first, fourth and last
   lines lands within a character of it.
+- There is ONE background, `CARD_BG` — the pale blue the headline and quote
+  cards show with no photo on them. The text card was built on the
+  reference's cream and was moved onto this by request, so that a carousel of
+  mixed cards reads as one set; the cream is recorded above as what the
+  reference measured, not as what ships. One constant, used by the text
+  card's fill and the no-photo fill alike: a second would be a second thing
+  to keep in step, and the later background-colour phase extends here.
+- An empty block reserves its PLACEHOLDER'S OWN number of lines, not one.
+  `placeholderLines()` wraps `data-placeholder` in the block's style, and at
+  display size "Click to add a headline" is two lines in a 1000px box —
+  reserving one line put the body's placeholder on top of the headline's
+  second line on an empty text card. The reserved lines are blank, so the
+  canvas still draws nothing; only the geometry is kept, which is what the
+  writer clicks.
+- Both of the text card's blocks are optional, `shown.textHead` and
+  `shown.body`, with a Show group of its own in the same shape as the quote
+  card's. A block switched off takes no room at all, while an empty one that
+  is still on reserves its placeholder — the two are not the same state. The
+  stack is top-anchored, so whichever block comes first starts on the card's
+  top margin: drop the headline and the body begins where the headline would
+  have, by ink top rather than by baseline (each face sits on its own ascent
+  above the same margin).
+- The text card's display headline is set in either committed family, and the
+  SIZE and LEADING are the panel's 100/114 whichever one it is: choosing a
+  font changes the face and nothing else about the composition. `TEXT_HEADS`
+  holds the two, each with its own tracking, and the floor stays 85. One
+  select serves both cards that have a choice — `fontSelect` drives `headKey`
+  on a headline card and `textHeadKey` on a text card, and each card keeps
+  its own — because a second select would be a second binding to keep in
+  step. The untouched template copy names the face it is set in and is
+  swapped on a font change while `textPristine` holds, the same rule the
+  headline card's copy follows.
 - A text card shows only the shared controls that belong to it. Each shared
   group may name the styles it appears on with `data-styles`; no attribute
-  means all of them. A text card therefore has Logo and Align — Align IS the
-  centred/left layout selector — plus the shared Emphasis buttons, and no image,
-  scrim, strength, height, text colour or place. The hidden groups need
+  means all of them. A text card therefore has Logo, Font, Align — Align IS
+  the centred/left layout selector — the shared Emphasis buttons and its own
+  Show, and no image, scrim, strength, height, text colour or place. The hidden groups need
   `.card-tools .control-group[hidden] { display: none; }`: `.control-group`
   sets `display: flex`, and an author rule outranks the UA's `[hidden]`,
   which is why `.tool-panel[hidden]` carries the same line.
