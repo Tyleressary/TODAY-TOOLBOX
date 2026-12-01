@@ -388,7 +388,7 @@ so the whole team gets them, rather than in one person's browser.
   Known cost: `order` moves Font visually but not in the DOM, so tabbing
   reaches it out of visual sequence — the shared panel's groups are in source
   order the way the grid lays them out, so Font is the only one. The suite
-  counts the groups in panels that are not hidden, which is twelve on a
+  counts the groups in panels that are not hidden, which is thirteen on a
   headline card.
 - A style button never converts the selected card. A quote card and a
   headline card do not hold the same copy, so converting in place would
@@ -419,19 +419,60 @@ so the whole team gets them, rather than in one person's browser.
   even at the floor is answered in TWO layouts rather than thirty — measured,
   the full walk cost 15.3ms a render against a ~37ms keystroke budget, and
   that case is exactly someone mid-sentence in a long piece.
-- The body is the toolbox's first RICH block, and the shape of it is: the
-  browser owns the markup and the canvas reads it. `blockParas()` walks the
-  overlay into paragraphs of text plus ONE STYLE FLAG PER CHARACTER — flags
-  rather than a run list, because that keeps `wrap()`, `breakOps()`,
-  `sliceLines()` and the hang working on indices exactly as they did, with a
-  styled measure summing the runs inside a slice. Only `b`/`i`/`div`/`br`
-  survive the sanitiser, `styleWithCSS` is forced off so Chrome writes `<b>`
+- EVERY block is rich, and the shape of it is: the browser owns the markup
+  and the canvas reads it. `blockParas()` walks an overlay into paragraphs of
+  text plus ONE STYLE FLAG PER CHARACTER — flags rather than a run list,
+  because that keeps `wrap()`, `breakOps()`, `sliceLines()` and the hang
+  working on indices exactly as they did, with a styled measure summing the
+  runs inside a slice. `styleWithCSS` is forced off so Chrome writes `<b>`
   rather than a styled span, and the italic is a REAL face: the self-hosted
   Source Sans 3 carries weight but not slope, so
   `SourceSans3-Italic-Variable-latin.woff2` is committed beside the roman
   (the same v20 latin subset, under the OFL already there). A measure proves
   it rather than the eye: a drawn italic has different advances from the
   roman, a synthetic oblique has identical ones.
+- `emFlags()` returning NULL when nothing is emphasised is not an
+  optimisation; it is what keeps every card that came before where it was.
+  With no flags the measuring and the drawing take the single-font path they
+  always took, down to the `textAlign` the canvas is set to, which is what
+  leaves `a14fcf56d18e9ea3` / `dadee5dc637029f2` byte-identical.
+- Emphasis is offered only where there is a FACE behind it. `FACES` records
+  what the repository actually holds — Source Sans 3 as a variable roman and
+  a variable italic, 200–900 each; Libre Bodoni as a roman, 400–700 — and
+  `boldWeight()` is `min(familyMax, max(weight, 700))`, never lighter than
+  the block's own. So bold on a Black headline would be 700 against its 900
+  and is refused, Libre Bodoni has no italic file and is refused, and in both
+  cases the button is disabled and its title says which. Nothing is
+  synthesised: the engine never asks the canvas for a slant it has no file
+  for. With no block being edited both buttons are off rather than aimed at
+  a block the writer did not choose.
+- One pair of buttons serves every style, which is why Emphasis is in the
+  SHARED panel with no `data-styles`. `emphasisTarget()` is the block being
+  edited — the browser's selection belongs to exactly one — and the buttons
+  fire on `mousedown` with `preventDefault`, or the selection would be gone
+  before the command ran. The group sits in the half of the Font row that
+  was already empty, so the thirteenth control costs the toolbar no height;
+  on a quote card Font is hidden and it starts the next row, on a text card
+  it shares the one row with Logo and Align.
+- Markup is the card's content, so `getState()` carries `innerHTML` for
+  every block and `setState()` sanitises what comes back. The two places
+  text is rewritten in place had to stop assigning `textContent` for the
+  same reason: `syncEditableBreaks()` writes the swapped whitespace into the
+  text nodes WHERE THE CHARACTERS LIVE (falling back to the old rewrite only
+  for a structure it did not expect), and the quote's marks are written into
+  the first and last text nodes. Either one assigning over the block would
+  flatten the emphasis out of it on the next rewrap.
+- The sanitiser keeps emphasis anywhere and paragraphs only in the block
+  that declares `data-paras` — the body. A `div` or `br` unwrapped from a
+  single-line block leaves a SPACE behind: two pasted lines should be two
+  words, and the length matters as much as the sense, because
+  `syncEditableBreaks()` refuses to rewrap a block whose text is not the
+  same length as the canvas's lines. Enter is gated on the same attribute.
+  A paste keeps its paragraphs in the body and collapses to one line
+  everywhere else.
+- The placeholder reads `.is-blank`, set from the block's text, because
+  `:empty` cannot see a block as blank once it may hold markup: Chrome
+  leaves a `<br>` behind when the last character goes.
 - The body is also the one block the overlay WRAPS FOR ITSELF, and the two
   facts are connected. Its paragraphs are `<div>`s whose CSS margin carries
   PARA_EXTRA, so the overlay has to lay the block out itself; for that to
@@ -447,7 +488,7 @@ so the whole team gets them, rather than in one person's browser.
 - A text card shows only the shared controls that belong to it. Each shared
   group may name the styles it appears on with `data-styles`; no attribute
   means all of them. A text card therefore has Logo and Align — Align IS the
-  centred/left layout selector — plus its own emphasis buttons, and no image,
+  centred/left layout selector — plus the shared Emphasis buttons, and no image,
   scrim, strength, height, text colour or place. The hidden groups need
   `.card-tools .control-group[hidden] { display: none; }`: `.control-group`
   sets `display: flex`, and an author rule outranks the UA's `[hidden]`,

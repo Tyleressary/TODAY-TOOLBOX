@@ -183,8 +183,8 @@ const ok = (c, m) => { console.log((c ? '  PASS  ' : '  FAIL  ') + m); if (!c) f
       }
       return { content: col.scrollHeight, visible: col.clientHeight, groups: groups.length, clipped, overlaps };
     });
-    ok(t.content <= t.visible + 1 && t.groups === 12 && !t.clipped && !t.overlaps,
-       `${w}x${h}: all 12 control groups visible at once (${t.content} of ${t.visible}px), ` +
+    ok(t.content <= t.visible + 1 && t.groups === 13 && !t.clipped && !t.overlaps,
+       `${w}x${h}: all 13 control groups visible at once (${t.content} of ${t.visible}px), ` +
        `none clipped, none overlapping`);
   }
 
@@ -246,7 +246,7 @@ const ok = (c, m) => { console.log((c ? '  PASS  ' : '  FAIL  ') + m); if (!c) f
   });
   const R = L.r;
   const row = (a, b) => Math.abs(R[a].top - R[b].top) <= 2;
-  ok(Object.keys(R).length === 12, `twelve groups placed on the grid -> ${Object.keys(R).length}`);
+  ok(Object.keys(R).length === 13, `thirteen groups placed on the grid -> ${Object.keys(R).length}`);
   ok(row('ctl-image', 'ctl-logo') && R['ctl-image'].left < R['ctl-logo'].left,
      'row 1: Image, then Logo');
   ok(row('ctl-gradient', 'ctl-strength') && R['ctl-gradient'].left < R['ctl-strength'].left
@@ -256,7 +256,11 @@ const ok = (c, m) => { console.log((c ? '  PASS  ' : '  FAIL  ') + m); if (!c) f
   ok(R['ctl-font'].top > R['ctl-height'].top
      && !['ctl-text', 'ctl-align', 'ctl-place', 'ctl-logo', 'ctl-strength'].some((k) => row('ctl-font', k))
      && R['ctl-font'].w < L.slotW * 0.6,
-     'row 3: Font has its row to itself, in the left half');
+     'row 3: Font keeps its row, in the left half');
+  // Emphasis went into the half of that row that was already empty, which is
+  // why one more control cost the toolbar no height.
+  ok(row('ctl-font', 'ctl-emphasis') && R['ctl-font'].right <= R['ctl-emphasis'].left,
+     'row 3: Emphasis beside it, in the half that was empty');
   ok(row('ctl-text', 'ctl-align') && row('ctl-text', 'ctl-place')
      && R['ctl-text'].right <= R['ctl-align'].left && R['ctl-align'].right <= R['ctl-place'].left,
      'row 4: Text, Align and Place across the width, in that order');

@@ -46,6 +46,12 @@ BASE=http://localhost:9000 node tests/card-delete.js
   layouts, bold and italic (including that the italic is a drawn face rather
   than a slant), paragraphs through the card document, the fitting rule and
   its warning, the toolbar it gets, and three styles in one carousel.
+- **`card-emphasis.js`** — bold and italic across the styles: one pair of
+  buttons on every toolbar, what each face is allowed to do and the refusal
+  where it is not, the drawn ink growing when a line is bolded and the
+  overlay box following it, the real italic face, emphasis kept per card
+  through the rail and into the export, the placeholder on a block that now
+  holds markup, and a card with no emphasis handing the canvas no flags.
 - **`card-quote.js`** — the Quote card: the reference composition read off the
   rendered canvas, the automatic sizing from a short quote to one too long for
   the card, a long source, no caption, the quotation marks added on commit,

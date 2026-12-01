@@ -183,6 +183,32 @@ const near = (a, b, tol = 2) => Math.abs(a - b) <= tol;
   ok(round.paras === 3 && round.starts === 3 && round.before === round.after,
      `three paragraphs survive a round trip through the document -> "${round.after}"`);
 
+  // ---- a paste keeps its paragraphs here, and loses them everywhere else
+  const pasted = await page.evaluate(async () => {
+    const drop = (id, text) => {
+      const el = document.getElementById(id);
+      el.focus();
+      document.execCommand('selectAll');
+      const dt = new DataTransfer();
+      dt.setData('text', text);
+      el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+    drop('edBody', 'First para with "quotes" and -- a dash.\n\nSecond para here.\nThird.');
+    await new Promise((r) => setTimeout(r, 450));
+    const paras = window.__card.bodyParas().map((p) => p.text);
+    drop('edTextHead', 'A pasted  headline\nwith a line break');
+    await new Promise((r) => setTimeout(r, 450));
+    return { paras, head: window.__card.blockText(document.getElementById('edTextHead')) };
+  });
+  ok(pasted.paras.length === 3 && /\u201cquotes\u201d/.test(pasted.paras[0])
+     && /and\u2014a dash/.test(pasted.paras[0]),
+     `pasted copy arrives as paragraphs, typeset on the way in -> ${pasted.paras.length} paragraphs, `
+     + `"${pasted.paras[0]}"`);
+  ok(!/\n/.test(pasted.head),
+     `and a block that does not take paragraphs collapses the same paste to one line `
+     + `-> "${pasted.head}"`);
+
   // ---- too much copy warns, rather than shrinking away
   const fit = await page.evaluate(async () => {
     const el = document.getElementById('edBody');

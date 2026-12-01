@@ -666,15 +666,34 @@ More tools will be added to the toolbox over time, linked from the home page (`/
   layouts rather than thirty, because that is someone mid-sentence in a long
   piece — measured, the full walk cost 15.3ms a render against a ~37ms budget.
 
-  **Bold and italic, with a real italic.** The body is the toolbox's first
-  rich block. The browser owns the markup and the canvas reads it:
-  paragraphs plus one style flag per character, which is what keeps wrapping,
-  breaking and the hang working on indices exactly as before. Only `b`, `i`,
-  `div` and `br` survive the sanitiser. The italic is drawn, not slanted —
-  the self-hosted Source Sans 3 carries weight but not slope, so the italic
-  subset of the same release is committed beside the roman, and the test
-  proves it the only way that is not an opinion: a drawn italic measures
-  differently from the roman, a synthetic oblique measures identically.
+  **Bold and italic, on every card.** One pair of buttons, in the shared
+  half of the toolbar, acting on whichever block is being edited — the
+  browser's selection belongs to exactly one of them. The browser owns the
+  markup and the canvas reads it: paragraphs plus one style flag per
+  character, which is what keeps wrapping, breaking and the hang working on
+  indices exactly as before. Emphasis survives anywhere; paragraphs only in
+  the body, which is the one block that declares them. The italic is drawn,
+  not slanted — the self-hosted Source Sans 3 carries weight but not slope,
+  so the italic subset of the same release is committed beside the roman,
+  and the test proves it the only way that is not an opinion: a drawn italic
+  measures differently from the roman, a synthetic oblique measures
+  identically.
+
+  **The buttons offer what the faces hold, and say so when they do not.**
+  Bold is the heaviest weight at or above 700 that the family has and never
+  lighter than the block's own, so a Source Sans 3 Black headline — already
+  at 900 — cannot be bolded, and Libre Bodoni, which is committed as a roman
+  only, cannot be italicised. In both cases the button is disabled with a
+  title that explains why, rather than quietly setting the type lighter or
+  drawing a slant no designer cut. Where nothing is being edited, both are
+  off: aiming them at a block the writer did not choose would be a guess.
+
+  A card that nobody has emphasised hands the canvas no flags at all, which
+  is deliberate: it takes the single-font path it always took, which is what
+  leaves the default card's pixels and exported bytes byte-identical.
+  Formatting is part of the card, so the document carries each block's
+  markup and a card keeps its own through every switch of the rail and into
+  the exported JPG.
 
   The body is also the one block the overlay wraps for itself, and that
   follows from the same decision: its paragraphs are `<div>`s whose CSS

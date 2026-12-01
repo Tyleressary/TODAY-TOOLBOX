@@ -132,7 +132,8 @@
 }
 
 /* Empty blocks keep a visible target, so there is always somewhere to click. */
-.edit-text:empty::before {
+.edit-text:empty::before,
+.edit-text.is-blank::before {
   content: attr(data-placeholder);
   color: var(--card-ink-dim, rgba(255, 255, 255, 0.55));
 }
@@ -581,13 +582,21 @@
    Align in the empty half of the Font row. Demanding column 1 sends an item
    to the next row where column 1 is free. */
 .card-tools .ctl-font     { order: 6;  grid-column: 1 / span 12; }
-.card-tools .ctl-text     { order: 7;  grid-column: 1 / span 4; }
-.card-tools .ctl-align    { order: 8;  grid-column: span 8; }
-.card-tools .ctl-place    { order: 9;  grid-column: span 12; }
-.card-tools .ctl-show     { order: 10; grid-column: 1 / span 12; }
-.card-tools .ctl-eyebrow  { order: 11; grid-column: span 12; }
-.card-tools .ctl-bubbles  { order: 12; grid-column: 1 / -1; }
-.card-tools .ctl-quote-show { order: 10; grid-column: 1 / -1; }
+/* Emphasis goes in the half of the Font row that was already empty, which
+   is why one more control costs the toolbar no height on a headline card.
+   Seven columns is what the two 32px buttons and their label render at; the
+   row has twelve free. On a quote card Font is hidden and the gradient band
+   ends the row, so Emphasis starts the next one; on a text card, where most
+   of the shared panel is hidden, it shares the single row with Logo and
+   Align. */
+.card-tools .ctl-emphasis { order: 7;  grid-column: span 7; }
+.card-tools .ctl-text     { order: 8;  grid-column: 1 / span 4; }
+.card-tools .ctl-align    { order: 9;  grid-column: span 8; }
+.card-tools .ctl-place    { order: 10; grid-column: span 12; }
+.card-tools .ctl-show     { order: 11; grid-column: 1 / span 12; }
+.card-tools .ctl-eyebrow  { order: 12; grid-column: span 12; }
+.card-tools .ctl-bubbles  { order: 13; grid-column: 1 / -1; }
+.card-tools .ctl-quote-show { order: 11; grid-column: 1 / -1; }
 
 /* In a column the groups read as a list, so they align left rather than
    inheriting the centring the horizontal bar needed. */

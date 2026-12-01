@@ -334,16 +334,34 @@
   }
 
   // Emphasis, as the four faces a rich block can be set in, indexed by the
-  // per-character flag: 1 is bold, 2 is italic. Built once rather than per
-  // run, and `italic` is a real face -- the self-hosted Source Sans 3 carries
-  // the slope as well as the weight, so nothing here is a synthetic slant.
+  // per-character flag: 1 is bold, 2 is italic.
   const EM_BOLD = 1;
   const EM_ITALIC = 2;
+
+  // What the committed faces actually hold, which is what Emphasis is allowed
+  // to ask for. Source Sans 3 is here twice over -- a variable roman and a
+  // variable italic, 200-900 each -- and Libre Bodoni as a roman only,
+  // 400-700.
+  //
+  // Both halves of this matter on a card whose type is already heavy. Bold as
+  // a flat 700 would set a Black headline LIGHTER than its own 900, and an
+  // italic Bodoni does not exist, so asking the canvas for one gets a slant
+  // the engine drew rather than a face the designer cut. So bold is the
+  // heaviest weight at or above 700 that the family has, never below the
+  // block's own, and italic is offered only where there is an italic file.
+  // Where neither can move, the button says so by being disabled.
+  const FACES = {};
+  FACES[SANS] = { maxWeight: 900, italic: true };
+  FACES[SERIF] = { maxWeight: 700, italic: false };
+  function faceOf(st) { return FACES[st.family] || { maxWeight: 700, italic: false }; }
+  function boldWeight(st) { return Math.min(faceOf(st).maxWeight, Math.max(st.weight, 700)); }
+  function canBold(st) { return boldWeight(st) > st.weight; }
+  function canItalic(st) { return !!faceOf(st).italic; }
+
   function emVariants(st) {
-    return [st,
-            { ...st, weight: 700 },
-            { ...st, italic: true },
-            { ...st, weight: 700, italic: true }];
+    const bold = { ...st, weight: boldWeight(st) };
+    const slope = canItalic(st) ? { italic: true } : {};
+    return [st, bold, { ...st, ...slope }, { ...bold, ...slope }];
   }
 
   const canvas = document.getElementById('canvas');
@@ -410,6 +428,7 @@
   let lastLayout = null;  // the layout the last render used, for the guards
   let dragState = null;
   let fileDragOver = false;
+  let lastEdited = null;    // the block the emphasis buttons act on
   let fontsReady = false;
   const grad = { ...GRAD_DEFAULTS };
 
@@ -471,18 +490,31 @@
     return (el.textContent || '').replace(/\n/g, ' ');
   }
 
-  // The body is the one editable the browser writes markup into, so what it
-  // writes is kept to emphasis and paragraphs. Anything else is unwrapped,
-  // keeping the words. Runs only when something disallowed is actually
-  // there, because rewriting the active element's DOM disturbs the caret.
-  const RICH_TAG = /^(b|strong|i|em|div|br)$/;
+  // What the browser is allowed to leave in an editable: emphasis anywhere,
+  // and paragraphs only in the block that takes them. Anything else is
+  // unwrapped, keeping the words. Runs only when something disallowed is
+  // actually there, because rewriting the active element's DOM disturbs the
+  // caret.
+  const RICH_TAG = /^(b|strong|i|em)$/;
+  const PARA_TAG = /^(div|p|br)$/;
   function sanitiseRich(el) {
+    const paras = !!el.dataset.paras;
     let dirty = false;
     const walk = (node) => {
       for (const n of [...node.childNodes]) {
         if (n.nodeType === Node.TEXT_NODE) continue;
         if (n.nodeType !== Node.ELEMENT_NODE) { n.remove(); dirty = true; continue; }
-        if (!RICH_TAG.test(n.tagName.toLowerCase())) {
+        const tag = n.tagName.toLowerCase();
+        const keep = RICH_TAG.test(tag) || (paras && PARA_TAG.test(tag));
+        if (!keep) {
+          // A break in a single-line block leaves a SPACE behind rather than
+          // nothing: pasting two lines into a headline should give two words,
+          // not one run together. Length matters as well as sense -- the
+          // overlay's text has to stay as long as the canvas's line, or
+          // syncEditableBreaks refuses to rewrap it.
+          if (PARA_TAG.test(tag) && n.previousSibling) {
+            node.insertBefore(document.createTextNode(' '), n);
+          }
           while (n.firstChild) node.insertBefore(n.firstChild, n);
           n.remove();
           dirty = true;
@@ -528,12 +560,28 @@
   // disturb the caret or the one-to-one mapping between the overlay's
   // characters and the canvas's glyphs. The words are untouched; only the
   // marks around them are added, and deleting them is an ordinary edit.
-  function commitText(el, t) {
-    if (el !== EDIT.quote || !isQuote() || !t.trim()) return t;
-    let out = t;
-    if (!/^[\u201c\u201d"\u2018\u2019']/.test(out)) out = '\u201c' + out;
-    if (!/[\u201c\u201d"\u2018\u2019']$/.test(out)) out += '\u201d';
-    return out;
+  const MARK = /[\u201c\u201d"\u2018\u2019']/;
+  function commitQuoteMarks(el) {
+    if (el !== EDIT.quote || !isQuote() || !blockText(el).trim()) return false;
+    const nodes = [];
+    const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    let n;
+    while ((n = w.nextNode())) if (n.data.length) nodes.push(n);
+    if (!nodes.length) return false;
+    const first = nodes[0], last = nodes[nodes.length - 1];
+    let changed = false;
+    // Written into the text nodes at each end rather than over the block, so
+    // a quote with an emphasised word in it keeps the emphasis.
+    if (!MARK.test(first.data.trimStart().charAt(0))) {
+      first.data = '\u201c' + first.data.trimStart();
+      changed = true;
+    }
+    const tail = last.data.trimEnd();
+    if (!MARK.test(tail.charAt(tail.length - 1))) {
+      last.data = tail + '\u201d';
+      changed = true;
+    }
+    return changed;
   }
 
   // Lays each editable box exactly over the type the canvas draws, so the
@@ -552,11 +600,12 @@
   }
 
   function setCaretOffset(el, offset) {
-    const node = el.firstChild;
-    if (!node || node.nodeType !== Node.TEXT_NODE) return;
-    const pos = Math.max(0, Math.min(offset, node.textContent.length));
+    // Through locate(), so it finds the right text node in a block whose
+    // words are wrapped in emphasis rather than sitting in one node.
+    const pos = locate(el, Math.max(0, offset));
+    if (!pos) return;
     const r = document.createRange();
-    r.setStart(node, pos); r.collapse(true);
+    r.setStart(pos.node, pos.offset); r.collapse(true);
     const sel = window.getSelection();
     sel.removeAllRanges(); sel.addRange(r);
   }
@@ -587,7 +636,22 @@
     }
     const focused = document.activeElement === el;
     const off = focused ? caretOffset(el) : null;
-    el.textContent = wanted;
+    // Written WHERE THE CHARACTERS LIVE rather than over the whole block:
+    // every editable carries emphasis now, and emphasis is DOM structure, so
+    // assigning textContent would flatten the bold out of a headline the
+    // moment it rewrapped.
+    let at = 0;
+    const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    let node;
+    while ((node = walk.nextNode())) {
+      const len = node.data.length;
+      const slice = wanted.slice(at, at + len);
+      if (node.data !== slice) node.data = slice;
+      at += len;
+    }
+    // A structure this did not expect -- it would have to be one that holds
+    // characters outside its text nodes -- falls back to the old rewrite.
+    if (at !== wanted.length) el.textContent = wanted;
     if (focused && off !== null) setCaretOffset(el, off);
   }
 
@@ -599,6 +663,10 @@
     const { el, lines, baselines, st, size } = b;
     if (!b.visible) { el.hidden = true; return; }
     el.hidden = false;
+    // :empty cannot see a block as blank any more: with markup allowed in
+    // every block, Chrome leaves a <br> behind when the last character goes.
+    // The placeholder follows the block's TEXT instead.
+    el.classList.toggle('is-blank', !blockText(el).trim());
     // The body wraps ITSELF: CSS and the canvas break it greedily at the same
     // measure, with letter-spacing and word-spacing both zero, so injecting
     // the canvas's breaks would write newlines into a block whose newlines
@@ -871,6 +939,42 @@
     if (cur.text || !paras.length) paras.push(cur);
     while (paras.length > 1 && !paras[paras.length - 1].text.trim()) paras.pop();
     return paras;
+  }
+
+  // One block's words and emphasis. A block that does not take paragraphs
+  // joins them with a space: Enter is prevented there, but the browser can
+  // still leave a <br> behind, and that must not become a line the canvas
+  // never chose.
+  function blockRich(el) {
+    const paras = blockParas(el);
+    if (paras.length === 1) return paras[0];
+    const text = paras.map((x) => x.text).join(' ');
+    const flags = [];
+    paras.forEach((x, i) => { if (i) flags.push(0); for (const f of x.flags) flags.push(f); });
+    return { text, flags };
+  }
+
+  // Null when nothing is emphasised. That is not an optimisation but the
+  // thing that keeps every existing card where it was: with no flags the
+  // measuring and drawing take the single-font path they always took, down
+  // to the textAlign the canvas is set to.
+  function emFlags(flags) {
+    return flags && flags.some((f) => f) ? flags : null;
+  }
+
+  // The flags for each wrapped line. Found rather than counted, because the
+  // over-long-word path splits inside a word instead of at a space.
+  function sliceFlags(text, flags, lines) {
+    if (!flags) return null;
+    const out = [];
+    let at = 0;
+    for (const ln of lines) {
+      const idx = text.indexOf(ln, at);
+      const from = idx < 0 ? at : idx;
+      out.push(flags.slice(from, from + ln.length));
+      at = from + ln.length;
+    }
+    return out;
   }
 
   // The faces a style can be set in, built once per style rather than per run.
@@ -1438,19 +1542,27 @@
     // Raw, so the canvas draws the characters the editable holds. Uppercasing
     // is length-preserving for Latin, and the eyebrow's overlay carries the
     // matching text-transform, so its offsets stay one-to-one too.
-    const eyebrowText = shown.eyebrow ? blockText(EDIT.eyebrow).toUpperCase() : '';
-    const headlineText = blockText(EDIT.headline);
-    const dekText = shown.dek ? blockText(EDIT.dek) : '';
+    // Uppercasing is length-preserving for Latin, so the eyebrow's flags
+    // still line up with its characters.
+    const eye = blockRich(EDIT.eyebrow);
+    const eyebrowText = shown.eyebrow ? eye.text.toUpperCase() : '';
+    const head = blockRich(EDIT.headline);
+    const headlineText = head.text;
+    const dek = blockRich(EDIT.dek);
+    const dekText = shown.dek ? dek.text : '';
+    const eyeFlags = shown.eyebrow ? emFlags(eye.flags) : null;
+    const headFlags = emFlags(head.flags);
+    const dekFlags = shown.dek ? emFlags(dek.flags) : null;
 
     const hs = headStyle();
     // The sweep wraps greedily; only the winning size is polished, so the
     // engine runs once per render rather than at all 26 candidate sizes.
     const P = (txt, lines, st, sz) => (polish ? polishLines(txt, lines, st, sz) : lines);
-    const headLines = P(headlineText, wrap(headlineText, hs, size, BOX_W), hs, size);
+    const headLines = P(headlineText, wrap(headlineText, hs, size, BOX_W, headFlags), hs, size);
     const dekLines = dekText.trim()
-      ? P(dekText, wrap(dekText, DEK, DEK.size, BOX_W), DEK, DEK.size) : [];
+      ? P(dekText, wrap(dekText, DEK, DEK.size, BOX_W, dekFlags), DEK, DEK.size) : [];
     const eyeLines = eyebrowText.trim()
-      ? P(eyebrowText, wrap(eyebrowText, EYEBROW, EYEBROW.size, BOX_W), EYEBROW, EYEBROW.size) : [];
+      ? P(eyebrowText, wrap(eyebrowText, EYEBROW, EYEBROW.size, BOX_W, eyeFlags), EYEBROW, EYEBROW.size) : [];
 
     const { h: logoH, y0: logoTop } = logoRect();
 
@@ -1531,11 +1643,14 @@
     // already moved these.
     const blocks = [
       { name: 'eyebrow', el: EDIT.eyebrow, lines: eyeLines, baselines: eyeBaselines,
-        st: EYEBROW, size: EYEBROW.size, ink: 'eyebrow', visible: shown.eyebrow },
+        st: EYEBROW, size: EYEBROW.size, ink: 'eyebrow', visible: shown.eyebrow,
+        flags: sliceFlags(eyebrowText, eyeFlags, eyeLines) },
       { name: 'headline', el: EDIT.headline, lines: headLines, baselines: headBaselines,
-        st: hs, size, ink: 'body', visible: true },
+        st: hs, size, ink: 'body', visible: true,
+        flags: sliceFlags(headlineText, headFlags, headLines) },
       { name: 'dek', el: EDIT.dek, lines: dekLines, baselines: dekBaselines,
-        st: DEK, size: DEK.size, ink: 'body', visible: shown.dek },
+        st: DEK, size: DEK.size, ink: 'body', visible: shown.dek,
+        flags: sliceFlags(dekText, dekFlags, dekLines) },
     ];
 
     return { size, blocks, headLines, dekLines, eyeLines, headBaselines, dekBaselines, eyeBaselines,
@@ -1555,7 +1670,9 @@
   // paragraphs spaced by PARA_EXTRA, and the lockup never moves.
   function layoutText(headSize, bodySize, polish) {
     const hs = HEAD_STYLES.serif;
-    const headText = blockText(EDIT.textHead);
+    const headRich = blockRich(EDIT.textHead);
+    const headText = headRich.text;
+    const headFlags = emFlags(headRich.flags);
     const paras = blockParas(EDIT.body);
 
     // The editorial break pass runs on the HEADLINE only. The body is the one
@@ -1563,26 +1680,21 @@
     // ones CSS will make; polishing them would put the caret on lines the
     // browser never drew.
     const headLines = polish
-      ? polishLines(headText, wrap(headText, hs, headSize, BOX_W), hs, headSize)
-      : wrap(headText, hs, headSize, BOX_W);
+      ? polishLines(headText, wrap(headText, hs, headSize, BOX_W, headFlags), hs, headSize)
+      : wrap(headText, hs, headSize, BOX_W, headFlags);
 
     const bodyLines = [];
     const bodyFlags = [];
     const bodyStarts = [];      // true where a line opens a paragraph
     for (const para of paras) {
-      const lines = wrap(para.text, BODY, bodySize, BOX_W, para.flags);
-      if (!lines.length) { bodyLines.push(''); bodyFlags.push([]); bodyStarts.push(true); continue; }
-      // Each line is a verbatim slice of the paragraph, so its flags are the
-      // slice at the same offset. Found rather than counted, because the
-      // over-long-word path splits inside a word instead of at a space.
-      let at = 0;
+      const flags = emFlags(para.flags);
+      const lines = wrap(para.text, BODY, bodySize, BOX_W, flags);
+      if (!lines.length) { bodyLines.push(''); bodyFlags.push(null); bodyStarts.push(true); continue; }
+      const sliced = sliceFlags(para.text, flags, lines);
       lines.forEach((ln, i) => {
-        const idx = para.text.indexOf(ln, at);
-        const from = idx < 0 ? at : idx;
         bodyLines.push(ln);
-        bodyFlags.push(para.flags.slice(from, from + ln.length));
+        bodyFlags.push(sliced ? sliced[i] : null);
         bodyStarts.push(i === 0);
-        at = from + ln.length;
       });
     }
 
@@ -1605,7 +1717,8 @@
 
     const blocks = [
       { name: 'textHead', el: EDIT.textHead, lines: headLines, baselines: headBaselines,
-        st: hs, size: headSize, ink: 'body', visible: true },
+        st: hs, size: headSize, ink: 'body', visible: true,
+        flags: sliceFlags(headText, headFlags, headLines) },
       { name: 'body', el: EDIT.body, lines: bodyLines, baselines: bodyBaselines,
         st: BODY, size: bodySize, ink: 'body', visible: true,
         flags: bodyFlags, starts: bodyStarts, wrapsItself: true, paras: true },
@@ -1662,19 +1775,25 @@
   // the gaps in a different order and the card would not be the same
   // composition moved; it would be a different one.
   function layoutQuote(size, polish) {
-    const quoteText = shown.quote ? blockText(EDIT.quote) : '';
+    const quoteRich = blockRich(EDIT.quote);
+    const quoteText = shown.quote ? quoteRich.text : '';
     // Uppercased on the way to the canvas, like the eyebrow: the transform is
     // length-preserving for Latin and the overlay carries the matching CSS,
     // so the caret offsets stay one-to-one.
-    const sourceText = shown.source ? blockText(EDIT.source).toUpperCase() : '';
-    const captionText = shown.caption ? blockText(EDIT.caption) : '';
+    const sourceRich = blockRich(EDIT.source);
+    const sourceText = shown.source ? sourceRich.text.toUpperCase() : '';
+    const captionRich = blockRich(EDIT.caption);
+    const captionText = shown.caption ? captionRich.text : '';
+    const quoteFlags = shown.quote ? emFlags(quoteRich.flags) : null;
+    const sourceFlags = shown.source ? emFlags(sourceRich.flags) : null;
+    const captionFlags = shown.caption ? emFlags(captionRich.flags) : null;
 
     const P = (txt, lines, st, sz) => (polish ? polishLines(txt, lines, st, sz) : lines);
-    const quoteLines = P(quoteText, wrap(quoteText, QUOTE, size, QUOTE_BOX_W), QUOTE, size);
+    const quoteLines = P(quoteText, wrap(quoteText, QUOTE, size, QUOTE_BOX_W, quoteFlags), QUOTE, size);
     const sourceLines = sourceText.trim()
-      ? P(sourceText, wrap(sourceText, SOURCE, SOURCE.size, QUOTE_BOX_W), SOURCE, SOURCE.size) : [];
+      ? P(sourceText, wrap(sourceText, SOURCE, SOURCE.size, QUOTE_BOX_W, sourceFlags), SOURCE, SOURCE.size) : [];
     const captionLines = captionText.trim()
-      ? P(captionText, wrap(captionText, CAPTION, CAPTION.size, QUOTE_BOX_W), CAPTION, CAPTION.size) : [];
+      ? P(captionText, wrap(captionText, CAPTION, CAPTION.size, QUOTE_BOX_W, captionFlags), CAPTION, CAPTION.size) : [];
 
     const { h: logoH, y0: logoTop } = logoRect();
 
@@ -1704,11 +1823,14 @@
 
     const blocks = [
       { name: 'quote', el: EDIT.quote, lines: quoteLines, baselines: quoteBaselines,
-        st: QUOTE, size, ink: 'body', visible: shown.quote },
+        st: QUOTE, size, ink: 'body', visible: shown.quote,
+        flags: sliceFlags(quoteText, quoteFlags, quoteLines) },
       { name: 'source', el: EDIT.source, lines: sourceLines, baselines: sourceBaselines,
-        st: SOURCE, size: SOURCE.size, ink: 'body', visible: shown.source },
+        st: SOURCE, size: SOURCE.size, ink: 'body', visible: shown.source,
+        flags: sliceFlags(sourceText, sourceFlags, sourceLines) },
       { name: 'caption', el: EDIT.caption, lines: captionLines, baselines: captionBaselines,
-        st: CAPTION, size: CAPTION.size, ink: 'body', visible: shown.caption },
+        st: CAPTION, size: CAPTION.size, ink: 'body', visible: shown.caption,
+        flags: sliceFlags(captionText, captionFlags, captionLines) },
     ];
 
     // Ink top of the topmost line that is actually drawn, and ink bottom of
@@ -2002,6 +2124,7 @@
     // The marks are positioned from the overlay's own glyph rects, so they
     // have to be redrawn whenever the type is relaid.
     if (window.proofreadUI) window.proofreadUI.repaintAll();
+    syncEmphasisRow();
     reportSize(l);
   }
 
@@ -2934,35 +3057,47 @@
       }
       render();
     });
-    el.addEventListener('focus', () => stage.classList.add('is-editing'));
+    el.addEventListener('focus', () => { lastEdited = el; stage.classList.add('is-editing'); });
     el.addEventListener('blur', () => {
       stage.classList.remove('is-editing');
       // Commit: while focused the canvas shows exactly what was typed, so the
       // caret can track it. Tidy the stray whitespace once, on the way out.
-      if (el.dataset.rich) {
-        smartRich(el);
-        stage.classList.remove('is-editing');
-        render();
-        return;
-      }
-      const tidy = commitText(el, smartText(readEditable(el)));
-      if (blockText(el).trim() !== '' && el.textContent.replace(/\n/g, ' ') !== tidy) {
-        el.textContent = tidy;
-      }
+      smartRich(el);
+      commitQuoteMarks(el);
       stage.classList.remove('is-editing');
       render();
     });
-    // Keep it plain text: no pasted markup, no newlines (wrapping is automatic).
+    // Plain text, always: markup from a CMS or a word processor is never
+    // pasted in, whatever it carries.
     el.addEventListener('paste', (e) => {
       e.preventDefault();
+      const raw = (e.clipboardData || window.clipboardData).getData('text');
+      // A block that takes paragraphs keeps the paste's: its newlines are
+      // paragraph breaks, and insertText writes them as the breaks blockParas
+      // already reads. Everywhere else a newline would be a line break the
+      // canvas never chose, so the whitespace collapses to single spaces.
+      const text = el.dataset.paras
+        ? raw.replace(/\r\n?/g, '\n').replace(/[^\S\n]+/g, ' ').replace(/\n{2,}/g, '\n').trim()
+        : raw.replace(/\s+/g, ' ');
       // Pasted copy is never assumed to be correctly typeset.
-      const t = smartText((e.clipboardData || window.clipboardData).getData('text').replace(/\s+/g, ' '));
-      document.execCommand('insertText', false, t);
+      document.execCommand('insertText', false, smartText(text));
     });
     // Enter is a paragraph in the body and nothing anywhere else: the other
     // blocks wrap automatically and a newline in them would be a line break
     // the canvas never chose.
-    el.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !el.dataset.rich) e.preventDefault(); });
+    el.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !el.dataset.paras) e.preventDefault();
+      // Chrome's own Cmd/Ctrl+B and I write the same <b> and <i> the buttons
+      // do -- styleWithCSS is off -- so the shortcuts work without being
+      // implemented here. They are only stopped where the face cannot follow.
+      if ((e.metaKey || e.ctrlKey) && !e.altKey) {
+        const k = e.key.toLowerCase();
+        if (k === 'b' || k === 'i') {
+          const allow = emphasisAllowed();
+          if (k === 'b' ? !allow.bold : !allow.italic) e.preventDefault();
+        }
+      }
+    });
   });
 
   function clientToCanvas(cx, cy) {
@@ -3033,9 +3168,8 @@
     // is both correct and still identical to the preview.
     let dirty = false;
     Object.values(EDIT).forEach((el) => {
-      if (el.dataset.rich) { if (smartRich(el)) dirty = true; return; }
-      const tidy = commitText(el, smartText(readEditable(el)));
-      if (blockText(el).trim() !== '' && blockText(el) !== tidy) { el.textContent = tidy; dirty = true; }
+      if (smartRich(el)) dirty = true;
+      if (commitQuoteMarks(el)) dirty = true;
     });
     if (dirty) render();
 
@@ -3170,10 +3304,68 @@
   if (boldBtn) boldBtn.addEventListener('mousedown', (e) => { e.preventDefault(); emphasise('bold'); });
   if (italicBtn) italicBtn.addEventListener('mousedown', (e) => { e.preventDefault(); emphasise('italic'); });
 
+  // Whichever block is being edited, which is what makes one pair of buttons
+  // serve every card: the selection the browser already has is the thing
+  // being emphasised, and it belongs to exactly one block.
+  function emphasisTarget() {
+    const live = document.activeElement;
+    if (live && live.dataset && live.dataset.rich && !live.hidden) return live;
+    // The block last edited, so that clicking the button does not count as
+    // leaving the text. Nothing edited yet means nothing to emphasise --
+    // picking a block for the writer would be guessing at which.
+    if (lastEdited && !lastEdited.hidden) return lastEdited;
+    return null;
+  }
+
+  // The style of the block the buttons are aimed at, read off the layout
+  // rather than kept in a second table: the layout already knows which block
+  // each editable is and in what face it is drawn.
+  function emphasisStyle() {
+    const el = emphasisTarget();
+    if (!el || !lastLayout) return null;
+    const b = lastLayout.blocks.find((x) => x.el === el);
+    return b ? b.st : null;
+  }
+
+  function emphasisAllowed() {
+    const st = emphasisStyle();
+    if (!st) return { bold: false, italic: false, idle: true };
+    return { bold: canBold(st), italic: canItalic(st), idle: false };
+  }
+
+  // The buttons offer what the block under the caret can actually be set in,
+  // and show whether the selection already is.
+  function syncEmphasisRow() {
+    const allow = emphasisAllowed();
+    const live = document.activeElement;
+    const inside = !!(live && live.dataset && live.dataset.rich);
+    const state = (cmd) => {
+      if (!inside) return false;
+      try { return document.queryCommandState(cmd); } catch (e) { return false; }
+    };
+    const set = (btn, on, allowed, why) => {
+      if (!btn) return;
+      btn.disabled = !allowed;
+      btn.classList.toggle('active', allowed && on);
+      btn.setAttribute('aria-pressed', String(allowed && on));
+      btn.title = allowed ? why[0] : why[1];
+    };
+    set(boldBtn, state('bold'), allow.bold,
+        ['Bold the selection', allow.idle ? 'Click into the card first'
+          : 'This type is already the heaviest weight its family has']);
+    set(italicBtn, state('italic'), allow.italic,
+        ['Italicize the selection', allow.idle ? 'Click into the card first'
+          : 'This typeface has no italic']);
+  }
+
+  document.addEventListener('selectionchange', syncEmphasisRow);
+
   function emphasise(kind) {
-    const el = EDIT.body;
+    const el = emphasisTarget();
     if (!el) return;
     if (document.activeElement !== el) el.focus();
+    const allow = emphasisAllowed();
+    if (kind === 'italic' ? !allow.italic : !allow.bold) { syncEmphasisRow(); return; }
     document.execCommand(kind === 'italic' ? 'italic' : 'bold');
     sanitiseRich(el);
     render();
@@ -3233,16 +3425,19 @@
   function getState() {
     return {
       cardStyle,
+      // Markup, every block of it: emphasis lives in the DOM the browser
+      // edits rather than in a model kept beside it, so the document has to
+      // carry the DOM. Reading innerHTML escapes what the writer typed and
+      // setting it puts the same characters back, so the round trip is the
+      // text they wrote either way.
       text: {
-        eyebrow: EDIT.eyebrow.textContent,
-        headline: EDIT.headline.textContent,
-        dek: EDIT.dek.textContent,
-        quote: EDIT.quote.textContent,
-        source: EDIT.source.textContent,
-        caption: EDIT.caption.textContent,
-        textHead: EDIT.textHead.textContent,
-        // The body is markup, because its emphasis lives in the DOM the
-        // browser edits rather than in a model kept beside it.
+        eyebrow: EDIT.eyebrow.innerHTML,
+        headline: EDIT.headline.innerHTML,
+        dek: EDIT.dek.innerHTML,
+        quote: EDIT.quote.innerHTML,
+        source: EDIT.source.innerHTML,
+        caption: EDIT.caption.innerHTML,
+        textHead: EDIT.textHead.innerHTML,
         body: EDIT.body.innerHTML,
       },
       headPristine,
@@ -3264,15 +3459,16 @@
   function setState(st) {
     if (!st) return;
     cardStyle = (st.cardStyle === 'quote' || st.cardStyle === 'text') ? st.cardStyle : 'headline';
-    EDIT.eyebrow.textContent = st.text.eyebrow;
-    EDIT.headline.textContent = st.text.headline;
-    EDIT.dek.textContent = st.text.dek;
-    EDIT.quote.textContent = st.text.quote || '';
-    EDIT.source.textContent = st.text.source || '';
-    EDIT.caption.textContent = st.text.caption || '';
-    EDIT.textHead.textContent = st.text.textHead || '';
+    EDIT.eyebrow.innerHTML = st.text.eyebrow || '';
+    EDIT.headline.innerHTML = st.text.headline || '';
+    EDIT.dek.innerHTML = st.text.dek || '';
+    EDIT.quote.innerHTML = st.text.quote || '';
+    EDIT.source.innerHTML = st.text.source || '';
+    EDIT.caption.innerHTML = st.text.caption || '';
+    EDIT.textHead.innerHTML = st.text.textHead || '';
     EDIT.body.innerHTML = st.text.body || '';
-    sanitiseRich(EDIT.body);
+    // Whatever was stored, only emphasis and paragraphs come back out of it.
+    Object.values(EDIT).forEach((el) => { if (el) sanitiseRich(el); });
     headPristine = !!st.headPristine;
     headKey = st.headKey in HEAD_STYLES ? st.headKey : 'sans';
     fontSelect.value = headKey;
@@ -3338,6 +3534,8 @@
     shown,
     styles: { EYEBROW, DEK, HEAD_STYLES, QUOTE, SOURCE, CAPTION, BODY },
     emphasise,
+    emphasisAllowed,
+    blockRich: (id) => blockRich(EDIT[id]),
     bodyParas: () => blockParas(EDIT.body),
     pristine: () => headPristine,
     align,
