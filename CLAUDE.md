@@ -329,6 +329,32 @@ so the whole team gets them, rather than in one person's browser.
   reference card. 65 is a HARD floor: copy that will not fit on the card even
   there warns and is not shrunk further. The source (38) and the caption (30)
   never move with it.
+- Opening quotation marks hang, and the amount is measured IN PLACE:
+  `leadHang()` takes the line's width less the line without its first
+  character, so the kerning and letter-spacing between the mark and the letter
+  after it are in the number. Measuring the glyph alone would be 38.35px at
+  the quote card's 65px where the real advance before an `A` is 34.45.
+  `drawLine()` is the one place a line's x is decided and so the one place the
+  hang is applied: left-aligned the whole advance comes off, which puts the
+  first LETTER on the box edge and the mark in the margin; centred HALF of it
+  does, because there the block's edge is the centre axis and half is what
+  puts the body's optical centre on the card's. Same rule, two references.
+  Wrapping is not touched — the mark still counts toward the measure, so no
+  line re-breaks and the quote card still reproduces the reference's four
+  lines. `textBoxes()` applies the same shift so the bubble keep-out follows
+  the type.
+- The overlay mirrors the hang with `text-indent`, and the single value works
+  for both alignments because of how Chromium treats it: measured, a negative
+  indent moves a CENTRED first line by half its value and a left-aligned one
+  by the whole of it — exactly the ratio between the two canvas shifts. No
+  character is added or removed, so the caret offsets are untouched.
+- Only OPENING marks hang, and that is a caret decision rather than a
+  typographic one. CSS can shift the overlay's first line and not its last, so
+  a closing mark's correction — about 19px on a centred quote, half a
+  character on screen — would leave the caret and the selection off the glyphs
+  on every multi-line quote's last line. The export and the preview are the
+  same canvas either way; it is the editing that would suffer. Do not add it
+  without solving that.
 - A featured quote is set in quotation marks, so a committed quote without
   them is enclosed in them — at the two points the punctuation tidy-up runs,
   on blur and before an export, never while typing, because adding characters

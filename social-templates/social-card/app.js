@@ -516,6 +516,12 @@
     // element's geometry on every keystroke is a way to disturb the caret.
     setStyles(el, {
       textAlign: alignLeft() ? 'left' : 'center',
+      // The hang, mirrored. Measured in Chromium: text-indent moves a CENTRED
+      // first line by half its value and a left-aligned one by the whole of
+      // it -- exactly the ratio between the two canvas shifts, so the one
+      // value lands the caret on the glyphs either way. No character is added
+      // or removed, so the caret offsets are untouched.
+      textIndent: lines.length ? `${-leadHang(lines[0], st, size)}px` : '0px',
       left: `${boxLeft(st)}px`,
       width: `${boxW(st)}px`,
       top: `${top}px`,
@@ -715,28 +721,66 @@
     return w + (words.length - 1) * wordAdvance(st, size);
   }
 
+  /* ---------- optical margin alignment ---------- */
+
+  // A line that begins with a quotation mark is optically indented: the mark
+  // carries less weight than a letter and still takes its full advance --
+  // 38.35px of it at the quote card's 65px, 0.59em in Source Sans 3 Black --
+  // so the first letter sits well inside the lines below. The mark hangs
+  // outside the block instead.
+  //
+  // What hangs is the advance IN PLACE, not the glyph measured alone: the
+  // difference between the line and the line without its first character
+  // carries the kerning and the letter-spacing between the mark and the
+  // letter after it, which measuring the glyph on its own would miss.
+  //
+  // Opening marks only. The canvas can shift any line, but the invisible
+  // overlay that carries the caret is one block: CSS can shift its first
+  // line and not its last. An opening mark is on the first line, so it
+  // mirrors exactly; correcting a closing mark would leave the caret about
+  // half a character off the glyphs on every multi-line quote's last line.
+  const HANG_OPEN = /^[\u201c\u2018"']/;
+
+  function leadHang(text, st, size) {
+    if (!text || !HANG_OPEN.test(text)) return 0;
+    return measureLine(text, st, size) - measureLine(text.slice(1), st, size);
+  }
+
+  // Where the hang puts the line, which depends on what the block's edge IS.
+  // Left-aligned, the edge is the box's left: the whole advance comes off, so
+  // the first letter lands on it and the mark sits in the margin. Centred,
+  // the edge is the centre axis: half comes off, which puts the body's
+  // optical centre on the card's centre. Same rule, two references.
+  function hangShift(text, st, size, left) {
+    const hang = leadHang(text, st, size);
+    if (!hang) return 0;
+    return left ? -hang : -hang / 2;
+  }
+
   // Draws one line, anchored either on the centre axis or on the left safe
   // edge. Alignment only chooses where the line starts -- the gaps inside it
   // are the style's own, never stretched to fill the measure.
   function drawLine(text, baseline, st, size, left) {
     setStyle(st, size);
     const bl = boxLeft(st);
+    // One place decides a line's x, so one place carries the hang.
+    const hang = hangShift(text, st, size, left);
     if (CAP.wordSpacing) {
       ctx.textAlign = left ? 'left' : 'center';
-      ctx.fillText(text, left ? bl : CENTRE_X, baseline);
+      ctx.fillText(text, (left ? bl : CENTRE_X) + hang, baseline);
       return;
     }
     const words = text.split(' ');
     if (words.length === 1) {
       ctx.textAlign = left ? 'left' : 'center';
-      ctx.fillText(text, left ? bl : CENTRE_X, baseline);
+      ctx.fillText(text, (left ? bl : CENTRE_X) + hang, baseline);
       return;
     }
     const gap = wordAdvance(st, size);
     const total = measureLine(text, st, size);
     setStyle(st, size);
     ctx.textAlign = 'left';
-    let x = left ? bl : CENTRE_X - total / 2;
+    let x = (left ? bl : CENTRE_X - total / 2) + hang;
     for (let i = 0; i < words.length; i++) {
       ctx.fillText(words[i], x, baseline);
       x += ctx.measureText(words[i]).width + gap;
@@ -1031,7 +1075,7 @@
         const text = (lines && lines[i]) || '';
         if (!text.trim()) continue;
         const w = measureLine(text, st, size);
-        const x0 = left ? boxLeft(st) : CENTRE_X - w / 2;
+        const x0 = (left ? boxLeft(st) : CENTRE_X - w / 2) + hangShift(text, st, size, left);
         out.push({ block: b.name, ink: b.ink, x0, x1: x0 + w,
                    y0: baselines[i] - m.ascent, y1: baselines[i] + m.descent });
       }

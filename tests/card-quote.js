@@ -119,11 +119,93 @@ const ABSURD = 'The quick brown fox jumps over the lazy dog. '.repeat(14);
   ok(pitch.every((p) => near(p, 65, 2)), `the four lines are 65px apart -> ${JSON.stringify(pitch)}`);
   ok(near(b[0].y0, 1019, 2) && near(b[3].y1, 1270, 2),
      `the block sits where the reference's does (ink ${b[0].y0}..${b[3].y1} against 1020..1271)`);
-  ok(near(b[0].x0, 85, 2) && near(b[0].x1, 1116, 2),
-     `and spans the reference's measure (${b[0].x0}..${b[0].x1} against 85..1116)`);
+  ok(near(b[0].x0, 68, 2) && near(b[0].x1, 1099, 2),
+     `and spans the reference's measure with its opening mark hung `
+     + `(${b[0].x0}..${b[0].x1}, the reference's own 85..1116 less half the mark)`);
   ok(near(b[4].y1, 1317, 2) && near(b[5].y1, 1372, 2) && near(b[6].y0, 1418, 1),
      `source, caption and lockup land on 1318 / 1367 / 1417 -> ${b[4].y1} / ${b[5].y1} / ${b[6].y0}`);
-  ok(b.every((r) => near((r.x0 + r.x1) / 2, 600, 2)), 'every block is centred on the card');
+  ok(b.slice(1).every((r) => near((r.x0 + r.x1) / 2, 600, 2)),
+     'every block below the hung line is centred on the card');
+
+  // ---- optical margin alignment, read off the rendered canvas
+  // Line 1 opens with a quotation mark. Centred, half its advance comes off
+  // so the body's optical centre lands on the card's; left-aligned, all of it
+  // does, so the first LETTER lands on the box edge and the mark hangs in the
+  // margin. Nothing else on the card moves either way.
+  const hung = await page.evaluate(async (refText) => {
+    await window.__setQuote(refText);
+    const cv = document.getElementById('canvas');
+    const ctx = cv.getContext('2d');
+    const inkSpan = (y0, y1) => {
+      const d = ctx.getImageData(0, y0, 1200, y1 - y0).data;
+      let lo = 1200, hi = -1;
+      for (let x = 0; x < 1200; x++) {
+        for (let y = 0; y < y1 - y0; y++) {
+          const i = (y * 1200 + x) * 4;
+          if (d[i] > 242 && d[i + 1] > 242 && d[i + 2] > 242) {
+            if (x < lo) lo = x;
+            if (x > hi) hi = x;
+            break;
+          }
+        }
+      }
+      return [lo, hi];
+    };
+    const lines = () => {
+      const l = window.__card.layout();
+      return l.quoteBaselines.map((bl) =>
+        inkSpan(Math.round(bl - l.size * 0.78), Math.round(bl + l.size * 0.25)));
+    };
+    // Where the overlay puts line 1, in canvas pixels: this is what the caret
+    // and the selection follow, so it has to sit on the glyphs.
+    const overlayLine1 = () => {
+      const el = document.getElementById('edQuote');
+      const t = el.firstChild;
+      const end = (el.textContent.indexOf('\n') + 1) || el.textContent.length;
+      const r = document.createRange();
+      r.setStart(t, 0); r.setEnd(t, end - 1);
+      const box = r.getBoundingClientRect();
+      const stage = cv.getBoundingClientRect();
+      const k = 1200 / stage.width;
+      return { left: +((box.left - stage.left) * k).toFixed(1),
+               right: +((box.right - stage.left) * k).toFixed(1) };
+    };
+    const firstLetter = () => {
+      const el = document.getElementById('edQuote');
+      const r = document.createRange();
+      r.setStart(el.firstChild, 1); r.setEnd(el.firstChild, 2);
+      const stage = cv.getBoundingClientRect();
+      return +((r.getBoundingClientRect().left - stage.left) * (1200 / stage.width)).toFixed(1);
+    };
+    const out = { centred: lines(), overlayCentred: overlayLine1(),
+                  indent: getComputedStyle(document.getElementById('edQuote')).textIndent };
+    window.__card.setAlign('left');
+    await new Promise((r) => setTimeout(r, 350));
+    out.left = lines();
+    out.firstLetterLeft = firstLetter();
+    out.overlayLeft = overlayLine1();
+    window.__card.setAlign('center');
+    await new Promise((r) => setTimeout(r, 300));
+    return out;
+  }, REF);
+
+  ok(near(hung.centred[0][0], 68, 2) && near(hung.centred[1][0], 148, 2)
+     && near(hung.centred[2][0], 89, 2) && near(hung.centred[3][0], 183, 2),
+     `centred: only the line with the mark moves -> ${hung.centred.map((x) => x[0]).join(', ')} `
+     + 'against the reference\'s 85, 148, 89, 183');
+  ok(hung.left[0][0] < 80 - 20 && near(hung.left[1][0], 83, 3),
+     `left-aligned: the mark hangs past the 80px box edge to ${hung.left[0][0]}, `
+     + `while the lines below start at ${hung.left[1][0]}`);
+  ok(near(hung.firstLetterLeft, 80, 1),
+     `and the first LETTER lands on the box edge -> ${hung.firstLetterLeft}px, which is what `
+     + 'hanging the mark is for');
+  ok(Math.abs(hung.overlayCentred.left - hung.centred[0][0]) <= 6
+     && Math.abs(hung.overlayCentred.right - hung.centred[0][1]) <= 6,
+     `the overlay follows the hang, so the caret stays on the glyphs -> overlay `
+     + `${hung.overlayCentred.left}..${hung.overlayCentred.right} over ink `
+     + `${hung.centred[0][0]}..${hung.centred[0][1]}`);
+  ok(Math.abs(hung.overlayLeft.left - hung.left[0][0]) <= 6,
+     `and does so left-aligned too -> overlay ${hung.overlayLeft.left} over ink ${hung.left[0][0]}`);
 
   // ---- automatic sizing
   const cases = {};

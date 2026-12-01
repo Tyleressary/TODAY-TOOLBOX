@@ -629,6 +629,25 @@ More tools will be added to the toolbox over time, linked from the home page (`/
   the engine's single set of element ids instead of a second Logo control
   being wired beside the first.
 
+  **Hanging punctuation.** A line that opens with a quotation mark is
+  optically indented — the mark carries less weight than a letter and still
+  takes its full advance — so the mark hangs outside the block. Left-aligned,
+  the whole advance comes off and the first *letter* lands on the box edge,
+  flush with the lines below; centred, half comes off, because there the
+  block's edge is the centre axis and half is what puts the body's optical
+  centre on the card's. The amount is measured in place — the line's width
+  less the line without its first character — so the kerning between the mark
+  and the letter after it is in the number: 34.45px before an `A` at 65px,
+  where the glyph measured alone is 38.35.
+
+  The overlay mirrors it with one `text-indent`, which works for both
+  alignments because Chromium moves a centred first line by half the indent
+  and a left-aligned one by all of it — the same ratio as the two canvas
+  shifts, so the caret stays on the glyphs. Only opening marks hang: CSS can
+  shift a first line and not a last one, so correcting a closing mark would
+  put the caret about half a character off on every multi-line quote's last
+  line. Wrapping is untouched, so nothing re-breaks.
+
   **A style button previews; it never converts the selected card.** A quote
   card and a headline card do not hold the same copy, so changing a card's
   style in place would either throw work away or leave fields behind that the
