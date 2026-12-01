@@ -206,6 +206,11 @@
   // The body may come no closer than this to the lockup; past it the card
   // says the copy is too long rather than shrinking the type away.
   const TEXT_LOGO_CLEAR = 100;
+  // The lockup's protected zone, as one function rather than an expression
+  // written out at each place that needs it: the fitting sweep, the clip in
+  // the renderer and the warning all have to mean the same line, or the card
+  // would warn about copy it still drew, or clip copy it said had fitted.
+  function logoGuard() { return logoRect().y0 - TEXT_LOGO_CLEAR; }
   // ONE background for every style: the pale blue the headline and quote
   // cards show with no photo on them. The text card was built on the
   // reference's cream (#fff6ea) and was moved onto this by request, so that
@@ -539,7 +544,7 @@
   const RICH_TAG = /^(b|strong|i|em)$/;
   const PARA_TAG = /^(div|p|br)$/;
   function sanitiseRich(el) {
-    const paras = !!el.dataset.paras;
+    const paras = !!(el.dataset && el.dataset.paras);
     let dirty = false;
     const walk = (node) => {
       for (const n of [...node.childNodes]) {
@@ -566,6 +571,66 @@
       }
     };
     walk(el);
+    if (paras && normaliseParas(el)) dirty = true;
+    return dirty;
+  }
+
+  // The shape both engines read: top-level <div> paragraphs, hard breaks as
+  // \n characters, and an empty paragraph holding the browser's own filler
+  // <br> so it still draws a line box. Chrome leaves the FIRST paragraph as
+  // bare text at the root, which is why this is needed rather than nice: the
+  // CSS gap is `div + div`, so with a bare first paragraph the browser gave
+  // the second one no gap while the canvas gave it 27px, and everything below
+  // drifted. Runs only when something is actually out of shape.
+  function normaliseParas(el) {
+    if (!el.firstChild) return false;        // an empty block is left empty
+    let dirty = false;
+
+    // Nested blocks are lifted to the top level. CSS gives a nested div its
+    // own line box; flattened into the paragraph around it, the canvas would
+    // lose that line.
+    // :scope matters here, and is not decoration: the block is itself a div,
+    // so a plain 'div div' would match its own paragraphs against it and
+    // unwrap the editable.
+    let guard = 0;
+    while (guard++ < 20) {
+      const inner = el.querySelector(':scope > div > div, :scope > div > p, '
+                                   + ':scope > p > div, :scope > p > p');
+      if (!inner) break;
+      const host = inner.parentNode;
+      if (host === el) break;
+      while (host.firstChild) host.parentNode.insertBefore(host.firstChild, host);
+      host.remove();
+      dirty = true;
+    }
+
+    // A break element becomes the character it stands for, except the lone
+    // filler that keeps an empty paragraph a line tall.
+    for (const br of [...el.querySelectorAll('br')]) {
+      const host = br.parentNode;
+      if (host.childNodes.length === 1) continue;   // the filler: an empty line
+      br.replaceWith(document.createTextNode('\n'));
+      dirty = true;
+    }
+
+    // Anything at the top level that is not a block is a paragraph of its
+    // own, so it gets one.
+    const run = [];
+    const wrapRun = () => {
+      if (!run.length) return;
+      const box = document.createElement('div');
+      el.insertBefore(box, run[0]);
+      for (const n of run) box.appendChild(n);
+      run.length = 0;
+      dirty = true;
+    };
+    for (const child of [...el.childNodes]) {
+      const block = child.nodeType === Node.ELEMENT_NODE
+                 && BLOCK_TAG.test(child.tagName.toLowerCase());
+      if (block) { wrapRun(); continue; }
+      run.push(child);
+    }
+    wrapRun();
     return dirty;
   }
 
@@ -733,7 +798,7 @@
       left: `${boxLeft(st)}px`,
       width: `${boxW(st)}px`,
       top: `${top}px`,
-      height: `${lineH * count}px`,
+      height: `${lineH * count + (b.extra || 0)}px`,
       fontFamily: family,
       fontWeight: String(weight),
       fontSize: `${size}px`,
@@ -954,6 +1019,63 @@
   const ITALIC_TAG = /^(i|em)$/;
 
   function blockParas(el) {
+    return (el && el.dataset && el.dataset.paras) ? paragraphsOf(el) : inlineParas(el);
+  }
+
+  // A block that takes paragraphs is read the way the BROWSER lays it out,
+  // because here the overlay is the layout: the canvas has to reproduce the
+  // line boxes CSS makes, or the caret sits away from the glyphs.
+  //
+  // Two kinds of break, and they are not the same thing:
+  //   a top-level block element is a PARAGRAPH  -> its own line, plus the gap
+  //   a \n inside one is a HARD LINE BREAK      -> its own line, no gap
+  // The \n is a real character, which is what Chrome writes for Shift+Enter
+  // under white-space: pre-wrap, and what every offset in this engine counts
+  // -- locate(), caretOffset(), proofReplace() and the per-character emphasis
+  // flags all work on characters, and a <br> element contributes none. The
+  // normaliser turns any <br> that is not an empty paragraph's filler into
+  // one, so nothing below has to know about the element at all.
+  function readNode(n, into, em) {
+    if (n.nodeType === Node.TEXT_NODE) {
+      into.text += n.data;
+      for (let i = 0; i < n.data.length; i++) into.flags.push(em);
+      return;
+    }
+    if (n.nodeType !== Node.ELEMENT_NODE) return;
+    const tag = n.tagName.toLowerCase();
+    if (tag === 'br') return;
+    const next = em | (BOLD_TAG.test(tag) ? EM_BOLD : 0) | (ITALIC_TAG.test(tag) ? EM_ITALIC : 0);
+    for (const k of n.childNodes) readNode(k, into, next);
+  }
+
+  function paragraphsOf(el) {
+    const paras = [];
+    let run = null;
+    const flush = () => { if (run) { paras.push(run); run = null; } };
+    for (const child of el.childNodes) {
+      const block = child.nodeType === Node.ELEMENT_NODE
+                 && BLOCK_TAG.test(child.tagName.toLowerCase());
+      if (block) {
+        flush();
+        // An empty block is a blank line, counted ONCE. Counting the break
+        // inside it and the one after it was what made <div><br></div> cost
+        // two lines on the canvas where the overlay drew one.
+        const para = { text: '', flags: [] };
+        for (const k of child.childNodes) readNode(k, para, 0);
+        paras.push(para);
+        continue;
+      }
+      if (!run) run = { text: '', flags: [] };
+      readNode(child, run, 0);
+    }
+    flush();
+    if (!paras.length) paras.push({ text: '', flags: [] });
+    return paras;
+  }
+
+  // Every other block: no paragraphs, so a newline is a space and a break
+  // element only ends a run that blockRich() joins back up again.
+  function inlineParas(el) {
     const paras = [];
     let cur = { text: '', flags: [] };
     const add = (t, em) => {
@@ -1730,15 +1852,28 @@
     let bodyLines = [];
     let bodyFlags = [];
     let bodyStarts = [];      // true where a line opens a paragraph
+    let bodyGaps = [];        // true where PARA_EXTRA goes above the line
+    // Each paragraph is split on its hard breaks and each piece is wrapped on
+    // its own, because a \n is a line the writer asked for and wrap() would
+    // treat it as an ordinary break opportunity and drop it. The gap belongs
+    // to a paragraph, never to a hard break -- and never to an empty
+    // paragraph, which is one blank line and nothing more.
     for (const para of paras) {
-      const flags = emFlags(para.flags);
-      const lines = wrap(para.text, BODY, bodySize, BOX_W, flags);
-      if (!lines.length) { bodyLines.push(''); bodyFlags.push(null); bodyStarts.push(true); continue; }
-      const sliced = sliceFlags(para.text, flags, lines);
-      lines.forEach((ln, i) => {
-        bodyLines.push(ln);
-        bodyFlags.push(sliced ? sliced[i] : null);
-        bodyStarts.push(i === 0);
+      const segs = para.text.split('\n');
+      const blank = !para.text.trim();
+      let at = 0;
+      segs.forEach((seg, si) => {
+        const flags = emFlags(para.flags.slice(at, at + seg.length));
+        const lines = seg ? wrap(seg, BODY, bodySize, BOX_W, flags) : [];
+        if (!lines.length) lines.push('');
+        const sliced = sliceFlags(seg, flags, lines);
+        lines.forEach((ln, li) => {
+          bodyLines.push(ln);
+          bodyFlags.push(sliced ? sliced[li] : null);
+          bodyStarts.push(si === 0 && li === 0);
+          bodyGaps.push(si === 0 && li === 0 && !blank);
+        });
+        at += seg.length + 1;      // past the break itself
       });
     }
 
@@ -1750,12 +1885,13 @@
       ? (headLines.length || placeholderLines(EDIT.textHead, hs, headSize).length)
       : 0;
     while (headLines.length < headCount) headLines.push('');
-    if (!shown.body) { bodyLines = []; bodyFlags = []; bodyStarts = []; }
+    if (!shown.body) { bodyLines = []; bodyFlags = []; bodyStarts = []; bodyGaps = []; }
     if (shown.body && !bodyLines.some((ln) => ln.trim())) {
       const n = placeholderLines(EDIT.body, BODY, bodySize).length;
       bodyLines = new Array(n).fill('');
       bodyFlags = new Array(n).fill(null);
       bodyStarts = bodyLines.map((x, i) => i === 0);
+      bodyGaps = bodyLines.map(() => false);
     }
 
     const { h: logoH, y0: logoTop } = logoRect();
@@ -1784,7 +1920,7 @@
         y = TEXT_TOP + (probe.actualBoundingBoxAscent || bodySize * 0.75);
       }
       bodyLines.forEach((ln, i) => {
-        if (i) y += bodySize * BODY.leading + (bodyStarts[i] ? PARA_EXTRA : 0);
+        if (i) y += bodySize * BODY.leading + (bodyGaps[i] ? PARA_EXTRA : 0);
         bodyBaselines.push(y);
       });
     }
@@ -1795,8 +1931,32 @@
         flags: sliceFlags(headText, headFlags, headLines) },
       { name: 'body', el: EDIT.body, lines: bodyLines, baselines: bodyBaselines,
         st: BODY, size: bodySize, ink: 'body', visible: shown.body,
-        flags: bodyFlags, starts: bodyStarts, wrapsItself: true, paras: true },
+        flags: bodyFlags, starts: bodyStarts, wrapsItself: true, paras: true,
+        // The overlay's box has to cover the gaps as well as the lines, or
+        // the clickable area ends short of the copy.
+        extra: PARA_EXTRA * bodyGaps.filter((g, i) => g && i).length },
     ];
+
+    // Copy that will not fit is NOT drawn into the lockup's zone. It stays in
+    // the editor, where it can be shortened; the card simply stops drawing at
+    // the line that would cross the guard, and says how much is held back.
+    let hidden = null;
+    for (const b of blocks) {
+      if (!b.visible || !b.baselines.length) continue;
+      setStyle(b.st, b.size);
+      const descent = ctx.measureText('Hg').actualBoundingBoxDescent || b.size * 0.21;
+      const limit = logoGuard();
+      let clip = b.baselines.length;
+      for (let i = 0; i < b.baselines.length; i++) {
+        if (b.baselines[i] + descent > limit) { clip = i; break; }
+      }
+      if (clip < b.lines.length) {
+        b.clip = clip;
+        const lost = b.lines.length - clip;
+        if (!hidden) hidden = { block: b.name, lines: lost };
+        else hidden.lines += lost;
+      }
+    }
 
     setStyle(BODY, bodySize);
     const lastProbe = ctx.measureText(bodyLines[bodyLines.length - 1] || 'Hg');
@@ -1806,10 +1966,10 @@
                        ?? TEXT_TOP) + descent;
 
     return { size: headSize, bodySize, blocks, headLines, bodyLines, bodyFlags, bodyStarts,
-             headBaselines, bodyBaselines, logoTop, logoH,
+             bodyGaps, headBaselines, bodyBaselines, logoTop, logoH, hidden,
              top: TEXT_TOP, rawTop: TEXT_TOP, bottomInk,
              groupH: bottomInk - TEXT_TOP, shiftY: 0,
-             over: bottomInk > logoTop - TEXT_LOGO_CLEAR };
+             over: bottomInk > logoGuard() };
   }
 
   // Both at the panel's sizes while the copy fits. Then the BODY steps down,
@@ -2120,14 +2280,30 @@
 
   /* ---------- render ---------- */
 
-  function drawLines(lines, baselines, st, size, colour, flags) {
+  function drawLines(lines, baselines, st, size, colour, flags, clip) {
     // Still the only place card type is coloured; the colour now arrives as
     // an argument because the eyebrow may differ from the body. One
     // assignment, one caller per block, nothing to drift.
     ctx.fillStyle = colour;
     ctx.textBaseline = 'alphabetic';
     const left = alignLeft();
-    lines.forEach((line, i) => drawLine(line, baselines[i], st, size, left, flags && flags[i]));
+    const stop = clip == null ? lines.length : clip;
+    // The lockup is never drawn over, whatever a layout asks for. The text
+    // card's own guard keeps a 100px clearance above the mark and is applied
+    // in its layout; this is the floor under every style, and it cannot
+    // reach the composed cards -- the headline's dek sits 85.5px above the
+    // lockup's top and the quote card's caption 50px above it, both clear of
+    // their own descenders.
+    const floor = logoRect().y0;
+    const descent = (() => {
+      setStyle(st, size);
+      return ctx.measureText('Hg').actualBoundingBoxDescent || size * 0.21;
+    })();
+    lines.forEach((line, i) => {
+      if (i >= stop) return;
+      if (baselines[i] + descent > floor) return;
+      drawLine(line, baselines[i], st, size, left, flags && flags[i]);
+    });
   }
 
   function render() {
@@ -2179,7 +2355,7 @@
     // can carry a colour of its own, and it still resolves at paint time.
     for (const b of l.blocks) {
       drawLines(b.lines, b.baselines, b.st, b.size,
-                b.ink === 'eyebrow' ? eyebrowResolved() : ink, b.flags);
+                b.ink === 'eyebrow' ? eyebrowResolved() : ink, b.flags, b.clip);
     }
     // Leave no spacing set on the context for whatever draws next.
     if (CAP.letterSpacing) ctx.letterSpacing = '0px';
@@ -2428,9 +2604,16 @@
   function reportSize(l) {
     if (l.overflow && isText()) {
       sizeNote.className = 'size-note is-warning';
-      sizeNote.textContent = `Copy is too long — it will not fit above the lockup even with the `
-        + `headline at ${HEAD_STYLES.serif.min}px and the body at ${BODY.min}px, which is as `
-        + 'small as this card sets them. Shorten the copy, or split it across two cards.';
+      // Which block, and how much of it is not on the card: the copy is all
+      // still in the editor, so the number is what the writer has to lose.
+      const held = l.hidden
+        ? `${l.hidden.lines} line${l.hidden.lines === 1 ? '' : 's'} of `
+          + `${l.hidden.block === 'body' ? 'body copy' : 'the headline'} `
+          + `${l.hidden.lines === 1 ? 'is' : 'are'} not on the card. `
+        : '';
+      sizeNote.textContent = `${held}Copy is too long — it will not fit above the lockup even `
+        + `with the headline at ${textHeadStyle().min}px and the body at ${BODY.min}px, which is `
+        + 'as small as this card sets them. Shorten the copy, or split it across two cards.';
     } else if (l.overflow && isQuote()) {
       sizeNote.className = 'size-note is-warning';
       sizeNote.textContent = `Quote is too long — it will not fit on the card even at `
@@ -3163,9 +3346,15 @@
 
   Object.values(EDIT).forEach((el) => {
     el.addEventListener('input', () => {
-      if (el.dataset.rich && sanitiseRich(el)) {
-        const off = caretOffset(el);
-        if (off !== null) setCaretOffset(el, off);
+      if (el.dataset.rich) {
+        // Where the caret was BEFORE the tidy-up, in case the surgery takes
+        // the selection with it. Moving nodes keeps a live Range valid, so
+        // this is a fallback rather than the normal path -- and restoring a
+        // caret that is still there would collapse a selection for nothing.
+        const before = caretOffset(el);
+        if (sanitiseRich(el) && caretOffset(el) === null && before !== null) {
+          setCaretOffset(el, before);
+        }
       }
       render();
     });
@@ -3284,6 +3473,19 @@
       if (commitQuoteMarks(el)) dirty = true;
     });
     if (dirty) render();
+
+    // Nothing is exported with copy silently missing from it. The card never
+    // draws into the lockup's zone, so the file is always a valid card --
+    // but if some of the writing is not on it, that is said plainly first.
+    const held = lastLayout && lastLayout.hidden;
+    if (held && held.lines) {
+      const what = held.block === 'body' ? 'body copy' : 'the headline';
+      const ok = window.confirm(
+        `${held.lines} line${held.lines === 1 ? '' : 's'} of ${what} `
+        + `${held.lines === 1 ? 'is' : 'are'} not on the card — the copy is too long to fit `
+        + 'above the TODAY lockup, so it is not drawn. Download anyway?');
+      if (!ok) return;
+    }
 
     const raw = filenameInput.value.trim() || 'social-card';
     const safe = raw.replace(/[^a-z0-9-_ ]/gi, '').trim().replace(/\s+/g, '-') || 'social-card';

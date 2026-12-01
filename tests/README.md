@@ -46,6 +46,14 @@ BASE=http://localhost:9000 node tests/card-delete.js
   layouts, bold and italic (including that the italic is a drawn face rather
   than a slant), paragraphs through the card document, the fitting rule and
   its warning, the toolbar it gets, and three styles in one carousel.
+- **`card-body.js`** — the Text card's body copy, and the one contract under
+  it: for one paragraph, several, a hard break, blank lines, multiple spaces,
+  mixed emphasis, short copy, long copy and both alignments, the offset
+  between the drawn baselines and the browser's own line boxes must be the
+  SAME for every line. It also checks that a blank line costs one empty line,
+  that clicking a glyph puts the caret on it, that typing does not move the
+  copy above, and that no ink ever enters the lockup's protected zone — in
+  the preview or in the exported file.
 - **`card-emphasis.js`** — bold and italic across the styles: one pair of
   buttons on every toolbar, what each face is allowed to do and the refusal
   where it is not, the drawn ink growing when a line is bolded and the

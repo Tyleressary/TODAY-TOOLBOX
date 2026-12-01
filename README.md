@@ -672,6 +672,36 @@ More tools will be added to the toolbox over time, linked from the home page (`/
   layouts rather than thirty, because that is someone mid-sentence in a long
   piece — measured, the full walk cost 15.3ms a render against a ~37ms budget.
 
+  **Two kinds of break, and the browser's own line boxes.** The body is the
+  one block the overlay wraps for itself, so the canvas has to put its lines
+  exactly where CSS put the browser's — otherwise the caret drifts off the
+  glyphs. Enter makes a paragraph: its own line plus the 27px gap.
+  Shift+Enter makes a hard line break inside the paragraph: its own line, no
+  gap. A deliberate blank line is worth one empty line and nothing more. The
+  break is stored as a real newline **character**, not a `<br>`, because
+  every offset in this engine — the caret, the proofreader's corrections, the
+  per-character emphasis flags — counts characters, and an element counts
+  none.
+
+  Three measured divergences were behind the gaps, skipped lines and jumping
+  text: a hard break was read as a space, so the canvas drew one line where
+  the browser drew two; `<div><br></div>` was counted twice, so a blank line
+  cost an extra line; and Chrome leaves the *first* paragraph as bare text at
+  the root, where the `div + div` gap never applies, so the canvas added 27px
+  the browser did not. A normalising pass now gives both engines the same
+  shape to read, and the suite asserts the offset between drawn baselines and
+  the browser's line boxes is the same for every line — a constant offset is
+  the two engines agreeing; a varying one is the bug.
+
+  **The lockup has a protected zone.** Copy is never drawn into it. One
+  function decides that line, and the fitting sweep, the renderer and the
+  warning all read it, so the card cannot warn about copy it still drew.
+  When the copy will not fit even at the minimum approved sizes, the card
+  draws the lines that fit and stops: nothing is truncated, rewritten or
+  lost, every character stays in the editor, the note says which block is
+  held back and by how many lines, and the download asks before writing a
+  file that is missing some.
+
   **An empty block holds its own place.** The placeholder a writer clicks is
   reserved as its *own* number of lines rather than one: at display size
   "Click to add a headline" takes two in the box, and reserving one put the

@@ -959,7 +959,15 @@
    pixels -- the same PARA_EXTRA the canvas puts between paragraph baselines
    -- because the overlay is laid out in canvas pixels and scaled as a whole,
    so one number serves both. */
+/* The paragraph gap, mirroring PARA_EXTRA on the canvas. The canvas adds it
+   above the first line of a paragraph, which is exactly what `div + div`
+   does here -- that agreement is what keeps the caret on the glyphs, so the
+   two rules below have to move together.
+   An empty paragraph is the exception, by decision: a deliberate blank line
+   is worth ONE empty line and no gap, rather than a line and a half. */
 .edit-rich > div + div { margin-top: var(--para-gap, 0px); }
+.edit-rich > div:has(> br:only-child),
+.edit-rich > div:empty { margin-top: 0; }
 
 #edEyebrow { text-transform: uppercase; }
 /* The source is drawn in caps, like the eyebrow, and the overlay has to

@@ -487,6 +487,50 @@ so the whole team gets them, rather than in one person's browser.
   ever written into a block whose newlines mean a paragraph. Verified by
   hit-test: `caretRangeFromPoint` over a glyph on the first, fourth and last
   lines lands within a character of it.
+- Because the overlay wraps the body itself, the canvas has to reproduce the
+  line boxes CSS makes — and TWO KINDS OF BREAK are not the same thing. A
+  top-level block element is a PARAGRAPH: its own line, plus PARA_EXTRA above
+  it. A `\n` inside one is a HARD LINE BREAK: its own line, no gap. The `\n`
+  is a real CHARACTER, which is what Chrome writes for Shift+Enter under
+  `white-space: pre-wrap` and what every offset in this engine counts —
+  `locate()`, `caretOffset()`, `proofReplace()` and the per-character
+  emphasis flags all work on characters, and a `<br>` element contributes
+  none. `paragraphsOf()` reads that shape; `inlineParas()` keeps the old
+  behaviour for every other block, where a newline IS a space.
+  `layoutText()` splits each paragraph on its breaks and wraps the pieces
+  separately, because `wrap()` would treat a `\n` as an ordinary break
+  opportunity and `sliceLines()` would drop it.
+- `normaliseParas()` is what makes that shape reliable, and it is load-bearing
+  rather than tidy. Chrome leaves the FIRST paragraph as bare text at the
+  root, and the CSS gap is `div + div`, so the browser gave the second
+  paragraph no gap while the canvas gave it 27px and everything below drifted.
+  It therefore wraps every top-level inline run in a `<div>`, lifts nested
+  blocks to the top level (CSS gives a nested div its own line box), and
+  turns any `<br>` that is not an empty paragraph's filler into a `\n`. The
+  filler stays, because it is what keeps an empty paragraph a line tall.
+  Three divergences were measured against the overlay before this existed: a
+  hard break cost the canvas a whole line (it was read as a space),
+  `<div><br></div>` cost it an extra one (the break inside it and the one
+  after it were both counted), and a bare first paragraph cost 27px. Each
+  moved the caret off the glyphs for everything below it.
+- A deliberate blank line is worth ONE EMPTY LINE AND NO GAP — a decision,
+  not a default. The canvas suppresses PARA_EXTRA for an empty paragraph and
+  `.edit-rich > div:has(> br:only-child)` suppresses the margin for the same
+  one; those two rules have to move together or the caret drifts from the
+  blank line onward.
+- The lockup has a protected zone and nothing is ever drawn into it.
+  `logoGuard()` — `logoRect().y0 - TEXT_LOGO_CLEAR` — is the single line that
+  the text card's fitting sweep, the clip in the renderer and the warning all
+  read; written out separately they would disagree, and the card would warn
+  about copy it still drew. The layout marks the first line whose ink bottom
+  crosses it as `clip` and reports `hidden: { block, lines }`; `drawLines()`
+  stops there, so the preview and the export are the same canvas. Under every
+  style there is a second floor in `drawLines()` at `logoRect().y0` itself,
+  which cannot reach a composed card: the headline's dek sits 85.5px above
+  the lockup's top and the quote card's caption 50px above it, both clear of
+  their own descenders. Nothing is truncated or rewritten — the overlay keeps
+  every character, the note says which block is held back and by how many
+  lines, and the download asks before writing a file that is missing some.
 - There is ONE background, `CARD_BG` — the pale blue the headline and quote
   cards show with no photo on them. The text card was built on the
   reference's cream and was moved onto this by request, so that a carousel of
