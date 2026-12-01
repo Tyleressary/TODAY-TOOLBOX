@@ -23,7 +23,7 @@
   const STYLES = [
     { key: 'headline', name: 'Headline', ready: true },
     { key: 'quote', name: 'Quote', ready: true },
-    { key: 'text', name: 'Text', ready: false, phase: 'Phase 3' },
+    { key: 'text', name: 'Text', ready: true },
     { key: 'listicle', name: 'Listicle', ready: false, phase: 'Phase 3' },
     { key: 'meme', name: 'Meme', ready: false, phase: 'Phase 3' },
   ];
@@ -119,6 +119,12 @@
     panels.forEach((p) => {
       const k = p.dataset.style;
       p.hidden = st.ready ? (k !== st.key && k !== 'shared') : k !== 'stub';
+    });
+    // A shared control can still belong to only some styles -- a text card
+    // has no photo, no scrim and no placement -- so each group may name the
+    // styles it appears on. No attribute means every style.
+    document.querySelectorAll('#panelShared .control-group[data-styles]').forEach((g) => {
+      g.hidden = !g.dataset.styles.split(' ').includes(key);
     });
     if (!st.ready) {
       stubNote.textContent = `${st.name} cards and their controls arrive in ${st.phase}. `

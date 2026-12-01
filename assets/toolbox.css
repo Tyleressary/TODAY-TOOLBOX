@@ -10,6 +10,19 @@
   font-display: block;
 }
 
+/* The italic of the same family and the same v20 release, for the Text
+   card's body copy: the variable roman above carries weight but not slope,
+   so without this file an italic run would be the browser slanting upright
+   letters rather than the drawn italic. Licensed by the OFL committed beside
+   it in fonts/SourceSans3-OFL.txt. */
+@font-face {
+  font-family: 'Source Sans 3 Canvas';
+  src: url('fonts/SourceSans3-Italic-Variable-latin.woff2') format('woff2-variations');
+  font-weight: 200 900;
+  font-style: italic;
+  font-display: block;
+}
+
 /* Canvas-only face for the Social Card's serif headline option. The UI's
    Google-hosted Libre Bodoni is a separate family and is unaffected. */
 @font-face {

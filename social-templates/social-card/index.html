@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Bodoni:ital,wght@0,400..700;1,400..700&family=Source+Sans+3:wght@400;600;700;900&display=swap">
 <link rel="stylesheet" href="../../assets/toolbox.css?v=12">
   <link rel="stylesheet" href="../../assets/proofread.css?v=2">
-  <link rel="stylesheet" href="style.css?v=34">
+  <link rel="stylesheet" href="style.css?v=35">
 </head>
 <body>
   <header class="page-shell">
@@ -60,6 +60,17 @@
                role="textbox" aria-label="Source" data-placeholder="Source" hidden>First Last</div>
           <div class="edit-text" id="edCaption" contenteditable="plaintext-only"
                role="textbox" aria-label="Caption" data-placeholder="Caption" hidden>Explanatory caption can go here</div>
+          <!-- The text card. The body is the one editable the browser writes
+               markup into -- emphasis and paragraphs, nothing else, which is
+               what data-rich marks and the sanitiser enforces. Its paragraphs
+               are divs because that is what Enter makes, and because the gap
+               between them has to be a CSS margin the canvas can match. -->
+          <div class="edit-text" id="edTextHead" contenteditable="plaintext-only"
+               role="textbox" aria-label="Display headline"
+               data-placeholder="Click to add a headline" hidden>Use this Display font Libre Bodoni Bold</div>
+          <div class="edit-text edit-rich" id="edBody" contenteditable="true" data-rich="1"
+               role="textbox" aria-multiline="true" aria-label="Body copy"
+               data-placeholder="Click to add body copy" hidden><div>Use Source Sans 3 regular for all body copy to maintain a clean and highly readable layout.</div><div>You can bold important phrases or italicize supporting details to create emphasis, establish hierarchy, and guide the reader’s attention naturally through the content.</div><div>Consistent typography choices will help keep the overall composition polished and cohesive.</div></div>
         </div>
         <!-- Bubble chrome and hit targets. Deliberately an SVG over the canvas
              rather than canvas drawing: selection rings and guides can then
@@ -104,12 +115,12 @@
                that can sit bottom, top or centred, and the gradient follows
                it. In source order they read the way the grid lays them out,
                so tabbing follows the rows. -->
-      <div class="control-group ctl-image upload-group" id="uploadRow"></div>
+      <div data-styles="headline quote" class="control-group ctl-image upload-group" id="uploadRow"></div>
       <div class="control-group ctl-logo">
         <span class="control-label" id="logoLabel">Logo</span>
         <div class="logo-row" id="logoRow" role="group" aria-labelledby="logoLabel"></div>
       </div>
-      <div class="control-group ctl-gradient grad-group">
+      <div data-styles="headline quote" class="control-group ctl-gradient grad-group">
         <label class="control-label check-label" id="colourLabel">
           <input type="checkbox" id="gradToggle" checked> Gradient
         </label>
@@ -131,15 +142,15 @@
           </button>
         </div>
       </div>
-      <div class="control-group ctl-strength">
+      <div data-styles="headline quote" class="control-group ctl-strength">
         <label class="control-label" for="gradStrength">Strength</label>
         <input id="gradStrength" type="range" min="0" max="1" step="0.01" value="0.70">
       </div>
-      <div class="control-group ctl-height">
+      <div data-styles="headline quote" class="control-group ctl-height">
         <label class="control-label" for="gradHeight">Height</label>
         <input id="gradHeight" type="range" min="0.2" max="0.85" step="0.005" value="0.525">
       </div>
-      <div class="control-group ctl-text">
+      <div data-styles="headline quote" class="control-group ctl-text">
         <span class="control-label" id="inkLabel">Text</span>
         <div class="ink-row" id="inkRow" role="group" aria-labelledby="inkLabel"></div>
       </div>
@@ -150,7 +161,7 @@
           <button type="button" data-v="center" class="active">Center</button>
         </div>
       </div>
-      <div class="control-group ctl-place">
+      <div data-styles="headline quote" class="control-group ctl-place">
         <span class="control-label" id="placeLabel">Place</span>
         <div class="segmented" id="alignY" role="group" aria-labelledby="placeLabel">
           <button type="button" data-v="original" class="active">Bottom</button>
@@ -196,6 +207,15 @@
               </div>
             </div>
           </div>
+          <div class="tool-panel layout-panel" id="panelText" data-style="text" hidden>
+            <div class="control-group ctl-emphasis">
+              <span class="control-label" id="emphasisLabel">Emphasis</span>
+              <div class="segmented" id="emphasisRow" role="group" aria-labelledby="emphasisLabel">
+                <button type="button" id="boldBtn" title="Bold the selection"><b>B</b></button>
+                <button type="button" id="italicBtn" title="Italicize the selection"><i>I</i></button>
+              </div>
+            </div>
+          </div>
           <div class="tool-panel is-stub" id="panelStub" data-style="stub" hidden>
             <p class="stub-note" id="stubNote"></p>
           </div>
@@ -218,7 +238,7 @@
   <script src="../../assets/smart-punctuation.js?v=19"></script>
   <script src="../../assets/proofreader.js?v=1"></script>
   <script src="../../assets/proofread-ui.js?v=1"></script>
-  <script src="app.js?v=36"></script>
-  <script src="carousel.js?v=5"></script>
+  <script src="app.js?v=37"></script>
+  <script src="carousel.js?v=6"></script>
 </body>
 </html>

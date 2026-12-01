@@ -648,6 +648,43 @@ More tools will be added to the toolbox over time, linked from the home page (`/
   put the caret about half a character off on every multi-line quote's last
   line. Wrapping is untouched, so nothing re-breaks.
 
+  **The Text card.** The third layout: a Libre Bodoni Bold display headline
+  over Source Sans 3 Regular body copy on flat cream, centred or
+  left-aligned. Measured off the supplied reference — a composite about 130px
+  per card, so margins to ±9 and sizes confirmed by pitch: headline 111
+  against the panel's 100/114, body 65 against its 65/100, background
+  **#FFF6EA**, ink rgb(54,59,67) which is the Charcoal already here, the
+  lockup at its own 1422 and dark on cream. The headline's ink top is 231 on
+  all three of the reference's text cards *including the short one*, which
+  leaves its white space at the bottom — so the block is top-anchored, and a
+  short card does not float in the middle of the page.
+
+  Fitting is its own, not the quote card's: both blocks start at the panel's
+  sizes, the body steps 65→52 first so the headline stays dominant, then the
+  headline 100→85, and then the card says the copy is too long rather than
+  shrinking it away. Copy that cannot fit even at the floor is answered in two
+  layouts rather than thirty, because that is someone mid-sentence in a long
+  piece — measured, the full walk cost 15.3ms a render against a ~37ms budget.
+
+  **Bold and italic, with a real italic.** The body is the toolbox's first
+  rich block. The browser owns the markup and the canvas reads it:
+  paragraphs plus one style flag per character, which is what keeps wrapping,
+  breaking and the hang working on indices exactly as before. Only `b`, `i`,
+  `div` and `br` survive the sanitiser. The italic is drawn, not slanted —
+  the self-hosted Source Sans 3 carries weight but not slope, so the italic
+  subset of the same release is committed beside the roman, and the test
+  proves it the only way that is not an opinion: a drawn italic measures
+  differently from the roman, a synthetic oblique measures identically.
+
+  The body is also the one block the overlay wraps for itself, and that
+  follows from the same decision: its paragraphs are `<div>`s whose CSS
+  margin carries the 27px paragraph gap, so CSS must do the laying out — and
+  for the caret to land on the glyphs the canvas's breaks have to be the ones
+  CSS makes. Hence tracking 0, the face's own word advance, and the editorial
+  break pass on the headline only. Checked by hit-test rather than by
+  reasoning: a point over a glyph on the first, fourth and last lines resolves
+  to within a character of it.
+
   **A style button previews; it never converts the selected card.** A quote
   card and a headline card do not hold the same copy, so changing a card's
   style in place would either throw work away or leave fields behind that the

@@ -157,6 +157,35 @@
   const CAPTION = { family: SANS, weight: 900, size: 30, leading: 1.10,
                     tracking: 0.04, wordSpace: 0.240, boxW: QUOTE_BOX_W };
 
+  // The Text card: a Libre Bodoni display headline over Source Sans 3 body
+  // copy on cream. Its headline IS the serif headline style already here, at
+  // the panel's 100/114 -- measured on the supplied reference, the headline's
+  // line pitch is 111 and the body's is 65, which confirms both specs.
+  //
+  // The body's spacing is the FACE'S OWN: tracking 0 and a null wordSpace,
+  // which wordAdvance() reads as "the font's natural advance". That is not
+  // laziness, it is what lets the overlay wrap the body itself -- with
+  // letter-spacing and word-spacing both at 0, CSS and the canvas measure the
+  // same string the same way, and the body needs that because its paragraphs
+  // carry spacing CSS has to reproduce.
+  const BODY = { family: SANS, weight: 400, size: 65, min: 52, leading: 1.00,
+                 tracking: 0, wordSpace: null, paras: true, rich: true };
+
+  // Measured off the reference, where each card is 130px for 1200 so these
+  // are +/- 9: the headline's ink top at 231 on all three text cards -- the
+  // short one included, which leaves its white space at the bottom, so the
+  // block is top-anchored rather than centred -- the headline's last baseline
+  // to the body's first at 112 to 130, and 92 between paragraph baselines
+  // against 65 within one.
+  const TEXT_TOP = 230;
+  const GAP_HEAD_BODY = 120;
+  const PARA_EXTRA = 27;
+  // The body may come no closer than this to the lockup; past it the card
+  // says the copy is too long rather than shrinking the type away.
+  const TEXT_LOGO_CLEAR = 100;
+  // Flat, and named: the later background-colour phase extends here.
+  const TEXT_BG = '#fff6ea';
+
   // Two headline styles. The sans one auto-sizes 90..65 under the rule in
   // chooseLayout(); the serif one is pinned at the size its Figma panel
   // specifies, so copy that will not fit warns rather than being resized.
@@ -209,6 +238,7 @@
   // knows nothing about it.
   let cardStyle = 'headline';
   const isQuote = () => cardStyle === 'quote';
+  const isText = () => cardStyle === 'text';
 
   // Bottom-anchored gaps, measured from the reference.
   // Back-solved from the reference's two most reliable baselines: headline
@@ -254,7 +284,9 @@
 
   // The checkbox stays the user's own preference; this is whether anything
   // is actually drawn. Both have to be true.
-  function gradientOn() { return shown.gradient && gradSide() !== 'none'; }
+  // A text card is set on flat cream: no photo, and therefore no scrim. One
+  // test here rather than at each call site.
+  function gradientOn() { return !isText() && shown.gradient && gradSide() !== 'none'; }
   const NEUTRAL = [0x36, 0x3b, 0x43]; // --gray-600
   // Where the dense end goes at full Strength, and why there are two of
   // them. The scrim's colour used to stop at --gray-600 whatever the slider
@@ -301,6 +333,19 @@
     return SOFTNESS + (SOFTNESS_DEEP - SOFTNESS) * gradDeep();
   }
 
+  // Emphasis, as the four faces a rich block can be set in, indexed by the
+  // per-character flag: 1 is bold, 2 is italic. Built once rather than per
+  // run, and `italic` is a real face -- the self-hosted Source Sans 3 carries
+  // the slope as well as the weight, so nothing here is a synthetic slant.
+  const EM_BOLD = 1;
+  const EM_ITALIC = 2;
+  function emVariants(st) {
+    return [st,
+            { ...st, weight: 700 },
+            { ...st, italic: true },
+            { ...st, weight: 700, italic: true }];
+  }
+
   const canvas = document.getElementById('canvas');
   const ctx = canvas.getContext('2d');
   const uploadRow = document.getElementById('uploadRow');
@@ -309,6 +354,8 @@
     eyebrow: document.getElementById('edEyebrow'),
     headline: document.getElementById('edHeadline'),
     dek: document.getElementById('edDek'),
+    textHead: document.getElementById('edTextHead'),
+    body: document.getElementById('edBody'),
     quote: document.getElementById('edQuote'),
     source: document.getElementById('edSource'),
     caption: document.getElementById('edCaption'),
@@ -396,6 +443,10 @@
     document.fonts.load(`900 100px ${SANS}`),
     document.fonts.load(`500 100px ${SANS}`),
     document.fonts.load(`700 100px ${SERIF}`),
+    document.fonts.load(`400 100px ${SANS}`),
+    document.fonts.load(`700 100px ${SANS}`),
+    document.fonts.load(`italic 400 100px ${SANS}`),
+    document.fonts.load(`italic 700 100px ${SANS}`),
   ]).then(() => { fontsReady = true; render(); });
 
   function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
@@ -412,7 +463,50 @@
   // the user typed. The canvas renders THIS, which is what keeps the caret
   // and the glyphs on the same layout.
   function blockText(el) {
+    // A rich block's paragraphs are DOM boundaries, and its own newlines are
+    // the paragraph breaks -- not the injected ones the other blocks carry.
+    if (el && el.dataset && el.dataset.rich) {
+      return blockParas(el).map((para) => para.text).join('\n');
+    }
     return (el.textContent || '').replace(/\n/g, ' ');
+  }
+
+  // The body is the one editable the browser writes markup into, so what it
+  // writes is kept to emphasis and paragraphs. Anything else is unwrapped,
+  // keeping the words. Runs only when something disallowed is actually
+  // there, because rewriting the active element's DOM disturbs the caret.
+  const RICH_TAG = /^(b|strong|i|em|div|br)$/;
+  function sanitiseRich(el) {
+    let dirty = false;
+    const walk = (node) => {
+      for (const n of [...node.childNodes]) {
+        if (n.nodeType === Node.TEXT_NODE) continue;
+        if (n.nodeType !== Node.ELEMENT_NODE) { n.remove(); dirty = true; continue; }
+        if (!RICH_TAG.test(n.tagName.toLowerCase())) {
+          while (n.firstChild) node.insertBefore(n.firstChild, n);
+          n.remove();
+          dirty = true;
+          continue;
+        }
+        while (n.attributes.length) { n.removeAttribute(n.attributes[0].name); dirty = true; }
+        walk(n);
+      }
+    };
+    walk(el);
+    return dirty;
+  }
+
+  // Smart punctuation through a rich block, node by node, so the emphasis
+  // around the words survives the conversion.
+  function smartRich(el) {
+    let changed = false;
+    const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    let n;
+    while ((n = w.nextNode())) {
+      const t = smartText(n.data);
+      if (t !== n.data) { n.data = t; changed = true; }
+    }
+    return changed;
   }
 
   // Tidied form. Used for the commit on blur, and for comparisons such as
@@ -501,10 +595,15 @@
     for (const k in props) if (el.style[k] !== props[k]) el.style[k] = props[k];
   }
 
-  function placeEditable(el, lines, baselines, st, size, visible) {
-    if (!visible) { el.hidden = true; return; }
+  function placeEditable(b) {
+    const { el, lines, baselines, st, size } = b;
+    if (!b.visible) { el.hidden = true; return; }
     el.hidden = false;
-    syncEditableBreaks(el, lines);
+    // The body wraps ITSELF: CSS and the canvas break it greedily at the same
+    // measure, with letter-spacing and word-spacing both zero, so injecting
+    // the canvas's breaks would write newlines into a block whose newlines
+    // mean something -- a paragraph.
+    if (!b.wrapsItself) syncEditableBreaks(el, lines);
     const leading = st.leading, tracking = st.tracking, family = st.family, weight = st.weight;
     const m = metrics(st, size);
     const lineH = size * leading;
@@ -537,6 +636,12 @@
       wordSpacing: `${wordSpacingPx(st, size).toFixed(3)}px`,
       fontKerning: 'normal',
     });
+    // Paragraph spacing, in the canvas pixels the overlay is laid out in, so
+    // the browser's gap between paragraphs is the one the canvas drew.
+    if (b.paras) {
+      const gap = `${PARA_EXTRA}px`;
+      if (el.style.getPropertyValue('--para-gap') !== gap) el.style.setProperty('--para-gap', gap);
+    }
   }
 
   function getPanelRect() {
@@ -631,8 +736,8 @@
 
   /* ---------- text measuring ---------- */
 
-  function setFont(family, weight, size) {
-    ctx.font = `${weight} ${size}px ${family}`;
+  function setFont(family, weight, size, italic) {
+    ctx.font = `${italic ? 'italic ' : ''}${weight} ${size}px ${family}`;
   }
 
   /* ---------- spacing: three controls that do not move each other ---------- */
@@ -664,15 +769,15 @@
   // the font applies between the probe letters. Spacing is zeroed first or the
   // reading would include a letterSpacing unit, and restored after.
   const spaceCache = new Map();
-  function baseSpace(family, weight, size) {
-    const key = `${weight}|${size}|${family}`;
+  function baseSpace(family, weight, size, italic) {
+    const key = `${italic ? 'i' : 'n'}|${weight}|${size}|${family}`;
     let v = spaceCache.get(key);
     if (v !== undefined) return v;
     const hasLS = 'letterSpacing' in ctx, hasWS = 'wordSpacing' in ctx;
     const ls = ctx.letterSpacing, ws = ctx.wordSpacing;
     if (hasLS) ctx.letterSpacing = '0px';
     if (hasWS) ctx.wordSpacing = '0px';
-    setFont(family, weight, size);
+    setFont(family, weight, size, italic);
     v = ctx.measureText(' ').width;
     if (hasLS) ctx.letterSpacing = ls;
     if (hasWS) ctx.wordSpacing = ws;
@@ -680,15 +785,17 @@
     return v;
   }
 
-  // The advance a space should end up with, in px.
+  // The advance a space should end up with, in px. A null wordSpace means
+  // the face's own, which is what leaves CSS and the canvas measuring alike.
   function wordAdvance(st, size) {
+    if (st.wordSpace === null) return baseSpace(st.family, st.weight, size, st.italic);
     return (st.wordSpace !== undefined ? st.wordSpace : 0.2) * size;
   }
 
   // Sets font, tracking, word spacing and kerning together, so a measurement
   // can never be taken under different settings than the drawing.
   function setStyle(st, size) {
-    setFont(st.family, st.weight, size);
+    setFont(st.family, st.weight, size, st.italic);
     if (CAP.fontKerning) ctx.fontKerning = 'normal';
     if (CAP.letterSpacing) ctx.letterSpacing = `${(st.tracking * size).toFixed(3)}px`;
     if (CAP.wordSpacing) {
@@ -705,7 +812,7 @@
   // The px value the overlay needs for the same result. CSS word-spacing and
   // letter-spacing treat the space glyph exactly as Canvas does.
   function wordSpacingPx(st, size) {
-    return wordAdvance(st, size) - baseSpace(st.family, st.weight, size)
+    return wordAdvance(st, size) - baseSpace(st.family, st.weight, size, st.italic)
          - (CAP.letterSpacing ? st.tracking * size : 0);
   }
 
@@ -719,6 +826,77 @@
     let w = 0;
     for (const word of words) w += ctx.measureText(word).width;
     return w + (words.length - 1) * wordAdvance(st, size);
+  }
+
+  /* ---------- rich text: paragraphs and emphasis ---------- */
+
+  // A rich block is read as paragraphs, each a string plus ONE STYLE FLAG PER
+  // CHARACTER. Flags rather than a list of runs is what keeps everything else
+  // index-based: wrap(), breakOps(), sliceLines() and the hang all work on
+  // character positions, and the measure of a slice is the sum of the runs
+  // inside it.
+  //
+  // A paragraph is a DOM boundary -- a block child or a <br>, which is what
+  // the browser makes when Enter is pressed -- and deliberately not a newline
+  // character. The body is the one block the overlay wraps for itself, so a
+  // newline inside a text node would be a break the canvas never chose.
+  const BLOCK_TAG = /^(div|p|li|ul|ol|h[1-6]|section|article)$/;
+  const BOLD_TAG = /^(b|strong)$/;
+  const ITALIC_TAG = /^(i|em)$/;
+
+  function blockParas(el) {
+    const paras = [];
+    let cur = { text: '', flags: [] };
+    const add = (t, em) => {
+      cur.text += t;
+      for (let i = 0; i < t.length; i++) cur.flags.push(em);
+    };
+    const brk = () => { paras.push(cur); cur = { text: '', flags: [] }; };
+    const walk = (node, em) => {
+      for (const n of node.childNodes) {
+        if (n.nodeType === Node.TEXT_NODE) { add(n.data.replace(/\n/g, ' '), em); continue; }
+        if (n.nodeType !== Node.ELEMENT_NODE) continue;
+        const tag = n.tagName.toLowerCase();
+        if (tag === 'br') { brk(); continue; }
+        if (BLOCK_TAG.test(tag)) {
+          if (cur.text) brk();
+          walk(n, em);
+          brk();
+          continue;
+        }
+        walk(n, em | (BOLD_TAG.test(tag) ? EM_BOLD : 0) | (ITALIC_TAG.test(tag) ? EM_ITALIC : 0));
+      }
+    };
+    walk(el, 0);
+    if (cur.text || !paras.length) paras.push(cur);
+    while (paras.length > 1 && !paras[paras.length - 1].text.trim()) paras.pop();
+    return paras;
+  }
+
+  // The faces a style can be set in, built once per style rather than per run.
+  const variantCache = new WeakMap();
+  function variants(st) {
+    let v = variantCache.get(st);
+    if (!v) { v = emVariants(st); variantCache.set(st, v); }
+    return v;
+  }
+
+  // The width of a flagged string: the runs inside it, measured in their own
+  // faces and added up. Kerning across a run boundary is lost, which is also
+  // what the browser does across an element boundary -- so the canvas and the
+  // overlay stay in agreement, which matters more here than the kern.
+  function measureFlagged(text, flags, st, size) {
+    if (!flags) return measureLine(text, st, size);
+    const vs = variants(st);
+    let w = 0, i = 0;
+    while (i < text.length) {
+      const f = flags[i] || 0;
+      let j = i + 1;
+      while (j < text.length && (flags[j] || 0) === f) j++;
+      w += measureLine(text.slice(i, j), vs[f], size);
+      i = j;
+    }
+    return w;
   }
 
   /* ---------- optical margin alignment ---------- */
@@ -751,8 +929,9 @@
   // the first letter lands on it and the mark sits in the margin. Centred,
   // the edge is the centre axis: half comes off, which puts the body's
   // optical centre on the card's centre. Same rule, two references.
-  function hangShift(text, st, size, left) {
-    const hang = leadHang(text, st, size);
+  function hangShift(text, st, size, left, flags) {
+    const face = flags && flags.length ? variants(st)[flags[0] || 0] : st;
+    const hang = leadHang(text, face, size);
     if (!hang) return 0;
     return left ? -hang : -hang / 2;
   }
@@ -760,11 +939,32 @@
   // Draws one line, anchored either on the centre axis or on the left safe
   // edge. Alignment only chooses where the line starts -- the gaps inside it
   // are the style's own, never stretched to fill the measure.
-  function drawLine(text, baseline, st, size, left) {
+  function drawLine(text, baseline, st, size, left, flags) {
     setStyle(st, size);
     const bl = boxLeft(st);
     // One place decides a line's x, so one place carries the hang.
-    const hang = hangShift(text, st, size, left);
+    const hang = hangShift(text, st, size, left, flags);
+    if (flags) {
+      // Run by run, each in its own face. The advance is that run's own
+      // measure, so the faces cannot drift apart along the line.
+      const vs = variants(st);
+      const total = measureFlagged(text, flags, st, size);
+      let x = (left ? bl : CENTRE_X - total / 2) + hang;
+      ctx.textAlign = 'left';
+      let i = 0;
+      while (i < text.length) {
+        const f = flags[i] || 0;
+        let j = i + 1;
+        while (j < text.length && (flags[j] || 0) === f) j++;
+        const run = text.slice(i, j);
+        setStyle(vs[f], size);
+        ctx.fillText(run, x, baseline);
+        x += measureLine(run, vs[f], size);
+        i = j;
+      }
+      ctx.textAlign = 'center';
+      return;
+    }
     if (CAP.wordSpacing) {
       ctx.textAlign = left ? 'left' : 'center';
       ctx.fillText(text, (left ? bl : CENTRE_X) + hang, baseline);
@@ -832,20 +1032,24 @@
   // may carry a leading or trailing space when the user typed a run of them,
   // and the canvas centres it including that space -- which is precisely what
   // CSS does with white-space: pre-wrap, so the two agree.
-  function wrap(text, st, size, maxWidth) {
+  function wrap(text, st, size, maxWidth, flags) {
     setStyle(st, size);
     if (!text) return [];
     const ops = breakOps(text);
     const breaks = [];
+    // One measure for the whole function, so a flagged string is wrapped
+    // against the width it will actually be drawn at.
+    const M = (a, b) => measureFlagged(text.slice(a, b),
+                                       flags ? flags.slice(a, b) : null, st, size);
     let start = 0;
     let guard = 0;
     while (guard++ < 1000) {
-      if (measureLine(text.slice(start), st, size) <= maxWidth) break;
+      if (M(start, text.length) <= maxWidth) break;
       let chosen = -1;
       for (let k = 0; k < ops.length; k++) {
         const b = ops[k];
         if (b <= start) continue;
-        if (measureLine(text.slice(start, b), st, size) <= maxWidth) chosen = b;
+        if (M(start, b) <= maxWidth) chosen = b;
         else break;
       }
       if (chosen < 0) {
@@ -1066,6 +1270,7 @@
     const out = [];
     const block = (b) => {
       const { lines, baselines, st, size } = b;
+      const flagsFor = (i) => (b.flags ? b.flags[i] : null);
       if (!baselines || !baselines.length) return;
       const m = metrics(st, size);
       // A layout reserves a baseline for an empty headline or quote, and for
@@ -1074,8 +1279,9 @@
       for (let i = 0; i < baselines.length; i++) {
         const text = (lines && lines[i]) || '';
         if (!text.trim()) continue;
-        const w = measureLine(text, st, size);
-        const x0 = (left ? boxLeft(st) : CENTRE_X - w / 2) + hangShift(text, st, size, left);
+        const w = measureFlagged(text, flagsFor(i), st, size);
+        const x0 = (left ? boxLeft(st) : CENTRE_X - w / 2)
+                 + hangShift(text, st, size, left, flagsFor(i));
         out.push({ block: b.name, ink: b.ink, x0, x1: x0 + w,
                    y0: baselines[i] - m.ascent, y1: baselines[i] + m.descent });
       }
@@ -1340,6 +1546,109 @@
              rawTop, bottomInk: bottomInk + shiftY, groupH: bottomInk - rawTop, shiftY };
   }
 
+  /* ---------- the text card's layout ---------- */
+
+  // Top-anchored, which is what the reference is: the headline's ink top sits
+  // at 230 on all three of its text cards, the short one included, and that
+  // one leaves its white space at the bottom rather than floating in the
+  // middle. The body flows down from a fixed gap below the headline, with
+  // paragraphs spaced by PARA_EXTRA, and the lockup never moves.
+  function layoutText(headSize, bodySize, polish) {
+    const hs = HEAD_STYLES.serif;
+    const headText = blockText(EDIT.textHead);
+    const paras = blockParas(EDIT.body);
+
+    // The editorial break pass runs on the HEADLINE only. The body is the one
+    // block the overlay wraps for itself, so its breaks have to be the greedy
+    // ones CSS will make; polishing them would put the caret on lines the
+    // browser never drew.
+    const headLines = polish
+      ? polishLines(headText, wrap(headText, hs, headSize, BOX_W), hs, headSize)
+      : wrap(headText, hs, headSize, BOX_W);
+
+    const bodyLines = [];
+    const bodyFlags = [];
+    const bodyStarts = [];      // true where a line opens a paragraph
+    for (const para of paras) {
+      const lines = wrap(para.text, BODY, bodySize, BOX_W, para.flags);
+      if (!lines.length) { bodyLines.push(''); bodyFlags.push([]); bodyStarts.push(true); continue; }
+      // Each line is a verbatim slice of the paragraph, so its flags are the
+      // slice at the same offset. Found rather than counted, because the
+      // over-long-word path splits inside a word instead of at a space.
+      let at = 0;
+      lines.forEach((ln, i) => {
+        const idx = para.text.indexOf(ln, at);
+        const from = idx < 0 ? at : idx;
+        bodyLines.push(ln);
+        bodyFlags.push(para.flags.slice(from, from + ln.length));
+        bodyStarts.push(i === 0);
+        at = from + ln.length;
+      });
+    }
+
+    const { h: logoH, y0: logoTop } = logoRect();
+
+    setStyle(hs, headSize);
+    const probe = ctx.measureText(headLines[0] || 'H');
+    const ascent = probe.actualBoundingBoxAscent || headSize * 0.75;
+    const headBaselines = [];
+    for (let i = 0; i < Math.max(1, headLines.length); i++) {
+      headBaselines.push(TEXT_TOP + ascent + i * headSize * hs.leading);
+    }
+
+    const bodyBaselines = [];
+    let y = headBaselines[headBaselines.length - 1] + GAP_HEAD_BODY;
+    bodyLines.forEach((ln, i) => {
+      if (i) y += bodySize * BODY.leading + (bodyStarts[i] ? PARA_EXTRA : 0);
+      bodyBaselines.push(y);
+    });
+
+    const blocks = [
+      { name: 'textHead', el: EDIT.textHead, lines: headLines, baselines: headBaselines,
+        st: hs, size: headSize, ink: 'body', visible: true },
+      { name: 'body', el: EDIT.body, lines: bodyLines, baselines: bodyBaselines,
+        st: BODY, size: bodySize, ink: 'body', visible: true,
+        flags: bodyFlags, starts: bodyStarts, wrapsItself: true, paras: true },
+    ];
+
+    setStyle(BODY, bodySize);
+    const lastProbe = ctx.measureText(bodyLines[bodyLines.length - 1] || 'Hg');
+    const descent = lastProbe.actualBoundingBoxDescent || bodySize * 0.21;
+    const bottomInk = (bodyBaselines[bodyBaselines.length - 1]
+                       ?? headBaselines[headBaselines.length - 1]) + descent;
+
+    return { size: headSize, bodySize, blocks, headLines, bodyLines, bodyFlags, bodyStarts,
+             headBaselines, bodyBaselines, logoTop, logoH,
+             top: TEXT_TOP, rawTop: TEXT_TOP, bottomInk,
+             groupH: bottomInk - TEXT_TOP, shiftY: 0,
+             over: bottomInk > logoTop - TEXT_LOGO_CLEAR };
+  }
+
+  // Both at the panel's sizes while the copy fits. Then the BODY steps down,
+  // because the brief asks for the headline to stay dominant; then the
+  // headline, to the floor the serif style already has; and then the card
+  // says the copy is too long rather than shrinking the type away.
+  function chooseTextLayout() {
+    const hs = HEAD_STYLES.serif;
+    let l = layoutText(hs.fixed, BODY.size, typeset);
+    if (!l.over) return { ...l, overflow: false };
+    // Copy that will not fit even at the floor is answered in two layouts
+    // rather than thirty. That is the case where someone is mid-sentence in a
+    // long piece, so it is exactly the one that must not cost a keystroke:
+    // measured, the full walk was 15.3ms a render against a ~37ms budget.
+    const floor = layoutText(hs.min, BODY.min, typeset);
+    if (floor.over) return { ...floor, overflow: true };
+    for (let b = BODY.size - 1; b >= BODY.min; b--) {
+      l = layoutText(hs.fixed, b, typeset);
+      if (!l.over) return { ...l, overflow: false };
+    }
+    for (let h = hs.fixed - 1; h >= hs.min; h--) {
+      l = layoutText(h, BODY.min, typeset);
+      if (!l.over) return { ...l, overflow: false };
+    }
+    return { ...l, overflow: true };
+  }
+
   /* ---------- the quote card's layout ---------- */
 
   // The same walk as the headline's, with the quote card's three blocks and
@@ -1495,6 +1804,7 @@
   // than to some larger size with more lines: that keeps the block compact and
   // is what the Figma reference itself is (four lines at 65px).
   function chooseLayout() {
+    if (isText()) return chooseTextLayout();
     if (isQuote()) return chooseQuoteLayout();
     const hs = headStyle();
     // A style pinned to one size is never resized: copy that will not fit
@@ -1612,14 +1922,14 @@
 
   /* ---------- render ---------- */
 
-  function drawLines(lines, baselines, st, size, colour) {
+  function drawLines(lines, baselines, st, size, colour, flags) {
     // Still the only place card type is coloured; the colour now arrives as
     // an argument because the eyebrow may differ from the body. One
     // assignment, one caller per block, nothing to drift.
     ctx.fillStyle = colour;
     ctx.textBaseline = 'alphabetic';
     const left = alignLeft();
-    lines.forEach((line, i) => drawLine(line, baselines[i], st, size, left));
+    lines.forEach((line, i) => drawLine(line, baselines[i], st, size, left, flags && flags[i]));
   }
 
   function render() {
@@ -1630,7 +1940,11 @@
     ctx.fillStyle = '#f0f2f5';
     ctx.fillRect(0, 0, W, H);
 
-    if (photo && photo.img) {
+    if (isText()) {
+      // The reference's own cream, measured off it: 50k of its pixels.
+      ctx.fillStyle = TEXT_BG;
+      ctx.fillRect(0, 0, W, H);
+    } else if (photo && photo.img) {
       drawPanelImage(photo, getPanelRect());
     } else {
       ctx.fillStyle = '#c9edfa';
@@ -1667,7 +1981,8 @@
     // One loop, in the layout's own order. The eyebrow is the only block that
     // can carry a colour of its own, and it still resolves at paint time.
     for (const b of l.blocks) {
-      drawLines(b.lines, b.baselines, b.st, b.size, b.ink === 'eyebrow' ? eyebrowResolved() : ink);
+      drawLines(b.lines, b.baselines, b.st, b.size,
+                b.ink === 'eyebrow' ? eyebrowResolved() : ink, b.flags);
     }
     // Leave no spacing set on the context for whatever draws next.
     if (CAP.letterSpacing) ctx.letterSpacing = '0px';
@@ -1909,11 +2224,16 @@
     for (const el of Object.values(EDIT)) {
       if (el && !l.blocks.some((b) => b.el === el)) el.hidden = true;
     }
-    for (const b of l.blocks) placeEditable(b.el, b.lines, b.baselines, b.st, b.size, b.visible);
+    for (const b of l.blocks) placeEditable(b);
   }
 
   function reportSize(l) {
-    if (l.overflow && isQuote()) {
+    if (l.overflow && isText()) {
+      sizeNote.className = 'size-note is-warning';
+      sizeNote.textContent = `Copy is too long — it will not fit above the lockup even with the `
+        + `headline at ${HEAD_STYLES.serif.min}px and the body at ${BODY.min}px, which is as `
+        + 'small as this card sets them. Shorten the copy, or split it across two cards.';
+    } else if (l.overflow && isQuote()) {
       sizeNote.className = 'size-note is-warning';
       sizeNote.textContent = `Quote is too long — it will not fit on the card even at `
         + `${QUOTE.min}px, which is the TODAY quote size and the smallest this card sets. `
@@ -2607,12 +2927,24 @@
   EDIT.headline.addEventListener('input', () => { headPristine = false; });
 
   Object.values(EDIT).forEach((el) => {
-    el.addEventListener('input', render);
+    el.addEventListener('input', () => {
+      if (el.dataset.rich && sanitiseRich(el)) {
+        const off = caretOffset(el);
+        if (off !== null) setCaretOffset(el, off);
+      }
+      render();
+    });
     el.addEventListener('focus', () => stage.classList.add('is-editing'));
     el.addEventListener('blur', () => {
       stage.classList.remove('is-editing');
       // Commit: while focused the canvas shows exactly what was typed, so the
       // caret can track it. Tidy the stray whitespace once, on the way out.
+      if (el.dataset.rich) {
+        smartRich(el);
+        stage.classList.remove('is-editing');
+        render();
+        return;
+      }
       const tidy = commitText(el, smartText(readEditable(el)));
       if (blockText(el).trim() !== '' && el.textContent.replace(/\n/g, ' ') !== tidy) {
         el.textContent = tidy;
@@ -2627,7 +2959,10 @@
       const t = smartText((e.clipboardData || window.clipboardData).getData('text').replace(/\s+/g, ' '));
       document.execCommand('insertText', false, t);
     });
-    el.addEventListener('keydown', (e) => { if (e.key === 'Enter') e.preventDefault(); });
+    // Enter is a paragraph in the body and nothing anywhere else: the other
+    // blocks wrap automatically and a newline in them would be a line break
+    // the canvas never chose.
+    el.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !el.dataset.rich) e.preventDefault(); });
   });
 
   function clientToCanvas(cx, cy) {
@@ -2698,6 +3033,7 @@
     // is both correct and still identical to the preview.
     let dirty = false;
     Object.values(EDIT).forEach((el) => {
+      if (el.dataset.rich) { if (smartRich(el)) dirty = true; return; }
       const tidy = commitText(el, smartText(readEditable(el)));
       if (blockText(el).trim() !== '' && blockText(el) !== tidy) { el.textContent = tidy; dirty = true; }
     });
@@ -2746,6 +3082,8 @@
     if (el === EDIT.dek) return [DEK, DEK.size];
     if (el === EDIT.source) return [SOURCE, SOURCE.size];
     if (el === EDIT.caption) return [CAPTION, CAPTION.size];
+    if (el === EDIT.textHead) return [HEAD_STYLES.serif, lastLayout ? lastLayout.size : HEAD_STYLES.serif.fixed];
+    if (el === EDIT.body) return [BODY, lastLayout && lastLayout.bodySize ? lastLayout.bodySize : BODY.size];
     // The quote's size is whatever the automatic pass settled on this frame.
     if (el === EDIT.quote) return [QUOTE, lastLayout ? lastLayout.size : QUOTE.min];
     return [headStyle(), lastLayout ? lastLayout.size : headStyle().min];
@@ -2770,6 +3108,20 @@
   // forbids -- so it commits exactly the way the blur tidy-up does: write the
   // whole block, put the caret after the replacement, repaint.
   function proofReplace(el, start, end, text) {
+    // A rich block is edited in place, through the range the offsets name, so
+    // the emphasis around the correction survives it.
+    if (el.dataset.rich) {
+      const a = locate(el, start), b = locate(el, end);
+      if (!a || !b) return;
+      const r = document.createRange();
+      r.setStart(a.node, a.offset);
+      r.setEnd(b.node, b.offset);
+      r.deleteContents();
+      r.insertNode(document.createTextNode(text));
+      el.normalize();
+      render();
+      return;
+    }
     const cur = blockText(el);
     const next = cur.slice(0, start) + text + cur.slice(end);
     el.textContent = next;
@@ -2780,13 +3132,16 @@
 
   function wireProofreading() {
     if (!window.proofreadUI || !window.proofreader) return;
+    const headlineCard = () => !isQuote() && !isText();
     const blocks = [
-      ['eyebrow', EDIT.eyebrow, 'display', () => isQuote() || !shown.eyebrow],
-      ['headline', EDIT.headline, 'display', () => isQuote()],
-      ['dek', EDIT.dek, 'prose', () => isQuote() || !shown.dek],
+      ['eyebrow', EDIT.eyebrow, 'display', () => !headlineCard() || !shown.eyebrow],
+      ['headline', EDIT.headline, 'display', () => !headlineCard()],
+      ['dek', EDIT.dek, 'prose', () => !headlineCard() || !shown.dek],
       ['quote', EDIT.quote, 'display', () => !isQuote() || !shown.quote],
       ['source', EDIT.source, 'display', () => !isQuote() || !shown.source],
       ['caption', EDIT.caption, 'prose', () => !isQuote() || !shown.caption],
+      ['textHead', EDIT.textHead, 'display', () => !isText()],
+      ['body', EDIT.body, 'prose', () => !isText()],
     ];
     for (const [name, el, register, hidden] of blocks) {
       window.proofreadUI.attach({
@@ -2798,6 +3153,30 @@
       });
     }
     window.proofreadUI.setNote(document.getElementById('proofNote'));
+  }
+
+  /* ---------- emphasis ---------- */
+
+  // The browser owns the markup, which is the point: it already knows how to
+  // bold a selection that straddles paragraphs, and the canvas reads what it
+  // produced rather than keeping a second model of it in step.
+  // Chrome's own default, asserted rather than assumed: with styleWithCSS on
+  // it would wrap a selection in a styled span, which the sanitiser strips --
+  // and the emphasis would vanish as it was applied.
+  try { document.execCommand('styleWithCSS', false, false); } catch (e) { /* older engines */ }
+
+  const boldBtn = document.getElementById('boldBtn');
+  const italicBtn = document.getElementById('italicBtn');
+  if (boldBtn) boldBtn.addEventListener('mousedown', (e) => { e.preventDefault(); emphasise('bold'); });
+  if (italicBtn) italicBtn.addEventListener('mousedown', (e) => { e.preventDefault(); emphasise('italic'); });
+
+  function emphasise(kind) {
+    const el = EDIT.body;
+    if (!el) return;
+    if (document.activeElement !== el) el.focus();
+    document.execCommand(kind === 'italic' ? 'italic' : 'bold');
+    sanitiseRich(el);
+    render();
   }
 
   /* ---------- the card as a document ---------- */
@@ -2816,22 +3195,31 @@
   let pristineDoc = null;
   function blankDoc(style) {
     const base = pristineDoc || getState();
-    return {
+    const kind = (style === 'quote' || style === 'text') ? style : 'headline';
+    const doc = {
       ...base,
-      cardStyle: style === 'quote' ? 'quote' : 'headline',
+      cardStyle: kind,
       text: { ...base.text },
       align: { ...base.align },
       shown: { ...base.shown },
       grad: { ...base.grad },
       pickedColour: null, photo: null, bubbles: [null, null], filename: '',
     };
+    if (kind === 'text') {
+      // Charcoal on cream, and the dark lockup: white would vanish on this
+      // background. Measured off the reference, whose ink is rgb(54,59,67) --
+      // the Charcoal already here.
+      doc.ink = TEXT_INKS[1].hex;
+      doc.logoKey = 'black';
+    }
+    return doc;
   }
 
   // Switching the LIVE card's style. Cards are never converted by the
   // workspace -- a style button makes a new card -- so this exists for
   // setState()'s benefit and for the suite.
   function setCardStyle(key) {
-    const next = key === 'quote' ? 'quote' : 'headline';
+    const next = (key === 'quote' || key === 'text') ? key : 'headline';
     if (next === cardStyle) return;
     cardStyle = next;
     syncGradientEnabled();
@@ -2852,6 +3240,10 @@
         quote: EDIT.quote.textContent,
         source: EDIT.source.textContent,
         caption: EDIT.caption.textContent,
+        textHead: EDIT.textHead.textContent,
+        // The body is markup, because its emphasis lives in the DOM the
+        // browser edits rather than in a model kept beside it.
+        body: EDIT.body.innerHTML,
       },
       headPristine,
       headKey,
@@ -2871,13 +3263,16 @@
 
   function setState(st) {
     if (!st) return;
-    cardStyle = st.cardStyle === 'quote' ? 'quote' : 'headline';
+    cardStyle = (st.cardStyle === 'quote' || st.cardStyle === 'text') ? st.cardStyle : 'headline';
     EDIT.eyebrow.textContent = st.text.eyebrow;
     EDIT.headline.textContent = st.text.headline;
     EDIT.dek.textContent = st.text.dek;
     EDIT.quote.textContent = st.text.quote || '';
     EDIT.source.textContent = st.text.source || '';
     EDIT.caption.textContent = st.text.caption || '';
+    EDIT.textHead.textContent = st.text.textHead || '';
+    EDIT.body.innerHTML = st.text.body || '';
+    sanitiseRich(EDIT.body);
     headPristine = !!st.headPristine;
     headKey = st.headKey in HEAD_STYLES ? st.headKey : 'sans';
     fontSelect.value = headKey;
@@ -2941,7 +3336,9 @@
     picking: () => picking,
     headStyle: () => ({ ...headStyle(), key: headKey }),
     shown,
-    styles: { EYEBROW, DEK, HEAD_STYLES, QUOTE, SOURCE, CAPTION },
+    styles: { EYEBROW, DEK, HEAD_STYLES, QUOTE, SOURCE, CAPTION, BODY },
+    emphasise,
+    bodyParas: () => blockParas(EDIT.body),
     pristine: () => headPristine,
     align,
     setAlign: (h, v) => { if (h) align.h = h; if (v) align.v = v; syncGradientEnabled(); render(); },
@@ -2955,6 +3352,7 @@
     polishLines, blockText, lineFault, isolatedCount, raggedness, endsPhrase, TYPESET,
     geom: { W, H, BOX_W, BOX_LEFT, QUOTE_BOX_W, SAFE_TOP, TOP_LIMIT, CENTRE_X,
             GAP_QUOTE_SOURCE, GAP_SOURCE_CAPTION, GAP_QUOTE_LOGO,
+            TEXT_TOP, GAP_HEAD_BODY, PARA_EXTRA, TEXT_LOGO_CLEAR, TEXT_BG,
             BUBBLE_D, BUBBLE_R, BUBBLE_RING, BUBBLE_EDGE, BUBBLE_CLEAR, BUBBLE_GAP },
     // Bubbles. addBubble resolves after decode and render, because a file
     // dialog cannot be driven headlessly.

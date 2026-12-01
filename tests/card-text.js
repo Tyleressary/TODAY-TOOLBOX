@@ -1,0 +1,293 @@
+// The Text card: a Libre Bodoni display headline over Source Sans 3 body
+// copy on cream, with emphasis inside the copy.
+//
+// The geometry asserted here was measured off the supplied reference. That
+// file is a 679x179 composite — about 130px per card for 1200 — so the
+// margins are good to ±9 and the type sizes are confirmed by pitch, which
+// averages the error out: 111 measured against the panel's 100/114 headline,
+// and 65 against its 65/100 body.
+const { chromium } = require('playwright');
+
+const BASE = process.env.BASE || 'http://localhost:8000';
+const URL = `${BASE}/social-templates/social-card/index.html`;
+
+let fails = 0;
+const ok = (c, m) => { console.log((c ? '  PASS  ' : '  FAIL  ') + m); if (!c) fails++; };
+const near = (a, b, tol = 2) => Math.abs(a - b) <= tol;
+
+(async () => {
+  const br = await chromium.launch();
+  const page = await (await br.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+  const errs = [];
+  page.on('pageerror', (e) => errs.push('JS: ' + e.message));
+  page.on('console', (m) => { if (m.type() === 'error') errs.push('CON: ' + m.text()); });
+  await page.goto(URL, { waitUntil: 'networkidle' });
+  await page.waitForFunction(() => window.__card && window.__card.layout().headBaselines.length);
+  await page.waitForTimeout(900);
+
+  await page.evaluate(() => window.__carousel.setStyle('text'));
+  await page.waitForTimeout(700);
+
+  // ---- the reference's composition
+  const ref = await page.evaluate(() => {
+    const l = window.__card.layout();
+    const ctx = document.getElementById('canvas').getContext('2d');
+    const px = (x, y) => { const d = ctx.getImageData(x, y, 1, 1).data; return [d[0], d[1], d[2]]; };
+    // the ink top of the headline, scanned down from the safe margin
+    let inkTop = null;
+    for (let y = 120; y < 600 && inkTop === null; y++) {
+      for (let x = 60; x < 1140; x++) {
+        const [r, g, b] = px(x, y);
+        if (r < 140 && g < 150 && b < 160) { inkTop = y; break; }
+      }
+    }
+    return {
+      style: window.__card.cardStyle(),
+      headSize: l.size, bodySize: l.bodySize,
+      headPitch: Math.round(l.headBaselines[1] - l.headBaselines[0]),
+      bodyPitch: Math.round(l.bodyBaselines[1] - l.bodyBaselines[0]),
+      paraGap: Math.round(l.bodyBaselines[3] - l.bodyBaselines[2]),
+      starts: l.bodyStarts.filter(Boolean).length,
+      headToBody: Math.round(l.bodyBaselines[0] - l.headBaselines[l.headBaselines.length - 1]),
+      inkTop,
+      logoTop: l.logoTop,
+      bg: px(20, 20), corner: px(1180, 1480),
+      ink: window.__card.ink(), logo: window.__card.logo(),
+      over: !!l.overflow,
+    };
+  });
+  ok(ref.style === 'text' && ref.headSize === 100 && ref.bodySize === 65,
+     `the card opens at the panel's own sizes -> headline ${ref.headSize}, body ${ref.bodySize}`);
+  ok(ref.headPitch === 114 && ref.bodyPitch === 65,
+     `with the reference's pitches -> ${ref.headPitch} and ${ref.bodyPitch} `
+     + '(measured 111 and 65 on the reference)');
+  ok(ref.paraGap === 92 && ref.starts === 3,
+     `paragraphs are spaced 92 against 65 within one -> ${ref.paraGap}, over ${ref.starts} paragraphs`);
+  ok(near(ref.inkTop, 230, 4),
+     `the block is top-anchored at the reference's ink top -> ${ref.inkTop} against 231`);
+  ok(near(ref.headToBody, 120, 2) && ref.logoTop === 1417,
+     `headline to body ${ref.headToBody}, and the lockup is where it always is (${ref.logoTop})`);
+  ok(String(ref.bg) === '255,246,234' && String(ref.corner) === '255,246,234',
+     `flat cream, the reference's own -> rgb(${ref.bg})`);
+  ok(ref.ink === '#363b43' && ref.logo === 'black',
+     `charcoal on cream with the dark lockup -> ${ref.ink}, ${ref.logo}`);
+  ok(!ref.over, 'and the template copy fits without any shrinking');
+
+  // ---- no scrim, no photo
+  const bare = await page.evaluate(() => ({
+    gradient: window.__card.gradientOn(),
+    photo: !!window.__card.bgPan(),
+  }));
+  ok(!bare.gradient && !bare.photo, 'a text card draws no photo and no scrim');
+
+  // ---- centred and left-aligned
+  const layouts = await page.evaluate(async () => {
+    const ctx = document.getElementById('canvas').getContext('2d');
+    const span = (y0, y1) => {
+      const d = ctx.getImageData(0, y0, 1200, y1 - y0).data;
+      let lo = 1200, hi = -1;
+      for (let x = 0; x < 1200; x++) {
+        for (let y = 0; y < y1 - y0; y++) {
+          const i = (y * 1200 + x) * 4;
+          if (d[i] < 140 && d[i + 1] < 150 && d[i + 2] < 160) {
+            if (x < lo) lo = x;
+            if (x > hi) hi = x;
+            break;
+          }
+        }
+      }
+      return [lo, hi];
+    };
+    const read = () => {
+      const l = window.__card.layout();
+      return [0, 1].map((i) => span(Math.round(l.headBaselines[i] - l.size * 0.72),
+                                    Math.round(l.headBaselines[i] + l.size * 0.05)))
+        .concat([span(Math.round(l.bodyBaselines[0] - l.bodySize * 0.7),
+                      Math.round(l.bodyBaselines[0] + l.bodySize * 0.05))]);
+    };
+    const out = { centre: read() };
+    window.__card.setAlign('left');
+    await new Promise((r) => setTimeout(r, 400));
+    out.left = read();
+    window.__card.setAlign('center');
+    await new Promise((r) => setTimeout(r, 400));
+    return out;
+  });
+  ok(layouts.centre.every((s) => near((s[0] + s[1]) / 2, 600, 8)),
+     `centred: headline and body both centre on the card -> `
+     + layouts.centre.map((s) => Math.round((s[0] + s[1]) / 2)).join(', '));
+  ok(layouts.left.every((s) => near(s[0], 100, 12)),
+     `left-aligned: both start on the 100px margin -> ${layouts.left.map((s) => s[0]).join(', ')}`);
+
+  // ---- emphasis, and that it is the drawn italic rather than a slant
+  const em = await page.evaluate(async () => {
+    const faces = (() => {
+      const g = document.createElement('canvas').getContext('2d');
+      const F = "'Source Sans 3 Canvas'";
+      const w = (f) => { g.font = f; return g.measureText('italicize supporting details').width; };
+      return { roman: +w(`400 65px ${F}`).toFixed(2), italic: +w(`italic 400 65px ${F}`).toFixed(2) };
+    })();
+    const el = document.getElementById('edBody');
+    const pick = (needle) => {
+      const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      let n;
+      while ((n = w.nextNode())) {
+        const k = n.data.indexOf(needle);
+        if (k >= 0) {
+          const r = document.createRange();
+          r.setStart(n, k); r.setEnd(n, k + needle.length);
+          const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+          return true;
+        }
+      }
+      return false;
+    };
+    const before = window.__card.layout().bodyLines.join('|');
+    pick('bold important phrases');
+    window.__card.emphasise('bold');
+    await new Promise((r) => setTimeout(r, 300));
+    pick('italicize supporting details');
+    window.__card.emphasise('italic');
+    await new Promise((r) => setTimeout(r, 400));
+    const paras = window.__card.bodyParas();
+    const html = document.getElementById('edBody').innerHTML;
+    return { faces, before, flags: [...new Set(paras[1].flags)].sort(),
+             html: /<b>bold important phrases<\/b>/.test(html)
+                && /<i>italicize supporting details<\/i>/.test(html),
+             stored: /<b>/.test(window.__card.getState().text.body) };
+  });
+  ok(em.faces.italic !== em.faces.roman,
+     `the italic is a drawn face, not a slant: it measures ${em.faces.italic} where the roman `
+     + `measures ${em.faces.roman} — a synthetic oblique would be identical`);
+  ok(em.html && String(em.flags) === '0,1,2',
+     `bold and italic reach the canvas as per-character flags -> ${em.flags}`);
+  ok(em.stored, 'and the emphasis is in the card document, so it survives being put away');
+
+  // ---- paragraphs round-trip through the card document
+  const round = await page.evaluate(async () => {
+    const el = document.getElementById('edBody');
+    el.innerHTML = '<div>First paragraph.</div><div>Second paragraph.</div><div>Third.</div>';
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    await new Promise((r) => setTimeout(r, 400));
+    const before = window.__card.layout();
+    const doc = window.__card.getState();
+    window.__card.setState(window.__card.blankDoc('headline'));
+    await new Promise((r) => setTimeout(r, 300));
+    window.__card.setState(doc);
+    await new Promise((r) => setTimeout(r, 400));
+    const after = window.__card.layout();
+    return { paras: window.__card.bodyParas().length,
+             before: before.bodyLines.join('|'), after: after.bodyLines.join('|'),
+             starts: after.bodyStarts.filter(Boolean).length };
+  });
+  ok(round.paras === 3 && round.starts === 3 && round.before === round.after,
+     `three paragraphs survive a round trip through the document -> "${round.after}"`);
+
+  // ---- too much copy warns, rather than shrinking away
+  const fit = await page.evaluate(async () => {
+    const el = document.getElementById('edBody');
+    const para = '<div>The storm came through just after midnight and by morning the whole '
+               + 'street had changed, every tree down and every porch light out.</div>';
+    const out = [];
+    for (const n of [1, 3, 6]) {
+      el.innerHTML = para.repeat(n);
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      await new Promise((r) => setTimeout(r, 420));
+      const l = window.__card.layout();
+      out.push({ n, head: l.size, body: l.bodySize, over: !!l.overflow,
+                 warned: /too long/.test(document.getElementById('sizeNote').textContent) });
+    }
+    return out;
+  });
+  ok(fit[0].head === 100 && fit[0].body === 65 && !fit[0].over,
+     'one paragraph sits at the panel sizes, untouched');
+  ok(fit[1].body < 65 && fit[1].body >= 52 && fit[1].head === 100 && !fit[1].over,
+     `more copy steps the BODY down first, keeping the headline dominant -> `
+     + `headline ${fit[1].head}, body ${fit[1].body}`);
+  ok(fit[2].body === 52 && fit[2].head === 85 && fit[2].over && fit[2].warned,
+     'and copy that cannot fit at the floor says so rather than shrinking on');
+
+  // ---- the toolbar is the text card's
+  const tools = await page.evaluate(() => {
+    const vis = (id) => { const e = document.getElementById(id); return !!(e && e.offsetParent !== null); };
+    return {
+      title: document.getElementById('toolsTitle').textContent,
+      gone: ['uploadRow', 'gradToggle', 'gradStrength', 'gradHeight', 'inkRow', 'alignY',
+             'fontSelect', 'eyebrowToggle', 'eyebrowRow', 'bubbleRow', 'quoteToggle'].filter(vis),
+      here: ['logoRow', 'alignX', 'boldBtn', 'italicBtn'].filter((id) => !vis(id)),
+    };
+  });
+  ok(tools.title === 'Text controls' && !tools.gone.length,
+     `no image, scrim, place, font, eyebrow, dek, bubble or quote control on a text card `
+     + `(${tools.gone.join(', ') || 'none'})`);
+  ok(!tools.here.length,
+     `logo, the layout selector and the emphasis buttons are all there `
+     + `(missing: ${tools.here.join(', ') || 'none'})`);
+
+  // ---- it exports what it shows
+  const exp = await page.evaluate(() => {
+    const u = window.__card.exportURL();
+    const bin = Uint8Array.from(atob(u.split(',')[1]), (c) => c.charCodeAt(0));
+    let sampling = '?';
+    for (let i = 2; i < 4000; ) {
+      if (bin[i] !== 0xFF) { i++; continue; }
+      const m = bin[i + 1];
+      if (m === 0xC0 || m === 0xC1 || m === 0xC2) {
+        const n = bin[i + 9], c = [];
+        for (let k = 0; k < n; k++) c.push(`${bin[i + 11 + k * 3] >> 4}x${bin[i + 11 + k * 3] & 15}`);
+        sampling = c.join(' ');
+        break;
+      }
+      if (m === 0xD8 || m === 0xD9 || (m >= 0xD0 && m <= 0xD7)) { i += 2; continue; }
+      i += 2 + ((bin[i + 2] << 8) | bin[i + 3]);
+    }
+    return { kb: Math.round(bin.length / 1024), jpeg: bin[0] === 0xFF && bin[1] === 0xD8, sampling };
+  });
+  ok(exp.jpeg && exp.kb > 20 && exp.sampling === '1x1 1x1 1x1',
+     `a text card exports a full-colour JPEG -> ${exp.kb} KB, ${exp.sampling}`);
+
+  // ---- three styles in one carousel, each keeping its own
+  const mixed = await page.evaluate(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const type = async (id, t) => {
+      const el = document.getElementById(id);
+      el.textContent = t;
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      await wait(260);
+    };
+    // the live text card first
+    await type('edTextHead', 'The text card');
+    window.__carousel.addCard('headline');
+    await wait(350);
+    await type('edHeadline', 'The headline card');
+    window.__carousel.addCard('quote');
+    await wait(350);
+    await type('edQuote', '“The quote card.”');
+    await wait(300);
+    const read = async (i) => {
+      window.__carousel.select(i);
+      await wait(420);
+      return { style: window.__card.cardStyle(),
+               panel: document.getElementById('toolsTitle').textContent,
+               head: document.getElementById('edTextHead').textContent,
+               body: document.getElementById('edBody').textContent.slice(0, 20),
+               bg: (() => { const d = document.getElementById('canvas').getContext('2d')
+                              .getImageData(20, 20, 1, 1).data; return `${d[0]},${d[1]},${d[2]}`; })() };
+    };
+    const n = window.__carousel.count();
+    return { n, cards: [await read(n - 3), await read(n - 2), await read(n - 1)] };
+  });
+  ok(mixed.cards.map((c) => c.style).join(',') === 'text,headline,quote',
+     `three styles in one carousel -> ${mixed.cards.map((c) => c.style).join(', ')}`);
+  ok(mixed.cards[0].head === 'The text card' && mixed.cards[0].bg === '255,246,234'
+     && mixed.cards[1].bg !== '255,246,234',
+     'the text card keeps its copy and its cream, and does not give the cream to its neighbour');
+  ok(mixed.cards.every((c) => c.panel
+       === { text: 'Text controls', headline: 'Headline controls', quote: 'Quote controls' }[c.style]),
+     'and the toolbar follows whichever is selected');
+
+  ok(!errs.length, 'no js errors' + (errs.length ? ': ' + errs.join('; ') : ''));
+  console.log(fails ? `FAILURES: ${fails}` : 'all checks passed');
+  await br.close();
+  process.exit(fails ? 1 : 0);
+})();

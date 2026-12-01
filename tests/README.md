@@ -17,6 +17,7 @@ node tests/card-invariants.js
 node tests/card-delete.js
 node tests/card-quote.js
 node tests/card-temp.js
+node tests/card-text.js
 ```
 
 Each script prints a `PASS` or `FAIL` line per check, ends with
@@ -41,6 +42,10 @@ BASE=http://localhost:9000 node tests/card-delete.js
   styles swapping it rather than adding, the plus and each kind of first edit
   committing it, committed cards surviving the exploring, and delete and undo
   behaving with a preview on screen.
+- **`card-text.js`** — the Text card: the reference's composition, the two
+  layouts, bold and italic (including that the italic is a drawn face rather
+  than a slant), paragraphs through the card document, the fitting rule and
+  its warning, the toolbar it gets, and three styles in one carousel.
 - **`card-quote.js`** — the Quote card: the reference composition read off the
   rendered canvas, the automatic sizing from a short quote to one too long for
   the card, a long source, no caption, the quotation marks added on commit,

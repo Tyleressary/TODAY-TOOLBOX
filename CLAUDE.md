@@ -397,6 +397,61 @@ so the whole team gets them, rather than in one person's browser.
   the style is the one that card already is, because the button means "start
   a card of this style". This replaces Phase 1's "change the selected card's
   style".
+- The Text card is the third layout, and its geometry is measured off the
+  supplied reference — a 679x179 composite, about 130px per card for 1200, so
+  the margins are good to +/-9 while the type sizes are confirmed by pitch,
+  which averages the error out. Headline pitch 111 against the panel's
+  100/114 and body pitch 65 against its `TEXT COPY 65/100`; background
+  #FFF6EA flat; ink rgb(54,59,67), which is the Charcoal already here; the
+  lockup at 1422-1449, i.e. the card's own position, and dark, so a text card
+  defaults to the black one; left margin ~92, so the card's existing 1000px
+  box. The headline's ink top is 231 on ALL THREE of the reference's text
+  cards, the short one included — which leaves its white space at the bottom
+  — so the block is TOP-ANCHORED, not centred. Headline last baseline to body
+  first is 120, and paragraphs are 92 apart against 65 within one, i.e.
+  PARA_EXTRA 27. Worth knowing: the mock's own type measures about 4.5%
+  tighter than a true 100pt, so it fits one more word per line than this does.
+  The panel's sizes are the specification and are what ships.
+- Text-card fitting is NOT the quote card's. Both blocks start at the panel's
+  sizes; the BODY steps down first, 65 to 52, because the brief asks the
+  headline to stay dominant; then the headline, 100 to its existing 85; and
+  then the card warns rather than shrinking further. Copy that will not fit
+  even at the floor is answered in TWO layouts rather than thirty — measured,
+  the full walk cost 15.3ms a render against a ~37ms keystroke budget, and
+  that case is exactly someone mid-sentence in a long piece.
+- The body is the toolbox's first RICH block, and the shape of it is: the
+  browser owns the markup and the canvas reads it. `blockParas()` walks the
+  overlay into paragraphs of text plus ONE STYLE FLAG PER CHARACTER — flags
+  rather than a run list, because that keeps `wrap()`, `breakOps()`,
+  `sliceLines()` and the hang working on indices exactly as they did, with a
+  styled measure summing the runs inside a slice. Only `b`/`i`/`div`/`br`
+  survive the sanitiser, `styleWithCSS` is forced off so Chrome writes `<b>`
+  rather than a styled span, and the italic is a REAL face: the self-hosted
+  Source Sans 3 carries weight but not slope, so
+  `SourceSans3-Italic-Variable-latin.woff2` is committed beside the roman
+  (the same v20 latin subset, under the OFL already there). A measure proves
+  it rather than the eye: a drawn italic has different advances from the
+  roman, a synthetic oblique has identical ones.
+- The body is also the one block the overlay WRAPS FOR ITSELF, and the two
+  facts are connected. Its paragraphs are `<div>`s whose CSS margin carries
+  PARA_EXTRA, so the overlay has to lay the block out itself; for that to
+  land the caret on the glyphs, the canvas's breaks must be the ones CSS
+  makes. So the body's tracking is 0 and its `wordSpace` is null, which
+  `wordAdvance()` reads as the face's own advance — letter-spacing and
+  word-spacing both resolve to 0 and the two engines measure the same string
+  the same way — and the editorial break pass runs on the headline ONLY.
+  `syncEditableBreaks()` is skipped for it (`wrapsItself`), so no newline is
+  ever written into a block whose newlines mean a paragraph. Verified by
+  hit-test: `caretRangeFromPoint` over a glyph on the first, fourth and last
+  lines lands within a character of it.
+- A text card shows only the shared controls that belong to it. Each shared
+  group may name the styles it appears on with `data-styles`; no attribute
+  means all of them. A text card therefore has Logo and Align — Align IS the
+  centred/left layout selector — plus its own emphasis buttons, and no image,
+  scrim, strength, height, text colour or place. The hidden groups need
+  `.card-tools .control-group[hidden] { display: none; }`: `.control-group`
+  sets `display: flex`, and an author rule outranks the UA's `[hidden]`,
+  which is why `.tool-panel[hidden]` carries the same line.
 - The template a new card starts from lives in the engine — `blankDoc(style)`,
   built from a snapshot of the start-up document — not in the workspace. The
   workspace used to enumerate the fields it copied, which is exactly the list
