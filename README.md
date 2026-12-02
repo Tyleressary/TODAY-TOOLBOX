@@ -173,6 +173,15 @@ and the photo panel with its pan and zoom.
   for the card steps 90 → 65 and then says so rather than shrinking on.
 - The lockups live in `assets/food/`, the three supplied files untouched in
   `source/` and a 400px render copy built by `build-logos.py` beside them.
+- **The photograph rotates.** Quarter turns from two buttons, a ±15° fine
+  slider for a crooked horizon, and Reset. It is non-destructive — two
+  numbers applied at draw time, never a change to the upload — and the card
+  stays covered at every angle, because the cover scale and the pan limits
+  are both measured along the image's own axes rather than the card's. Zoom,
+  drag-to-reposition and cropping work on top of it, and the rotation
+  travels with the card into the thumbnail and the export. Only the
+  photograph turns: the headline, its white boxes, the rating, the arrow and
+  the corner are drawn over it.
 - **One workspace, shared with the Carousel Builder.** `assets/carousel.js`
   is the Builder's own rail, made configurable rather than copied: the
   styles, the state signature, the blank template and the element ids are

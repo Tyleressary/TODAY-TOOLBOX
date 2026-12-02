@@ -488,6 +488,149 @@ const near = (a, b, t) => Math.abs(a - b) <= t;
      `the photograph runs to all four edges -> corners ${JSON.stringify(edges.topLeft)}, `
      + `${JSON.stringify(edges.bottomRight)}`);
 
+  // ---- rotating the photograph, and nothing else
+  // A striped photo, so a turn is visible and an uncovered corner would show
+  // as the card's own pale blue rather than as more photograph.
+  await page.evaluate(async () => {
+    const c = document.createElement('canvas');
+    c.width = 1600; c.height = 1000;
+    const g = c.getContext('2d');
+    g.fillStyle = '#7a3b12'; g.fillRect(0, 0, 1600, 1000);
+    for (let i = 0; i < 1600; i += 40) {
+      g.fillStyle = i % 80 ? '#c2561a' : '#3d1f08';
+      g.fillRect(i, 0, 20, 1000);
+    }
+    await window.__food.setPhoto(c.toDataURL('image/png'));
+  });
+  await page.waitForTimeout(400);
+
+  const controls = await page.evaluate(() => ({
+    left: !!document.querySelector('.rotate-row .rot-btn'),
+    buttons: document.querySelectorAll('.rotate-row .rot-btn').length,
+    reset: !!document.getElementById('rotReset'),
+    fine: !!document.getElementById('fineRotate'),
+    inPanel: !!document.querySelector('#uploadRow .rotate-row'),
+    zoom: !!document.getElementById('zoomRange'),
+  }));
+  ok(controls.buttons === 2 && controls.reset && controls.fine && controls.inPanel
+     && controls.zoom,
+     'the rotate controls sit in the image panel beside the zoom, which is still there');
+
+  // what must NOT move: the lockup, the white boxes, the rating and the arrow
+  const still = async () => page.evaluate(() => {
+    const g = document.getElementById('canvas').getContext('2d');
+    const d = g.getImageData(0, 0, 1200, 1500).data;
+    let white = 0, coral = 0, h = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      const r = d[i], gg = d[i + 1], b = d[i + 2];
+      if (r > 247 && gg > 247 && b > 247) white++;
+      if (Math.abs(r - 255) < 14 && Math.abs(gg - 80) < 14 && Math.abs(b - 60) < 14) coral++;
+    }
+    const l = window.__food.layout();
+    for (const bx of l.boxes) h = (h * 31 + Math.round(bx.x) + Math.round(bx.y)
+                                   + Math.round(bx.w)) >>> 0;
+    return { white, coral, boxes: h, rate: l.rateBox && Math.round(l.rateBox.y),
+             arrow: l.arrow && Math.round(l.arrow.cy) };
+  });
+  const before = await still();
+  await page.evaluate(() => window.__food.setRotation({ quarter: 1 }));
+  await page.waitForTimeout(300);
+  const after = await still();
+  ok(after.boxes === before.boxes && after.rate === before.rate && after.arrow === before.arrow,
+     'rotating the photograph leaves the headline boxes, the rating and the arrow where they were');
+  ok(Math.abs(after.coral - before.coral) < 40 && Math.abs(after.white - before.white) < 2500,
+     `and the corner and the white of the boxes are the same ink -> coral `
+     + `${before.coral} to ${after.coral}`);
+  const turned = await page.evaluate(() => window.__food.rotation());
+  ok(turned.quarter === 1, `a quarter turn is recorded -> ${JSON.stringify(turned)}`);
+
+  // the canvas stays covered at every angle, panned hard against the edge
+  const bare = async () => page.evaluate(() => {
+    const g = document.getElementById('canvas').getContext('2d');
+    const at = (x, y) => { const d = g.getImageData(x, y, 1, 1).data; return [d[0], d[1], d[2]]; };
+    const blue = (q) => Math.abs(q[0] - 201) < 14 && Math.abs(q[1] - 237) < 14
+                     && Math.abs(q[2] - 250) < 14;
+    return [[2, 2], [1197, 2], [2, 1497], [1197, 1497], [600, 2], [2, 750], [1197, 750],
+            [600, 1497]].filter(([x, y]) => blue(at(x, y))).length;
+  });
+  let worstBare = 0;
+  for (const [q, f] of [[0, 7], [1, -15], [2, 15], [3, 3], [0, 15], [2, -15]]) {
+    await page.evaluate(({ q, f }) => {
+      window.__food.setRotation({ quarter: q, fine: f });
+      const st = window.__food.getState();
+      st.photo.panX = 5; st.photo.panY = -5;        // dragged well past the edge
+      window.__food.setState(st);
+    }, { q, f });
+    await page.waitForTimeout(170);
+    worstBare = Math.max(worstBare, await bare());
+  }
+  ok(worstBare === 0,
+     `no angle leaves a corner of the canvas empty, even dragged past the edge -> `
+     + `${worstBare} bare samples over six angles and both pans`);
+
+  // zoom still bites on top of a rotation
+  const zoomed = await page.evaluate(async () => {
+    window.__food.setRotation({ quarter: 1, fine: 6 });
+    const st = window.__food.getState();
+    st.photo.panX = 0; st.photo.panY = 0; st.photo.scaleMultiplier = 1;
+    window.__food.setState(st);
+    const a = window.__food.photoMetrics().drawW;
+    const st2 = window.__food.getState();
+    st2.photo.scaleMultiplier = 2;
+    window.__food.setState(st2);
+    return { one: Math.round(a), two: Math.round(window.__food.photoMetrics().drawW) };
+  });
+  ok(Math.abs(zoomed.two - zoomed.one * 2) <= 2,
+     `zoom still multiplies the cover scale on a rotated image -> ${zoomed.one} to ${zoomed.two}`);
+
+  // the rotation is the card's, not the page's: it survives a round trip
+  const kept = await page.evaluate(() => {
+    const st = window.__food.getState();
+    const seen = { q: st.photo.quarter, f: st.photo.fine };
+    window.__food.setState(window.__food.blankDoc('headline'));
+    const blanked = window.__food.rotation();
+    window.__food.setState(st);
+    return { seen, blanked, back: window.__food.rotation() };
+  });
+  await page.waitForTimeout(300);
+  ok(kept.blanked === null && kept.back.quarter === kept.seen.q && kept.back.fine === kept.seen.f,
+     `and it travels with the card through the workspace -> ${JSON.stringify(kept.back)}`);
+
+  // reset puts it upright, and the file is never touched
+  const resetState = await page.evaluate(() => {
+    const srcBefore = window.__food.getState().photo.img.src.length;
+    document.getElementById('rotReset').click();
+    return { rot: window.__food.rotation(),
+             srcSame: window.__food.getState().photo.img.src.length === srcBefore,
+             slider: Number(document.getElementById('fineRotate').value) };
+  });
+  await page.waitForTimeout(300);
+  ok(resetState.rot.quarter === 0 && resetState.rot.fine === 0 && resetState.slider === 0,
+     'Reset puts the image back upright and the slider with it');
+  ok(resetState.srcSame,
+     'and the upload itself is never altered: rotation is arithmetic at draw time');
+
+  // the export carries it
+  const exportedTurn = await page.evaluate(async () => {
+    window.__food.setRotation({ quarter: 1, fine: 8 });
+    await new Promise((r) => setTimeout(r, 250));
+    const url = window.__food.exportURL();
+    const img = new Image();
+    await new Promise((r) => { img.onload = r; img.src = url; });
+    const c = document.createElement('canvas');
+    c.width = 1200; c.height = 1500;
+    c.getContext('2d').drawImage(img, 0, 0);
+    const a = document.getElementById('canvas').getContext('2d').getImageData(0, 0, 1200, 1500).data;
+    const b = c.getContext('2d').getImageData(0, 0, 1200, 1500).data;
+    let worst = 0;
+    for (let i = 0; i < a.length; i += 4 * 97) worst = Math.max(worst, Math.abs(a[i] - b[i]));
+    window.__food.setRotation({ quarter: 0, fine: 0 });
+    return worst;
+  });
+  ok(exportedTurn <= 4,
+     `the exported file is the rotated preview -> worst sample ${exportedTurn} levels apart`);
+  await page.waitForTimeout(300);
+
   // ---- the export is the preview, at full colour
   const exported = await page.evaluate(async () => {
     const before = window.T.hash();

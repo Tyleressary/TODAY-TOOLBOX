@@ -351,3 +351,48 @@
 }
 
 .edit-layer[hidden] { display: none; }
+
+/* ---- the photo's rotation, in the image panel beside the zoom ---- */
+
+.rotate-row { gap: 6px; }
+
+.rot-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text-dim);
+  cursor: pointer;
+}
+
+.rot-btn svg { width: 15px; height: 15px; }
+
+.rot-btn:hover:not(:disabled) { color: var(--accent); border-color: var(--accent); }
+.rot-btn:disabled,
+.rot-reset:disabled { opacity: 0.4; cursor: not-allowed; }
+
+.rot-reset {
+  margin-left: auto;
+  font: inherit;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--accent-dark);
+  background: none;
+  border: 0;
+  padding: 2px 2px;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.rot-out {
+  min-width: 38px;
+  text-align: right;
+  font-size: var(--text-xs);
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}

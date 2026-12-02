@@ -719,6 +719,31 @@ so the whole team gets them, rather than in one person's browser.
   and lower-left. The layout proves it rather than trusting it: a box is
   inside the corner when `(W - x) + y < TRI`, and a layout where any box is
   counts as overflow, so the fitting sweep moves away from it.
+- The headline card's photograph ROTATES, and the rotation is two numbers on
+  the panel -- `quarter` turns from the buttons and `fine` degrees from the
+  slider, +/-15 -- never a change to the upload. Nothing is re-encoded, so
+  undoing it costs nothing, and `Reset` is just both numbers back to zero.
+- Covering the card at an angle is the whole of the arithmetic, and it is in
+  `panelImageMetrics()` with the pan limits so the two cannot disagree. A
+  rotated image covers the card when the UNROTATED image covers the card
+  turned the other way, so the card is measured along the IMAGE's own axes --
+  `bboxW|cos| + bboxH|sin|` across and its mirror down -- and the cover scale
+  comes off that rather than off the card. The pan is clamped along those
+  same axes and turned back, NOT clamped in the card's: a rotated image does
+  not fill its own bounding box, so a limit measured in card axes would let a
+  corner off the edge of the photograph. The suite drags the pan far past the
+  edge at six angles and samples eight points for the card's own blue.
+- At zero rotation every one of those expressions evaluates to the one it
+  replaced -- `cos 0` and `sin 0` are exact, so there is no ulp to drift --
+  and `drawPanelImage()` keeps the untransformed call for that case. That is
+  what leaves an upright card identical, hash `3020349958` included.
+- Rotation is the CARD's, not the page's: it rides in `getState()` and in
+  `signature()`, so it survives switching cards in the workspace, lands in
+  the thumbnail and the export, and a turn commits a provisional card the way
+  any other edit does. Only the photograph turns -- the headline boxes, the
+  rating, the arrow and the corner are drawn after it, and the suite checks
+  the corner's coral pixel count is identical before and after a quarter
+  turn.
 - `card-core.js` is the machinery BOTH Food cards are built on, and it was
   extracted rather than copied: the Recipe card needs the same corner, and a
   second one is the thing the brief forbids. It holds the canvas constants,

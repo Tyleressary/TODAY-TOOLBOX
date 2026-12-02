@@ -31,6 +31,10 @@
 
   const CENTRE_X = W / 2;
   const MAX_ZOOM = 3;
+  // The trim either side of a quarter turn. Wide enough for a crooked
+  // horizon, narrow enough that the slider is precise at a half degree;
+  // a bigger turn is what the buttons are for.
+  const FINE_RANGE = 15;
 
   // The side margin the white boxes sit on, and where the group is anchored
   // vertically. The mockups put the lower-left composition's boxes 45 from
@@ -222,25 +226,71 @@
     return { minX: 0, maxX: W, minY: 0, maxY: H };
   }
 
+  // Rotation is NON-DESTRUCTIVE: the decoded original is never touched and
+  // never re-encoded. It is two numbers on the panel -- whole quarter turns
+  // from the buttons and a small trim from the slider -- and everything else
+  // is arithmetic at draw time, so it costs nothing to undo.
+  function photoAngle(panel) {
+    return ((panel.quarter || 0) * 90 + (panel.fine || 0)) * Math.PI / 180;
+  }
+
+  // Cover, pan limits and the draw, all in one place, because they have to
+  // agree: the whole point is that no corner of the card is ever empty.
+  //
+  // A rotated image covers the card when the UNROTATED image covers the
+  // card turned the other way, so the card is measured along the image's own
+  // axes -- bboxW|cos| + bboxH|sin| across, and the mirror of that down --
+  // and the cover scale is taken from that instead of from the card. At 45
+  // degrees on this 4:5 canvas that is about 1.44x the upright scale, which
+  // is the zoom rotation costs; the slider's own zoom multiplies it.
+  //
+  // The pan is clamped along those same axes and then turned back, rather
+  // than clamped in the card's: the rotated image does not fill its own
+  // bounding box, so a limit measured in card axes would let a corner off
+  // the edge of the photograph.
+  //
+  // At zero rotation every expression below evaluates to the one it
+  // replaced -- cos 0 and sin 0 are exact -- so an upright card is the same
+  // card to the pixel, which the suite's hash checks.
   function panelImageMetrics(panel, bbox) {
     const bboxW = bbox.maxX - bbox.minX;
     const bboxH = bbox.maxY - bbox.minY;
-    const baseScale = Math.max(bboxW / panel.img.width, bboxH / panel.img.height);
+    const angle = photoAngle(panel);
+    const cosA = Math.cos(angle);
+    const sinA = Math.sin(angle);
+    const c = Math.abs(cosA);
+    const s = Math.abs(sinA);
+    const reqW = bboxW * c + bboxH * s;
+    const reqH = bboxW * s + bboxH * c;
+    const baseScale = Math.max(reqW / panel.img.width, reqH / panel.img.height);
     const effScale = baseScale * panel.scaleMultiplier;
     const drawW = panel.img.width * effScale;
     const drawH = panel.img.height * effScale;
-    const halfExtraW = Math.max(0, (drawW - bboxW) / 2);
-    const halfExtraH = Math.max(0, (drawH - bboxH) / 2);
-    const panXpx = clamp(panel.panX * bboxW, -halfExtraW, halfExtraW);
-    const panYpx = clamp(panel.panY * bboxH, -halfExtraH, halfExtraH);
-    return { drawW, drawH, panXpx, panYpx };
+    const halfExtraW = Math.max(0, (drawW - reqW) / 2);
+    const halfExtraH = Math.max(0, (drawH - reqH) / 2);
+    const dx = panel.panX * bboxW;
+    const dy = panel.panY * bboxH;
+    const u = clamp(-(dx * cosA + dy * sinA), -halfExtraW, halfExtraW);
+    const v = clamp(dx * sinA - dy * cosA, -halfExtraH, halfExtraH);
+    const panXpx = -(u * cosA - v * sinA);
+    const panYpx = -(u * sinA + v * cosA);
+    return { drawW, drawH, panXpx, panYpx, angle };
   }
 
   function drawPanelImage(panel, bbox) {
-    const { drawW, drawH, panXpx, panYpx } = panelImageMetrics(panel, bbox);
+    const { drawW, drawH, panXpx, panYpx, angle } = panelImageMetrics(panel, bbox);
     const cx = bbox.minX + (bbox.maxX - bbox.minX) / 2 + panXpx;
     const cy = bbox.minY + (bbox.maxY - bbox.minY) / 2 + panYpx;
-    ctx.drawImage(panel.img, cx - drawW / 2, cy - drawH / 2, drawW, drawH);
+    if (!angle) {
+      // the upright path, untransformed, exactly as it always was
+      ctx.drawImage(panel.img, cx - drawW / 2, cy - drawH / 2, drawW, drawH);
+      return;
+    }
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(angle);
+    ctx.drawImage(panel.img, -drawW / 2, -drawH / 2, drawW, drawH);
+    ctx.restore();
   }
 
   function buildUploadSlot() {
@@ -285,8 +335,86 @@
       loadFile(e.dataTransfer.files && e.dataTransfer.files[0]);
     });
 
+    // Rotation, in the same panel as the upload and the zoom because it is
+    // the same thing: how the photograph sits in the frame. The quarter
+    // turns are buttons and the trim is a slider, which is the distinction
+    // between "this came off the camera sideways" and "the horizon is off".
+    const on = !!(photo && photo.img);
+
+    const rotRow = document.createElement('div');
+    rotRow.className = 'zoom-row rotate-row';
+    const rotLabel = document.createElement('span');
+    rotLabel.textContent = 'Rotate';
+    rotRow.appendChild(rotLabel);
+
+    const turn = (dir, glyph, title) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'rot-btn';
+      b.innerHTML = glyph;
+      b.title = title;
+      b.setAttribute('aria-label', title);
+      b.disabled = !on;
+      b.addEventListener('click', () => {
+        if (!photo) return;
+        photo.quarter = (((photo.quarter || 0) + dir) % 4 + 4) % 4;
+        render();
+      });
+      return b;
+    };
+    const arc = (d) => '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">'
+      + `<path d="${d}" fill="none" stroke="currentColor" stroke-width="1.5"`
+      + ' stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    rotRow.appendChild(turn(-1, arc('M3.4 8a4.6 4.6 0 1 1 1.35 3.25M3.4 4.6v3.4h3.4'),
+                            'Rotate left 90 degrees'));
+    rotRow.appendChild(turn(1, arc('M12.6 8a4.6 4.6 0 1 0-1.35 3.25M12.6 4.6v3.4H9.2'),
+                            'Rotate right 90 degrees'));
+
+    const reset = document.createElement('button');
+    reset.type = 'button';
+    reset.className = 'rot-reset';
+    reset.id = 'rotReset';
+    reset.textContent = 'Reset';
+    reset.title = 'Put the image back to its original orientation';
+    reset.disabled = !on;
+    reset.addEventListener('click', () => {
+      if (!photo) return;
+      photo.quarter = 0;
+      photo.fine = 0;
+      buildUploadSlot();
+      render();
+    });
+    rotRow.appendChild(reset);
+
+    const fineRow = document.createElement('div');
+    fineRow.className = 'zoom-row';
+    const fineLabel = document.createElement('span');
+    fineLabel.textContent = 'Fine';
+    const fine = document.createElement('input');
+    fine.type = 'range';
+    fine.min = String(-FINE_RANGE);
+    fine.max = String(FINE_RANGE);
+    fine.step = '0.5';
+    fine.id = 'fineRotate';
+    fine.value = String(on ? (photo.fine || 0) : 0);
+    fine.disabled = !on;
+    fine.setAttribute('aria-label', 'Fine rotation, degrees');
+    const fineOut = document.createElement('output');
+    fineOut.className = 'rot-out';
+    fineOut.id = 'fineRotateOut';
+    const showFine = () => { fineOut.textContent = `${Number(fine.value).toFixed(1)}\u00b0`; };
+    fine.addEventListener('input', () => {
+      if (!photo) return;
+      photo.fine = parseFloat(fine.value) || 0;
+      showFine();
+      render();
+    });
+    showFine();
+    fineRow.appendChild(fineLabel); fineRow.appendChild(fine); fineRow.appendChild(fineOut);
+
     zoomRow.appendChild(zoomLabel); zoomRow.appendChild(zoom);
     slot.appendChild(label); slot.appendChild(fileInput); slot.appendChild(zoomRow);
+    slot.appendChild(rotRow); slot.appendChild(fineRow);
     uploadRow.appendChild(slot);
   }
 
@@ -295,7 +423,7 @@
     const url = URL.createObjectURL(file);
     const img = new Image();
     img.onload = () => {
-      photo = { img, scaleMultiplier: 1, panX: 0, panY: 0 };
+      photo = { img, scaleMultiplier: 1, panX: 0, panY: 0, quarter: 0, fine: 0 };
       URL.revokeObjectURL(url);
       buildUploadSlot();
       render();
@@ -869,7 +997,8 @@
       rating: { ...rating },
       arrow: { ...arrow },
       photo: photo ? { img: photo.img, scaleMultiplier: photo.scaleMultiplier,
-                       panX: photo.panX, panY: photo.panY } : null,
+                       panX: photo.panX, panY: photo.panY,
+                       quarter: photo.quarter || 0, fine: photo.fine || 0 } : null,
       recipe: window.RecipeCard.getState(),
     };
   }
@@ -914,7 +1043,8 @@
       st.cardStyle, st.headline, st.align, st.rating, st.arrow,
       st.photo ? [st.photo.img ? st.photo.img.src.length : 0,
                   st.photo.img ? st.photo.img.src.slice(-24) : '',
-                  st.photo.scaleMultiplier, st.photo.panX, st.photo.panY] : null,
+                  st.photo.scaleMultiplier, st.photo.panX, st.photo.panY,
+                  st.photo.quarter, st.photo.fine] : null,
       window.RecipeCard.signature(st.recipe),
     ]);
   }
@@ -960,9 +1090,21 @@
     },
     setHeadline: (t) => { el.textContent = t; render(); },
     headline: () => blockText(el),
+    rotation: () => (photo ? { quarter: photo.quarter || 0, fine: photo.fine || 0 } : null),
+    setRotation: (patch) => {
+      if (!photo) return;
+      if (patch.quarter !== undefined) photo.quarter = ((patch.quarter % 4) + 4) % 4;
+      if (patch.fine !== undefined) photo.fine = clamp(patch.fine, -FINE_RANGE, FINE_RANGE);
+      buildUploadSlot();
+      render();
+    },
+    photoMetrics: () => (photo ? panelImageMetrics(photo, getPanelRect()) : null),
     setPhoto: (src) => new Promise((res, rej) => {
       const img = new Image();
-      img.onload = () => { photo = { img, scaleMultiplier: 1, panX: 0, panY: 0 }; buildUploadSlot(); render(); res(); };
+      img.onload = () => {
+        photo = { img, scaleMultiplier: 1, panX: 0, panY: 0, quarter: 0, fine: 0 };
+        buildUploadSlot(); render(); res();
+      };
       img.onerror = rej;
       img.src = src;
     }),
