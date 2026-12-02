@@ -200,7 +200,14 @@
   };
   let textPristine = true;
 
-  const TEXT_TOP = 230;
+  // The composition starts on the card's own top margin, the same inset a
+  // headline card placed Top uses -- measured, its ink top is exactly
+  // SAFE_TOP. The reference's text cards ink at 231, which is what the mock
+  // measured; matching the rest of the toolbox was asked for instead, and it
+  // makes the margins symmetrical for nothing: the type now runs from
+  // SAFE_TOP down to TEXT_LOGO_CLEAR above the lockup, and those are the
+  // same number.
+  const TEXT_TOP = SAFE_TOP;
   const GAP_HEAD_BODY = 120;
   const PARA_EXTRA = 27;
   // The body may come no closer than this to the lockup; past it the card
@@ -759,6 +766,142 @@
     // characters outside its text nodes -- falls back to the old rewrite.
     if (at !== wanted.length) el.textContent = wanted;
     if (focused && off !== null) setCaretOffset(el, off);
+  }
+
+  // The character immediately before the caret, as the Enter rules read it:
+  // '' at the start of a paragraph, '\n' after a soft break, null when the
+  // caret is not in this block or is a selection rather than a point.
+  function charBefore(el) {
+    const sel = window.getSelection();
+    if (!sel || !sel.rangeCount || !el.contains(sel.anchorNode)) return null;
+    const r = sel.getRangeAt(0);
+    if (!r.collapsed) return null;
+    const para = topLevel(el, r.startContainer, r.startOffset);
+    if (!para) return null;
+    const probe = document.createRange();
+    probe.selectNodeContents(para);
+    probe.setEnd(r.startContainer, r.startOffset);
+    const t = probe.toString();
+    return t.length ? t[t.length - 1] : '';
+  }
+
+  // The paragraph a node sits in: the child of the block itself. A caret can
+  // also be anchored ON the block, with an offset into its children -- which
+  // is where Chrome leaves it in an empty one -- so that case resolves to the
+  // child it points at rather than walking out of the editable.
+  function topLevel(el, node, offset) {
+    if (node === el) {
+      const kids = el.childNodes;
+      if (!kids.length) return null;
+      return kids[Math.min(offset || 0, kids.length - 1)];
+    }
+    let n = node;
+    while (n && n.parentNode !== el) n = n.parentNode;
+    return n && n.parentNode === el ? n : null;
+  }
+
+  // A soft line break, as the one character it is: a \n, because that is
+  // what the canvas, the caret offsets and the emphasis flags all count.
+  // Written here rather than through execCommand('insertLineBreak'), which
+  // writes TWO of them at a paragraph's end and leaves the caret between.
+  //
+  // It does need a second one there, though, and that is measured rather
+  // than copied: with white-space: pre-wrap a break at the very end of a
+  // block renders no line at all -- "a\n" is one line box of 65px, "a\n\n"
+  // is two -- so without it the caret would sit at the end of the line the
+  // writer just left. The extra goes in BEHIND the caret, and the canvas
+  // drops exactly the same trailing break CSS does, so it is invisible in
+  // both engines.
+  function insertBreak(el) {
+    const sel = window.getSelection();
+    if (!sel || !sel.rangeCount || !el.contains(sel.anchorNode)) return false;
+    const r = sel.getRangeAt(0);
+    const para = topLevel(el, r.startContainer, r.startOffset);
+    if (!para) return false;
+    r.deleteContents();
+    const node = document.createTextNode('\n');
+    r.insertNode(node);
+    const rest = document.createRange();
+    rest.selectNodeContents(para);
+    rest.setStart(node, 1);
+    if (!rest.toString()) {
+      node.parentNode.insertBefore(document.createTextNode('\n'), node.nextSibling);
+    }
+    const pos = document.createRange();
+    pos.setStart(node, 1);
+    pos.collapse(true);
+    sel.removeAllRanges();
+    sel.addRange(pos);
+    return true;
+  }
+
+  // Split the paragraph at the caret in two, which is what a second Enter
+  // does. The tail moves into a new paragraph after it, and the caret goes
+  // to the start of that one; an empty paragraph keeps the browser's filler
+  // break so it still has a line box to put the caret on.
+  function splitParagraph(el) {
+    const sel = window.getSelection();
+    if (!sel || !sel.rangeCount || !el.contains(sel.anchorNode)) return false;
+    const r = sel.getRangeAt(0);
+    const para = topLevel(el, r.startContainer, r.startOffset);
+    if (!para || para.nodeType !== Node.ELEMENT_NODE) return false;
+    const tail = document.createRange();
+    tail.selectNodeContents(para);
+    tail.setStart(r.startContainer, r.startOffset);
+    const box = document.createElement('div');
+    box.appendChild(tail.extractContents());
+    const filler = (node) => {
+      // Nothing but breaks is nothing: the trailing one a soft break leaves
+      // behind must not become the new paragraph's content.
+      if (!node.textContent.replace(/\n/g, '')) {
+        while (node.firstChild) node.removeChild(node.firstChild);
+        node.appendChild(document.createElement('br'));
+      }
+    };
+    filler(box);
+    filler(para);
+    para.parentNode.insertBefore(box, para.nextSibling);
+    const pos = document.createRange();
+    pos.setStart(box, 0);
+    pos.collapse(true);
+    sel.removeAllRanges();
+    sel.addRange(pos);
+    return true;
+  }
+
+  // The last text card that FITTED, kept so that an edit which would cross
+  // the floor above the lockup can be refused outright rather than drawn
+  // into it. Markup and caret together: the caret belongs where it was
+  // before the refused keystroke, which is exactly where this was taken.
+  let textGood = null;
+  // Set when an edit has just been refused, so the repaint that puts the
+  // card back does not clear the warning it was refused with. Cleared by the
+  // next edit, which is the writer shortening the copy.
+  let textRefused = false;
+  function rememberText() {
+    const live = document.activeElement;
+    const inBody = live === EDIT.textHead || live === EDIT.body;
+    textGood = {
+      head: EDIT.textHead.innerHTML,
+      body: EDIT.body.innerHTML,
+      el: inBody ? live : null,
+      caret: inBody ? caretOffset(live) : null,
+    };
+  }
+
+  // Put it back. Returns false when there is nothing to go back to, so the
+  // caller can let the edit stand rather than empty the card.
+  function refuseEdit() {
+    if (!textGood) return false;
+    if (EDIT.textHead.innerHTML === textGood.head
+        && EDIT.body.innerHTML === textGood.body) return false;
+    EDIT.textHead.innerHTML = textGood.head;
+    EDIT.body.innerHTML = textGood.body;
+    if (textGood.el && !textGood.el.hidden) {
+      textGood.el.focus();
+      if (textGood.caret !== null) setCaretOffset(textGood.el, textGood.caret);
+    }
+    return true;
   }
 
   function setStyles(el, props) {
@@ -1860,6 +2003,11 @@
     // paragraph, which is one blank line and nothing more.
     for (const para of paras) {
       const segs = para.text.split('\n');
+      // CSS swallows a break at the very end of a block -- measured, "a\n"
+      // is one line box and "a\n\n" is two -- so the canvas drops the same
+      // one, or every soft break at a paragraph's end would cost the card a
+      // line the browser never drew.
+      if (segs.length > 1 && segs[segs.length - 1] === '') segs.pop();
       const blank = !para.text.trim();
       let at = 0;
       segs.forEach((seg, si) => {
@@ -2377,6 +2525,7 @@
     if (window.proofreadUI) window.proofreadUI.repaintAll();
     syncEmphasisRow();
     reportSize(l);
+    if (isText() && !l.overflow) rememberText();
   }
 
   // Text wins on reflow: any bubble the copy has grown into slides the
@@ -2602,18 +2751,23 @@
   }
 
   function reportSize(l) {
-    if (l.overflow && isText()) {
+    sizeNote.removeAttribute('title');
+    if ((l.overflow || textRefused) && isText()) {
+      // Short, red and outside the card, so it cannot reach the JPG. The
+      // detail belongs in the tooltip rather than in the line: by the time
+      // this shows, the edit has already been refused and the only useful
+      // instruction is the one in the message.
       sizeNote.className = 'size-note is-warning';
-      // Which block, and how much of it is not on the card: the copy is all
-      // still in the editor, so the number is what the writer has to lose.
-      const held = l.hidden
-        ? `${l.hidden.lines} line${l.hidden.lines === 1 ? '' : 's'} of `
-          + `${l.hidden.block === 'body' ? 'body copy' : 'the headline'} `
-          + `${l.hidden.lines === 1 ? 'is' : 'are'} not on the card. `
-        : '';
-      sizeNote.textContent = `${held}Copy is too long — it will not fit above the lockup even `
-        + `with the headline at ${textHeadStyle().min}px and the body at ${BODY.min}px, which is `
-        + 'as small as this card sets them. Shorten the copy, or split it across two cards.';
+      sizeNote.textContent = '';
+      const icon = document.createElement('span');
+      icon.className = 'warn-icon';
+      icon.setAttribute('aria-hidden', 'true');
+      icon.textContent = '\u26a0';
+      sizeNote.appendChild(icon);
+      sizeNote.appendChild(document.createTextNode('Shorten text.'));
+      sizeNote.title = `The copy fills the card down to the lockup's clearance, with the `
+        + `headline at ${textHeadStyle().min}px and the body at ${BODY.min}px — the smallest `
+        + 'this card sets them. Shorten it, or split it across two cards.';
     } else if (l.overflow && isQuote()) {
       sizeNote.className = 'size-note is-warning';
       sizeNote.textContent = `Quote is too long — it will not fit on the card even at `
@@ -3356,7 +3510,17 @@
           setCaretOffset(el, before);
         }
       }
+      textRefused = false;
       render();
+      // The floor above the lockup is HARD: typing, a break or a paste that
+      // would cross it is refused, rather than the type being shrunk past
+      // its approved minimum or the copy drawn over the mark. Deleting can
+      // only make the block shorter, so it always passes -- the writer can
+      // always edit their way back out.
+      if (isText() && lastLayout && lastLayout.overflow && refuseEdit()) {
+        textRefused = true;
+        render();
+      }
     });
     el.addEventListener('focus', () => { lastEdited = el; stage.classList.add('is-editing'); });
     el.addEventListener('blur', () => {
@@ -3373,21 +3537,64 @@
     el.addEventListener('paste', (e) => {
       e.preventDefault();
       const raw = (e.clipboardData || window.clipboardData).getData('text');
-      // A block that takes paragraphs keeps the paste's: its newlines are
-      // paragraph breaks, and insertText writes them as the breaks blockParas
-      // already reads. Everywhere else a newline would be a line break the
-      // canvas never chose, so the whitespace collapses to single spaces.
-      const text = el.dataset.paras
-        ? raw.replace(/\r\n?/g, '\n').replace(/[^\S\n]+/g, ' ').replace(/\n{2,}/g, '\n').trim()
-        : raw.replace(/\s+/g, ' ');
-      // Pasted copy is never assumed to be correctly typeset.
-      document.execCommand('insertText', false, smartText(text));
+      if (!el.dataset.paras) {
+        // A newline here would be a line break the canvas never chose, so
+        // the whitespace collapses to single spaces.
+        document.execCommand('insertText', false, smartText(raw.replace(/\s+/g, ' ')));
+        return;
+      }
+      // A block that takes paragraphs keeps the paste's OWN structure: a
+      // blank line between two pieces of copy is a paragraph, a single
+      // newline inside one is a line break the writer put there. Horizontal
+      // runs of whitespace collapse; the newlines do not.
+      // An empty block has no paragraph yet, and the breaks and splits below
+      // work inside one. Give it the same empty paragraph a split would.
+      if (!el.querySelector(':scope > div, :scope > p')) {
+        el.innerHTML = '<div><br></div>';
+        const pos = document.createRange();
+        pos.setStart(el.firstChild, 0);
+        pos.collapse(true);
+        const sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(pos);
+      }
+      const text = smartText(raw.replace(/\r\n?/g, '\n')
+        .replace(/[^\S\n]+/g, ' ')
+        .replace(/ *\n */g, '\n')
+        .trim());
+      text.split(/\n{2,}/).forEach((chunk, i) => {
+        if (i) splitParagraph(el);
+        chunk.split('\n').forEach((line, j) => {
+          if (j) insertBreak(el);
+          if (line) document.execCommand('insertText', false, line);
+        });
+      });
+      el.dispatchEvent(new Event('input', { bubbles: true }));
     });
-    // Enter is a paragraph in the body and nothing anywhere else: the other
-    // blocks wrap automatically and a newline in them would be a line break
-    // the canvas never chose.
+    // Enter belongs to this editor, not to the browser. One press is a SOFT
+    // LINE BREAK -- the next line, at the ordinary line height. A second
+    // press promotes that break to a PARAGRAPH, with the gap and without the
+    // blank line the browser would otherwise leave behind. Shift+Enter is
+    // always a soft break, and Enter where there is nothing to break -- the
+    // start of a paragraph, or an empty block -- does nothing at all, which
+    // is what keeps empty lines out of the card.
     el.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' && !el.dataset.paras) e.preventDefault();
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        if (!el.dataset.paras) return;
+        const prev = charBefore(el);
+        if (prev === null) return;
+        const typed = () => el.dispatchEvent(new Event('input', { bubbles: true }));
+        if (e.shiftKey) { if (insertBreak(el)) typed(); return; }
+        if (prev === '') return;
+        if (prev === '\n') {
+          document.execCommand('delete');      // the soft break it replaces
+          if (splitParagraph(el)) typed();
+          return;
+        }
+        if (insertBreak(el)) typed();
+        return;
+      }
       // Chrome's own Cmd/Ctrl+B and I write the same <b> and <i> the buttons
       // do -- styleWithCSS is off -- so the shortcuts work without being
       // implemented here. They are only stopped where the face cannot follow.
@@ -3789,6 +3996,7 @@
     Object.values(EDIT).forEach((el) => { if (el) sanitiseRich(el); });
     headPristine = !!st.headPristine;
     headKey = st.headKey in HEAD_STYLES ? st.headKey : 'sans';
+    textRefused = false;
     textHeadKey = st.textHeadKey in TEXT_HEADS ? st.textHeadKey : 'serif';
     textPristine = st.textPristine !== false;
     syncFontSelect();

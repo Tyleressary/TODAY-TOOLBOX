@@ -409,9 +409,13 @@ so the whole team gets them, rather than in one person's browser.
   defaults to the black one; left margin ~92, so the card's existing 1000px
   box. The headline's ink top is 231 on ALL THREE of the reference's text
   cards, the short one included — which leaves its white space at the bottom
-  — so the block is TOP-ANCHORED, not centred. Headline last baseline to body
-  first is 120, and paragraphs are 92 apart against 65 within one, i.e.
-  PARA_EXTRA 27. Worth knowing: the mock's own type measures about 4.5%
+  — so the block is TOP-ANCHORED, not centred. The 231 is what the mock
+  measured and is NOT what ships: `TEXT_TOP` is `SAFE_TOP`, the same inset a
+  headline card placed Top uses (measured, its ink top is exactly 100), which
+  was asked for so the templates agree — and it makes the margins symmetrical
+  for nothing, because the type then runs from 100 at the top to the same 100
+  above the lockup. Headline last baseline to body first is 120, and
+  paragraphs are 92 apart against 65 within one, i.e. PARA_EXTRA 27. Worth knowing: the mock's own type measures about 4.5%
   tighter than a true 100pt, so it fits one more word per line than this does.
   The panel's sizes are the specification and are what ships.
 - Text-card fitting is NOT the quote card's. Both blocks start at the panel's
@@ -513,11 +517,36 @@ so the whole team gets them, rather than in one person's browser.
   `<div><br></div>` cost it an extra one (the break inside it and the one
   after it were both counted), and a bare first paragraph cost 27px. Each
   moved the caret off the glyphs for everything below it.
-- A deliberate blank line is worth ONE EMPTY LINE AND NO GAP — a decision,
-  not a default. The canvas suppresses PARA_EXTRA for an empty paragraph and
+- The ENTER KEY IS THIS EDITOR'S, not the browser's, and the mapping is the
+  one that was asked for: one press is a SOFT LINE BREAK (the next line, at
+  the ordinary pitch), a second press PROMOTES that break to a paragraph —
+  the break is deleted and the paragraph split, so no blank line is left
+  between them — and Shift+Enter is always a soft break. Enter where there is
+  nothing to break, at the start of a paragraph or in an empty one, does
+  nothing, which is what keeps empty lines off the card however hard the key
+  is hit. `charBefore()` is the whole state machine: `''` at a paragraph
+  start, `'\n'` after a soft break, the character otherwise.
+- A soft break is written by `insertBreak()`, NOT by
+  `execCommand('insertLineBreak')`, which writes TWO newlines at a
+  paragraph's end and leaves the caret between them. It does need the second
+  one there, and that is measured rather than copied: under `pre-wrap` a
+  break at the very end of a block renders no line at all — `"a\n"` is one
+  65px line box, `"a\n\n"` is two — so without it the caret would sit at the
+  end of the line the writer just left. The extra goes in behind the caret,
+  and `layoutText()` drops the same trailing break CSS drops, so it is
+  invisible in both engines. Do not "tidy" either half away on its own.
+- A deliberate blank line is worth ONE EMPTY LINE AND NO GAP. The key can no
+  longer make one — two presses are a paragraph — so this now governs markup
+  that arrives some other way, a paste or a loaded card. The canvas
+  suppresses PARA_EXTRA for an empty paragraph and
   `.edit-rich > div:has(> br:only-child)` suppresses the margin for the same
   one; those two rules have to move together or the caret drifts from the
   blank line onward.
+- A paste keeps the structure it carries: a blank line is a paragraph, a
+  single newline a soft break. It is inserted through the same two
+  primitives the Enter key uses — `insertBreak()` and `splitParagraph()` —
+  rather than through `insertText` with newlines in it, which Chrome turns
+  into paragraphs of its own.
 - The lockup has a protected zone and nothing is ever drawn into it.
   `logoGuard()` — `logoRect().y0 - TEXT_LOGO_CLEAR` — is the single line that
   the text card's fitting sweep, the clip in the renderer and the warning all
@@ -529,8 +558,29 @@ so the whole team gets them, rather than in one person's browser.
   which cannot reach a composed card: the headline's dek sits 85.5px above
   the lockup's top and the quote card's caption 50px above it, both clear of
   their own descenders. Nothing is truncated or rewritten — the overlay keeps
-  every character, the note says which block is held back and by how many
-  lines, and the download asks before writing a file that is missing some.
+  every character, and the download asks before writing a file that is
+  missing some.
+- The floor is HARD, which is a stronger rule than the clip and sits in front
+  of it: an edit that would cross it is REFUSED. `textGood` holds the last
+  text card that fitted, markup and caret together, and the input path puts
+  it back when the layout that follows overflows — so typing, a break or a
+  paste that will not fit changes nothing at all, not one pixel. The type is
+  never shrunk past its approved minimum to make room: the sweep still runs
+  first (body 65→52, then the headline 100→85) and the refusal is what
+  happens at the floor of it. Deleting can only make a block shorter, so it
+  always passes and the writer can always edit their way back out. A paste
+  is refused whole rather than part-inserted, because truncating someone's
+  copy silently is the thing this is here to prevent.
+  `textRefused` keeps the warning up through the repaint that restores the
+  card, or the refusal would clear its own message.
+- The warning is the one the brief specifies and nothing more: red, a `⚠`
+  span and the words **Shorten text.**, in `#sizeNote`, which is a paragraph
+  of the PAGE and not of the card, so it cannot reach the JPG. The detail —
+  which sizes were tried — lives in the `title`, because by the time it
+  shows, the edit has already been refused and the only useful instruction
+  is the one in the message. It clears itself on the first edit that fits.
+  A card LOADED with more copy than fits is not an edit and is not refused;
+  there the clip and this warning are what keep it off the lockup.
 - There is ONE background, `CARD_BG` — the pale blue the headline and quote
   cards show with no photo on them. The text card was built on the
   reference's cream and was moved onto this by request, so that a carousel of

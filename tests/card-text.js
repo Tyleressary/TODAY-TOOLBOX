@@ -33,9 +33,9 @@ const near = (a, b, tol = 2) => Math.abs(a - b) <= tol;
     const l = window.__card.layout();
     const ctx = document.getElementById('canvas').getContext('2d');
     const px = (x, y) => { const d = ctx.getImageData(x, y, 1, 1).data; return [d[0], d[1], d[2]]; };
-    // the ink top of the headline, scanned down from the safe margin
+    // the ink top of the headline, scanned down from the top of the card
     let inkTop = null;
-    for (let y = 120; y < 600 && inkTop === null; y++) {
+    for (let y = 40; y < 600 && inkTop === null; y++) {
       for (let x = 60; x < 1140; x++) {
         const [r, g, b] = px(x, y);
         if (r < 140 && g < 150 && b < 160) { inkTop = y; break; }
@@ -63,8 +63,11 @@ const near = (a, b, tol = 2) => Math.abs(a - b) <= tol;
      + '(measured 111 and 65 on the reference)');
   ok(ref.paraGap === 92 && ref.starts === 3,
      `paragraphs are spaced 92 against 65 within one -> ${ref.paraGap}, over ${ref.starts} paragraphs`);
-  ok(near(ref.inkTop, 230, 4),
-     `the block is top-anchored at the reference's ink top -> ${ref.inkTop} against 231`);
+  // The reference's text cards ink at 231; matching the rest of the toolbox
+  // was asked for instead, so the composition starts on the card's own top
+  // margin -- the same inset a headline card placed Top uses.
+  ok(near(ref.inkTop, 100, 4),
+     `the block is top-anchored on the card's top margin -> ${ref.inkTop} against SAFE_TOP 100`);
   ok(near(ref.headToBody, 120, 2) && ref.logoTop === 1417,
      `headline to body ${ref.headToBody}, and the lockup is where it always is (${ref.logoTop})`);
   // The reference's cream was replaced by the one background every style
@@ -205,27 +208,32 @@ const near = (a, b, tol = 2) => Math.abs(a - b) <= tol;
     await new Promise((r) => setTimeout(r, 450));
     return { paras, head: window.__card.blockText(document.getElementById('edTextHead')) };
   });
-  ok(pasted.paras.length === 3 && /\u201cquotes\u201d/.test(pasted.paras[0])
-     && /and\u2014a dash/.test(pasted.paras[0]),
-     `pasted copy arrives as paragraphs, typeset on the way in -> ${pasted.paras.length} paragraphs, `
-     + `"${pasted.paras[0]}"`);
+  // Two paragraphs, because a blank line is a paragraph and a single newline
+  // is a soft break inside one -- which is what the second paragraph carries.
+  ok(pasted.paras.length === 2 && /\u201cquotes\u201d/.test(pasted.paras[0])
+     && /and\u2014a dash/.test(pasted.paras[0]) && /\n/.test(pasted.paras[1]),
+     `pasted copy keeps its own breaks, typeset on the way in -> ${pasted.paras.length} `
+     + `paragraphs, "${pasted.paras[0]}"`);
   ok(!/\n/.test(pasted.head),
      `and a block that does not take paragraphs collapses the same paste to one line `
      + `-> "${pasted.head}"`);
 
   // ---- too much copy warns, rather than shrinking away
+  // Through setState, which is how a card is LOADED: an edit that overflows
+  // is refused at the keyboard (card-body.js covers that), so the sweep has
+  // to be read on the path that can still hand the engine too much.
   const fit = await page.evaluate(async () => {
-    const el = document.getElementById('edBody');
-    const para = '<div>The storm came through just after midnight and by morning the whole '
-               + 'street had changed, every tree down and every porch light out.</div>';
+    const para = 'The storm came through just after midnight and by morning the whole '
+               + 'street had changed, every tree down and every porch light out.';
     const out = [];
-    for (const n of [1, 3, 6]) {
-      el.innerHTML = para.repeat(n);
-      el.dispatchEvent(new Event('input', { bubbles: true }));
-      await new Promise((r) => setTimeout(r, 420));
+    for (const n of [1, 4, 9]) {
+      const doc = window.__card.getState();
+      doc.text.body = `<div>${para}</div>`.repeat(n);
+      window.__card.setState(doc);
+      await new Promise((r) => setTimeout(r, 450));
       const l = window.__card.layout();
       out.push({ n, head: l.size, body: l.bodySize, over: !!l.overflow,
-                 warned: /too long/.test(document.getElementById('sizeNote').textContent) });
+                 warned: /Shorten text/.test(document.getElementById('sizeNote').textContent) });
     }
     return out;
   });
@@ -305,7 +313,7 @@ const near = (a, b, tol = 2) => Math.abs(a - b) <= tol;
   });
   ok(optional.bodyOnly.head === false && optional.bodyOnly.hidden.join() === 'edTextHead',
      'switching the headline off takes it off the card and off the overlay');
-  ok(near(optional.bodyOnly.topInk, 230, 4) && near(optional.both.topInk, 230, 4),
+  ok(near(optional.bodyOnly.topInk, 100, 4) && near(optional.both.topInk, 100, 4),
      `and the body takes the top margin the headline had, because the stack is `
      + `top-anchored -> ink top ${optional.bodyOnly.topInk} with the headline off, `
      + `${optional.both.topInk} with it on`);

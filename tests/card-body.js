@@ -86,8 +86,10 @@ const ok = (c, m) => { console.log((c ? '  PASS  ' : '  FAIL  ') + m); if (!c) f
     };
   });
 
+  // With html null it measures whatever is on the card already, which is how
+  // the keyboard and paste cases are checked without being re-set.
   const agree = async (label, html, left) => {
-    await page.evaluate(({ h, l }) => window.B.set(h, l), { h: html, l: !!left });
+    if (html !== null) await page.evaluate(({ h, l }) => window.B.set(h, l), { h: html, l: !!left });
     const r = await page.evaluate(() => ({ cv: window.B.canvas(), ov: window.B.overlayTops() }));
     const base = r.cv.baselines;
     if (base.length !== r.ov.length) {
@@ -214,72 +216,141 @@ const ok = (c, m) => { console.log((c ? '  PASS  ' : '  FAIL  ') + m); if (!c) f
      `typing into the last paragraph leaves the lines above exactly where they were `
      + `-> ${stable.after.map(Math.round).join(', ')}`);
 
-  // ---- the lockup is never drawn on
-  // The mark itself is ink in that band, so the test is not "no dark pixels"
-  // but "the same dark pixels a card with two lines of copy has": the lockup,
-  // and nothing besides.
-  const bare = await page.evaluate(async () => {
-    await window.B.set('<div>Two lines of copy.</div>', false);
-    const logo = window.B.logo();
-    return window.B.inkIn(0, logo.top, 1200, logo.top + logo.h);
+  // ---- the Enter key, driven through the keyboard
+  const keys = await page.evaluate(() => window.B.set('', false));
+  const typeInto = async (text) => { await page.click('#edBody'); await page.keyboard.type(text); };
+  await page.evaluate(() => {
+    const el = document.getElementById('edBody');
+    el.innerHTML = '';
+    el.dispatchEvent(new Event('input', { bubbles: true }));
   });
-  const long = await page.evaluate(async () => {
-    const para = '<div>The storm came through just after midnight and by morning the whole '
-               + 'street had changed, every tree down and every porch light out.</div>';
-    await window.B.set(para.repeat(5), false);
+  await page.waitForTimeout(300);
+  await typeInto('Line one.');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Line two.');
+  await page.waitForTimeout(350);
+  const soft = await page.evaluate(() => window.B.canvas());
+  ok(soft.lines.length === 2 && Math.round(soft.baselines[1] - soft.baselines[0]) === 65
+     && soft.starts.join() === 'true,false',
+     `one Enter is a SOFT line break: two lines at the ordinary 65px pitch, one paragraph `
+     + `-> ${Math.round(soft.baselines[1] - soft.baselines[0])}px`);
+
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('A new paragraph.');
+  await page.waitForTimeout(400);
+  const para2 = await page.evaluate(() => ({ ...window.B.canvas(),
+    html: document.getElementById('edBody').innerHTML }));
+  ok(para2.lines.length === 3 && Math.round(para2.baselines[2] - para2.baselines[1]) === 92,
+     `pressing it twice makes a PARAGRAPH, at the 92px pitch, with no blank line between `
+     + `-> ${para2.lines.length} lines, ${Math.round(para2.baselines[2] - para2.baselines[1])}px`);
+  ok(!/\n\s*<\/div><div>/.test(para2.html) && para2.lines.every((l) => l.trim()),
+     `and nothing empty is left behind -> ${JSON.stringify(para2.html).slice(0, 90)}…`);
+
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(400);
+  const hammered = await page.evaluate(() => window.B.canvas());
+  ok(hammered.lines.length === 4 && hammered.lines.filter((l) => !l.trim()).length === 1,
+     `Enter in an empty paragraph does nothing, so the key cannot be used to pile up blank `
+     + `lines -> ${hammered.lines.length} lines, ${hammered.lines.filter((l) => !l.trim()).length} empty`);
+
+  await page.keyboard.type('x');
+  await page.keyboard.press('Shift+Enter');
+  await page.keyboard.type('y');
+  await page.waitForTimeout(400);
+  const shift = await page.evaluate(() => window.B.canvas());
+  ok(Math.round(shift.baselines[shift.baselines.length - 1]
+                - shift.baselines[shift.baselines.length - 2]) === 65,
+     'Shift+Enter is a soft break too, at the same 65px pitch');
+  await agree('after typing it all by hand', null);
+
+  // ---- a paste keeps its own breaks and paragraphs
+  const pasted = await page.evaluate(async () => {
+    const el = document.getElementById('edBody');
+    el.innerHTML = '';
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    await new Promise((r) => setTimeout(r, 350));
+    el.focus();
+    const dt = new DataTransfer();
+    dt.setData('text', 'First para, line one.\nStill the first para.\n\nA second paragraph.');
+    el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+    await new Promise((r) => setTimeout(r, 550));
+    const b = window.B.canvas();
+    return { lines: b.lines, starts: b.starts,
+             pitches: b.baselines.slice(1).map((y, i) => Math.round(y - b.baselines[i])) };
+  });
+  ok(pasted.lines.length === 3 && pasted.pitches.join() === '65,92'
+     && pasted.starts.join() === 'true,false,true',
+     `a paste keeps the breaks it carries -- a single newline is a soft break, a blank line `
+     + `is a paragraph -> pitches ${pasted.pitches.join(', ')}`);
+  await agree('after pasting', null);
+
+  // ---- the floor is hard: an edit that would cross it is refused
+  const para = '<div>The storm came through just after midnight and by morning the whole '
+             + 'street had changed, every tree down and every porch light out.</div>';
+  const grow = await page.evaluate(async (chunk) => {
+    let last = null;
+    for (let n = 1; n <= 14; n++) {
+      await window.B.set(chunk.repeat(n), false);
+      const html = document.getElementById('edBody').innerHTML;
+      const note = document.getElementById('sizeNote').textContent;
+      if (/Shorten text/.test(note)) {
+        return { n, kept: html === last, note, lines: window.B.canvas().lines.length };
+      }
+      last = html;
+    }
+    return { n: null };
+  }, para);
+  ok(grow.n && grow.kept,
+     `copy that would cross the floor is refused whole: at ${grow.n} paragraphs the card `
+     + `keeps the ${grow.n - 1} that fitted`);
+  ok(grow.note.replace(/\u26a0\s*/, '') === 'Shorten text.',
+     `and says so, in those words -> "${grow.note}"`);
+
+  const typedAtFloor = await page.evaluate(async () => {
+    const before = { html: document.getElementById('edBody').innerHTML, hash: window.B.hash() };
+    const el = document.getElementById('edBody');
+    el.focus();
+    const r = document.createRange();
+    r.selectNodeContents(el.lastElementChild); r.collapse(false);
+    const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+    // Enough to be certain it crosses the floor, not a word that might still fit.
+    document.execCommand('insertText', false,
+      ' and more copy besides,'.repeat(30));
+    await new Promise((x) => setTimeout(x, 500));
+    return { before, html: document.getElementById('edBody').innerHTML, hash: window.B.hash(),
+             note: document.getElementById('sizeNote').textContent };
+  });
+  ok(typedAtFloor.html === typedAtFloor.before.html && typedAtFloor.hash === typedAtFloor.before.hash,
+     'typing on at the floor changes neither the copy nor a single pixel of the card');
+  ok(/Shorten text/.test(typedAtFloor.note), 'and the warning is there to say why');
+
+  const freed = await page.evaluate(async () => {
+    const el = document.getElementById('edBody');
+    el.removeChild(el.lastElementChild);
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    await new Promise((x) => setTimeout(x, 500));
+    return { note: document.getElementById('sizeNote').textContent,
+             over: !!window.__card.layout().overflow };
+  });
+  ok(freed.note === '' && !freed.over,
+     'deleting a paragraph clears the warning by itself -- the writer edits their way out');
+
+  // ---- and if copy ever arrives another way, it is still not drawn on the mark
+  // setState is how a card is loaded rather than typed, so it is the one path
+  // that can hand the engine more copy than fits. The clip is what makes that
+  // safe, and the export has to show the same.
+  const loaded = await page.evaluate(async (chunk) => {
+    const doc = window.__card.getState();
+    doc.text.body = chunk.repeat(9);
+    window.__card.setState(doc);
+    await new Promise((r) => setTimeout(r, 600));
     const l = window.__card.layout();
     const logo = window.B.logo();
     const b = l.blocks.find((x) => x.name === 'body');
     const drawn = b.clip == null ? b.baselines.length : b.clip;
-    return {
-      logo, over: !!l.overflow, hidden: l.hidden,
-      lines: b.lines.length, drawn,
-      lastDrawn: Math.round(b.baselines[drawn - 1]),
-      inLogo: window.B.inkIn(0, logo.top, 1200, logo.top + logo.h),
-      inGuard: window.B.inkIn(0, logo.guard, 1200, logo.top),
-      note: document.getElementById('sizeNote').textContent,
-      text: document.getElementById('edBody').textContent.length,
-    };
-  });
-  ok(long.over && long.hidden && long.hidden.block === 'body' && long.hidden.lines > 0,
-     `copy past the floor is reported as held back, by block -> ${long.hidden.lines} lines `
-     + `of ${long.hidden.block}`);
-  ok(long.drawn < long.lines && long.lastDrawn + 14 <= long.logo.guard,
-     `only the lines that fit are drawn -> ${long.drawn} of ${long.lines}, the last at `
-     + `${long.lastDrawn} against a guard at ${long.logo.guard}`);
-  ok(long.inGuard === 0,
-     `and no ink at all enters the lockup's protected area -> ${long.inGuard} pixels between `
-     + `the guard and the mark`);
-  ok(long.inLogo === bare,
-     `the lockup's own band carries the lockup and nothing else -> ${long.inLogo} pixels of ink `
-     + `against ${bare} on a card with two lines of copy`);
-  ok(/not on the card/.test(long.note) && /body copy/.test(long.note),
-     `the warning names the block and the count -> "${long.note.slice(0, 72)}…"`);
-  ok(long.text > 600,
-     `nothing is truncated or rewritten: every character is still in the editor `
-     + `-> ${long.text} characters`);
-
-  // ---- copy that nearly reaches the lockup is drawn in full
-  const near = await page.evaluate(async () => {
-    const para = '<div>The storm came through just after midnight and by morning the whole '
-               + 'street had changed, every tree down.</div>';
-    await window.B.set(para.repeat(2), false);
-    const l = window.__card.layout();
-    const b = l.blocks.find((x) => x.name === 'body');
-    return { clip: b.clip, over: !!l.overflow, lines: b.lines.length,
-             last: Math.round(b.baselines[b.baselines.length - 1]), guard: window.B.logo().guard,
-             note: document.getElementById('sizeNote').textContent };
-  });
-  ok(near.clip == null && !near.over && near.note === '',
-     `copy that fits is drawn in full, with nothing said -> ${near.lines} lines, last at `
-     + `${near.last} under the guard at ${near.guard}`);
-
-  // ---- the export is the preview
-  const exported = await page.evaluate(async () => {
-    const para = '<div>The storm came through just after midnight and by morning the whole '
-               + 'street had changed, every tree down and every porch light out.</div>';
-    await window.B.set(para.repeat(5), false);
-    const before = window.B.hash();
     const url = window.__card.exportURL();
     const img = new Image();
     await new Promise((r) => { img.onload = r; img.src = url; });
@@ -287,18 +358,56 @@ const ok = (c, m) => { console.log((c ? '  PASS  ' : '  FAIL  ') + m); if (!c) f
     c.width = 1200; c.height = 1500;
     const g = c.getContext('2d');
     g.drawImage(img, 0, 0);
-    // the lockup's band in the EXPORTED file, not in the live canvas
-    const l = window.__card.layout();
-    const d = g.getImageData(0, l.logoTop - 100, 1200, 100).data;
+    const d = g.getImageData(0, logo.guard, 1200, logo.top - logo.guard).data;
     let ink = 0;
-    for (let i = 0; i < d.length; i += 4) {
-      if (d[i] < 120 && d[i + 1] < 130 && d[i + 2] < 140) ink++;
-    }
-    return { same: window.B.hash() === before, jpeg: /^data:image\/jpeg/.test(url), ink };
+    for (let i = 0; i < d.length; i += 4) if (d[i] < 120 && d[i + 1] < 130 && d[i + 2] < 140) ink++;
+    return { over: !!l.overflow, lines: b.lines.length, drawn,
+             inGuard: window.B.inkIn(0, logo.guard, 1200, logo.top), exportInk: ink,
+             text: document.getElementById('edBody').textContent.length,
+             note: document.getElementById('sizeNote').textContent };
+  }, para);
+  ok(loaded.over && loaded.drawn < loaded.lines,
+     `a card loaded with more copy than fits draws only what fits -> ${loaded.drawn} of `
+     + `${loaded.lines} lines`);
+  ok(loaded.inGuard === 0 && loaded.exportInk === 0,
+     `and no ink reaches the lockup's clearance, on screen or in the file -> `
+     + `${loaded.inGuard} and ${loaded.exportInk} pixels`);
+  ok(loaded.text > 900 && /Shorten text/.test(loaded.note),
+     `with every character still in the editor and the warning shown -> ${loaded.text} characters`);
+
+  // ---- the thumbnail and the export are the card
+  const same = await page.evaluate(async () => {
+    await window.B.set('<div>A short card.</div>', false);
+    const canvas = document.getElementById('canvas');
+    const url = window.__card.exportURL();
+    const img = new Image();
+    await new Promise((r) => { img.onload = r; img.src = url; });
+    const c = document.createElement('canvas');
+    c.width = 1200; c.height = 1500;
+    c.getContext('2d').drawImage(img, 0, 0);
+    const a = canvas.getContext('2d').getImageData(0, 0, 1200, 1500).data;
+    const b = c.getContext('2d').getImageData(0, 0, 1200, 1500).data;
+    let diff = 0;
+    for (let i = 0; i < a.length; i += 4001) if (Math.abs(a[i] - b[i]) > 12) diff++;
+    const thumb = document.querySelector('.card-slot canvas');
+    return { diff, thumb: thumb ? `${thumb.width}x${thumb.height}` : 'none' };
   });
-  ok(exported.jpeg && exported.same && exported.ink === 0,
-     `the exported JPG is the card on screen, and its lockup area is clear too `
-     + `-> ${exported.ink} pixels of ink in it`);
+  ok(same.diff === 0,
+     `the exported JPG is the canvas on screen, sampled across the card -> ${same.diff} `
+     + 'samples apart');
+
+  // ---- entering and leaving the editor moves nothing
+  const quiet = await page.evaluate(async () => {
+    const before = window.B.hash();
+    document.getElementById('edBody').focus();
+    await new Promise((r) => setTimeout(r, 350));
+    const during = window.B.hash();
+    document.getElementById('edBody').blur();
+    await new Promise((r) => setTimeout(r, 450));
+    return { before, during, after: window.B.hash() };
+  });
+  ok(quiet.before === quiet.during && quiet.before === quiet.after,
+     'clicking into the card and out of it again leaves the pixels exactly as they were');
 
   ok(!errs.length, 'no js errors' + (errs.length ? ': ' + errs.join('; ') : ''));
   console.log(fails ? `FAILURES: ${fails}` : 'all checks passed');

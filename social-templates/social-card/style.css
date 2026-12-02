@@ -52,6 +52,13 @@
   font-weight: 700;
 }
 
+/* The warning's mark. A span rather than a character in the sentence, so it
+   cannot be selected into anyone's copy, and it carries the spacing. */
+.warn-icon {
+  margin-right: 0.4em;
+  font-weight: 400;
+}
+
 .layout-panel input[type="range"] {
   width: 132px;
   accent-color: var(--accent);

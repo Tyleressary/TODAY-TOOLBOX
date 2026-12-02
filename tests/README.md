@@ -46,8 +46,12 @@ BASE=http://localhost:9000 node tests/card-delete.js
   layouts, bold and italic (including that the italic is a drawn face rather
   than a slant), paragraphs through the card document, the fitting rule and
   its warning, the toolbar it gets, and three styles in one carousel.
-- **`card-body.js`** — the Text card's body copy, and the one contract under
-  it: for one paragraph, several, a hard break, blank lines, multiple spaces,
+- **`card-body.js`** — the Text card's body copy: the Enter key driven
+  through the real keyboard (one press a soft break, two a paragraph, the key
+  unable to make a blank line), a paste keeping its own breaks, and the hard
+  floor — copy that would cross it refused whole, the card unchanged to the
+  pixel, "Shorten text." shown and cleared by a deletion. Under all of it,
+  the one contract: for one paragraph, several, a hard break, blank lines, multiple spaces,
   mixed emphasis, short copy, long copy and both alignments, the offset
   between the drawn baselines and the browser's own line boxes must be the
   SAME for every line. It also checks that a blank line costs one empty line,

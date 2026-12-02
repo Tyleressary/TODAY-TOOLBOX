@@ -672,16 +672,24 @@ More tools will be added to the toolbox over time, linked from the home page (`/
   layouts rather than thirty, because that is someone mid-sentence in a long
   piece — measured, the full walk cost 15.3ms a render against a ~37ms budget.
 
-  **Two kinds of break, and the browser's own line boxes.** The body is the
-  one block the overlay wraps for itself, so the canvas has to put its lines
-  exactly where CSS put the browser's — otherwise the caret drifts off the
-  glyphs. Enter makes a paragraph: its own line plus the 27px gap.
-  Shift+Enter makes a hard line break inside the paragraph: its own line, no
-  gap. A deliberate blank line is worth one empty line and nothing more. The
-  break is stored as a real newline **character**, not a `<br>`, because
-  every offset in this engine — the caret, the proofreader's corrections, the
-  per-character emphasis flags — counts characters, and an element counts
-  none.
+  **The Enter key is the editor's, not the browser's.** One press is a soft
+  line break — the next line, at the ordinary line height. A second press
+  promotes that break to a paragraph, with the 27px gap and *without* the
+  blank line a browser would leave behind. Shift+Enter is always a soft
+  break, and Enter where there is nothing to break does nothing, so the key
+  cannot be used to pile up empty lines. A paste keeps the structure it
+  carries: a blank line is a paragraph, a single newline a soft break.
+
+  The body is the one block the overlay wraps for itself, so the canvas has
+  to put its lines exactly where CSS put the browser's — otherwise the caret
+  drifts off the glyphs. The break is stored as a real newline **character**,
+  not a `<br>`, because every offset in this engine — the caret, the
+  proofreader's corrections, the per-character emphasis flags — counts
+  characters, and an element counts none. One measurement shapes the rest of
+  it: under `pre-wrap` a break at the very end of a block renders no line at
+  all (`"a\n"` is one line box, `"a\n\n"` is two), so the editor writes a
+  second one behind the caret to give the new line something to be, and the
+  canvas drops exactly the same trailing break CSS drops.
 
   Three measured divergences were behind the gaps, skipped lines and jumping
   text: a hard break was read as a space, so the canvas drew one line where
@@ -693,14 +701,18 @@ More tools will be added to the toolbox over time, linked from the home page (`/
   the browser's line boxes is the same for every line — a constant offset is
   the two engines agreeing; a varying one is the bug.
 
-  **The lockup has a protected zone.** Copy is never drawn into it. One
+  **The lockup has a protected zone, and the floor above it is hard.** One
   function decides that line, and the fitting sweep, the renderer and the
-  warning all read it, so the card cannot warn about copy it still drew.
-  When the copy will not fit even at the minimum approved sizes, the card
-  draws the lines that fit and stops: nothing is truncated, rewritten or
-  lost, every character stays in the editor, the note says which block is
-  held back and by how many lines, and the download asks before writing a
-  file that is missing some.
+  warning all read it, so the card cannot warn about copy it still drew. The
+  type steps down within its approved sizes first — body 65→52, then the
+  headline 100→85 — and at the floor of that the next edit is *refused*:
+  typing, a break or a paste that would cross the line changes nothing, not
+  one pixel, and a red **⚠ Shorten text.** appears below the card, where it
+  cannot reach the JPG. Nothing is truncated, rewritten or lost; deleting
+  always works, and the warning clears itself as soon as the copy fits. A
+  card loaded with more copy than fits is not an edit and is not refused —
+  there the clip is what keeps it off the mark, and the download asks before
+  writing a file that is missing some.
 
   **An empty block holds its own place.** The placeholder a writer clicks is
   reserved as its *own* number of lines rather than one: at display size
