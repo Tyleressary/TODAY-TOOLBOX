@@ -18,6 +18,8 @@ node tests/card-delete.js
 node tests/card-quote.js
 node tests/card-temp.js
 node tests/card-text.js
+node tests/food-card.js
+node tests/food-recipe.js
 ```
 
 Each script prints a `PASS` or `FAIL` line per check, ends with
@@ -55,6 +57,15 @@ BASE=http://localhost:9000 node tests/card-delete.js
   hide, the arrow sits below or beside, one line to four keep the pitch, copy
   too long stops at the floor and warns, nothing crosses the corner, the photo
   reaches all four edges, and the exported JPG is the preview at 4:4:4.
+- **`food-recipe.js`** — the Cooking Club Recipe card: the mockup's
+  composition read off the canvas, every description in every section
+  starting at one x with wrapped lines following it, bold quantities proven
+  by the ink of the same glyph set both ways, fractions built from the face
+  rather than asked of it (½, ⅔ and ⅜ sharing one ink band), the rules
+  between sections and never after the last, the brief's recipes from five
+  ingredients to one that will not fit, the warning and the continuation
+  card, two balanced columns, the paste parser on TODAY.com's own list, and
+  the exported JPG matching the preview.
 - **`card-body.js`** — the Text card's body copy: the Enter key driven
   through the real keyboard (one press a soft break, two a paragraph, the key
   unable to make a blank line), a paste keeping its own breaks, and the hard

@@ -719,6 +719,102 @@ so the whole team gets them, rather than in one person's browser.
   and lower-left. The layout proves it rather than trusting it: a box is
   inside the corner when `(W - x) + y < TRI`, and a layout where any box is
   counts as overflow, so the fitting sweep moves away from it.
+- `card-core.js` is the machinery BOTH Food cards are built on, and it was
+  extracted rather than copied: the Recipe card needs the same corner, and a
+  second one is the thing the brief forbids. It holds the canvas constants,
+  the capability probe with `setStyle` / `measureLine` / `faceBand` /
+  `lineInk` / `metrics`, the greedy `wrap`, the corner in full and the
+  quality-1 export; `FoodCore.create(ctx)` binds the measuring to one canvas
+  and the geometry sits on `FoodCore` itself. It knows nothing about either
+  layout, which is the line: boxes, stars, arrows and ingredient rows belong
+  to a card. The headline card's default canvas hashes **3020349958** and
+  `tests/food-card.js` asserts it — that number was recorded before the
+  extraction and is what says the move cost the headline card nothing.
+
+## The Recipe card — `social-templates/food/recipe.html`
+
+- Measured off the supplied 1200x1500 mockup, which is the canvas's own size
+  and so reads in card pixels: background (248,241,231) — shipped as
+  `--amber-100` #FFF6EA, the brand's own cream, which matches it to within
+  seven levels; ink (54,58,67), the Charcoal already here; a content edge at
+  238 on every element and rules from 238 to 969, so the block is centred,
+  which ships as a 240 margin and a 720 measure; rules 3px; quantities at
+  238 and descriptions at 276, the wrapped line included.
+- The type scale was SOLVED, not eyeballed — the ink width of the mockup's
+  own strings against the real face: title Black 900 at **90** (459 against
+  460), section heading Bold 700 at **52** (395/396, 588/586, 174/173),
+  ingredient Regular 400 at **38** (337/338, 401/403), quantity the same at
+  Bold. Three independent headings landing on 52 and three rows on 38 is
+  what makes it firm. The title's 90 Black is the headline card's own
+  headline spec, which is why the two read as a set.
+- What the mockup is NOT followed on, because the brief asks for its
+  inconsistencies to be refined: its row pitch wanders between 42 and 54 and
+  its rules sit 19/43 and 32/26 from their neighbours, against one rhythm
+  here; its longest line overruns its own measure to 995, where this wraps;
+  its quantity column is 38px, which its own ¾ fills completely; and it
+  bullets the no-quantity rows of one section but not of another.
+- **The self-hosted face has three fraction glyphs, not nine.** Rendered
+  against a forced fallback, `SourceSans3-Variable-latin.woff2` carries
+  ½ ¼ ¾ (and – — • … ° and the fraction slash ⁄) but NOT ⅓ ⅔ ⅛ ⅜ ⅝ ⅞, which
+  fall back to another font and export off-brand type — the thing
+  self-hosting exists to prevent. The brief names ⅓ and ⅔. So a fraction is
+  BUILT from the face's own digits and U+2044: numerator at 0.58 of the size
+  raised 0.34 of it, the slash, the denominator. Every fraction then works
+  and they all match each other. Do not "simplify" this back to the glyph
+  for the three that happen to be drawn — the suite checks that ½, ⅔ and ⅜
+  share one ink band, which is what a mixed approach would break.
+- The quantity column is DERIVED once per card — the widest quantity on it
+  plus a 0.42em gutter, floored at 1.1em — so every description on every
+  card of the set starts at the same x and a wrapped line starts there too.
+  A fixed column is what crowds the mockup's own ¾.
+- Display type is aligned by its INK and the body by its PEN, and the two
+  are not in tension. At 90px the `I` of "Ingredients" carries a 7px left
+  side bearing, so a pen on the margin indents the title visibly against the
+  list; `optical()` takes that off for the title and the section headings,
+  which is what the mockup does (title, headings and quantities all ink at
+  238-240). The descriptions keep one pen, because aligning a column of body
+  copy letter by letter would rag it and because one pen is exactly what
+  "every description starts at the same horizontal position" means.
+- The fitting sweep is ONE ORDERED LADDER, not a cross product: spacing 100%
+  → 80% → 60%, then the top inset 300 → 180, then the ingredient size down
+  to 30, then the headings to 44, and the title last of all, so the
+  hierarchy is the last thing to give. Short recipes are never enlarged to
+  fill the card.
+- One rung serves the WHOLE SET. A set whose first card is set at 30 and
+  whose last is at 38 is not a set, so the sweep takes the deepest rung any
+  card needs. A card that fits at NO rung is left out of that choice —
+  shrinking the others would not make it fit, and it is the one the writer
+  is being asked to continue.
+- Continuing splits at what fits at the card's OWN sizes, the top of the
+  ladder, not at the rung the sweep climbed down to. A continuation card
+  exists so the type does not have to shrink; splitting at the squeezed size
+  would handicap every card in the set. Card 2 titles itself `(cont.)` and
+  repeats the heading of the section it carries on.
+- A divider separates two groups the reader can SEE, so one is drawn only
+  between sections where at least one side has a heading, never after the
+  last, and never at the top of a column. A recipe with no headings is one
+  continuous list with no rules and no section gaps, which is what the brief
+  asks for in those words.
+- Two columns is a control and never automatic, and it BALANCES by measured
+  height: asking for two columns and getting one full one beside an empty
+  one is not a two-column card. If balancing leaves anything over, the
+  greedy fill is taken instead.
+- The Recipe card is edited in the PANEL, not on the canvas. Structured rows
+  with add, delete and reorder are a form, and the headline card's
+  overlay/caret machinery maps one block, not forty fields. Free text still
+  goes through `smart-punctuation.js` on blur and on paste, as the standard
+  requires, and the description fields carry the browser's own spellcheck;
+  the toolbox proofreader is wired to contenteditable overlays and is not on
+  this card.
+- The bulk-paste parser's rules are ordered and first-match-wins: a trailing
+  colon or a `For the …` opening with no leading quantity is a section
+  heading; then a mixed number, a vulgar fraction, an `a/b`, a range or a
+  decimal, each only when whitespace follows — which is what keeps
+  `(16-ounce)` and `1-inch pieces` out of the quantity. Anything else is the
+  description, verbatim. Nothing is ever dropped: a line it cannot split
+  stays whole in the description for the writer to correct. `1/2` is set as
+  ½ and `1 1/2` as 1½ by request — the same quantity in the glyph the design
+  uses, and the field stays editable.
 - The lockups live in `assets/food/`: `source/` holds the three supplied
   PNGs untouched — coral #FF503C, white, and black #231F20, all 3854x3484
   RGBA — and `build-logos.py` pre-sizes each to 400 wide for drawing. Same

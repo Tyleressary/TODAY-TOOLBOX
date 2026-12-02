@@ -96,6 +96,15 @@ const near = (a, b, t) => Math.abs(a - b) <= t;
 
   const geom = await page.evaluate(() => window.__food.geom);
 
+  // ---- the default card's pixels, which the shared module must not move
+  // Recorded before card-core.js was extracted out of app.js. The corner,
+  // the measuring and the wrap now live in a file the Recipe card uses too,
+  // so this is what says that move cost the headline card nothing.
+  const hash = await T('hash');
+  ok(hash === 3020349958,
+     `the default headline card is pixel-for-pixel what it was -> ${hash} against 3020349958`);
+
+
   // ---- the corner: 45 degrees, flush to both edges
   const corner = await page.evaluate(() => {
     const coral = (p) => window.T.is(p, '#ff503c', 20);

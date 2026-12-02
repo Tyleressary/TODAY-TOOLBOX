@@ -1,0 +1,338 @@
+/* TODAY Cooking Club — the machinery both Food cards are built on.
+ *
+ * The headline card had all of this to itself until the Recipe card needed
+ * the same corner. Rather than draw a second one — which is the one thing
+ * the brief forbids, and which would be a second set of numbers to keep in
+ * step — the proven parts were lifted out of app.js into here, verbatim,
+ * with the reasoning they carry. Nothing was rewritten in the move, and the
+ * headline card's rendered pixels are hashed in tests/food-card.js precisely
+ * so that this file can be trusted not to have moved them.
+ *
+ * What lives here is what is true of any card on this canvas: its size, the
+ * brand's ink and coral, the capability-probed measuring, the greedy wrap,
+ * the corner and the export. What does NOT is anything a particular card
+ * composes — boxes, stars, arrows, ingredient rows — which is why this file
+ * knows nothing about either layout.
+ *
+ * Usage: `const core = FoodCore.create(ctx)` binds the measuring and the
+ * drawing to one canvas context; the geometry is on FoodCore itself.
+ */
+window.FoodCore = (() => {
+  'use strict';
+
+  const W = 1200;
+  const H = 1500;
+  const EXPORT_Q = 1;          // 4:4:4 chroma; see CLAUDE.md
+
+  const SANS = "'Source Sans 3 Canvas'";
+  const CORAL = '#ff503c';     // the logo asset's own colour, sampled
+  const INK = '#363b43';       // Charcoal, already the toolbox's; mock reads 54,58,67
+
+  // The corner. The triangle is a right isosceles one flush to the top and
+  // right edges, and it is a FIXED dimension: the size that was approved.
+  // The logo's clearance is what gets derived from it, which is the inverse
+  // of how this started -- then the logo was fixed at 150 and the triangle
+  // followed it:
+  //
+  //   TRI = LOGO_W + LOGO_H + 2 x MARGIN + CLEAR x sqrt(2)   // 351 at 150
+  //
+  // The clearance is measured to the ARTWORK, not to its bounding box, and
+  // that is what lets the lockup be 20% bigger inside the same corner. The
+  // binding corner is the lower-left one, and in this lockup it is EMPTY:
+  // the rainbow, the three centred lines of type and the cutlery all sit
+  // away from it. Measured over the asset's inked pixels,
+  // max(v - ratio x u) is 0.6215 where the bounding box would be 1.0 -- in
+  // the 45-degree direction the ink reaches only 62% of the way down the
+  // box. Placed by the box a 180 logo would have 2.4px of air; placed by
+  // its ink it has 20, which is MORE than the 150 one had. The supplied
+  // mockups agree: example 1 is a ~347 triangle around a logo whose ink is
+  // 180x165, clearing 23 top, 21 right and 14 off the diagonal.
+  const LOGO_RATIO = 400 / 362;      // the pre-sized asset's own proportions
+  const TRI = 351;
+  const LOGO_W = 180;
+  const LOGO_H = Math.round(LOGO_W / LOGO_RATIO);
+  // Measured off assets/food/cooking-club-*.png, which build-logos.py prints
+  // so it can be rechecked if the artwork is ever resupplied. Lower means a
+  // deader corner and so more room for the lockup.
+  const LOGO_DIAG_INK = 0.6215;
+  // One clearance, the same off the top edge, the right edge and the
+  // diagonal, so the lockup sits optically centred in the corner. Solve
+  //   TRI = LOGO_W + k + LOGO_H x DIAG_INK + k + k x sqrt(2)
+  // for k. 20 at 180 wide; the whole pixel is what the drawn position wants.
+  const CORNER_CLEAR = Math.round((TRI - LOGO_W - LOGO_H * LOGO_DIAG_INK)
+                                  / (2 + Math.SQRT2));
+
+  /* ---------- the lockup ---------- */
+
+  // Loaded once for the page, whichever card draws it. A card registers a
+  // callback rather than assigning onload, so two cards on one page could
+  // not knock each other's repaint off.
+  const logoImg = new Image();
+  logoImg.src = '../../assets/food/cooking-club-white.png?v=1';
+  const logoWaiters = [];
+  logoImg.onload = () => { for (const fn of logoWaiters) fn(); };
+  function onLogoReady(fn) {
+    if (logoImg.complete && logoImg.naturalWidth) fn(); else logoWaiters.push(fn);
+  }
+  const logoReady = () => logoImg.complete && !!logoImg.naturalWidth;
+
+  // Does a box cross the corner's diagonal? A point is inside the triangle
+  // when (W - x) + y < TRI, and the box's top-right corner is the one that
+  // reaches it first.
+  function hitsCorner(b) {
+    return (W - (b.x + b.w)) + b.y < TRI;
+  }
+
+  /* ---------- the page around the canvas ---------- */
+
+  // The overlay is laid out in canvas pixels and scaled to the displayed size.
+  function syncScale(canvas, stage) {
+    const shown = canvas.getBoundingClientRect().width;
+    if (!shown) return;
+    const scale = shown / W;
+    if (stage.style.getPropertyValue('--card-scale') !== String(scale)) {
+      stage.style.setProperty('--card-scale', String(scale));
+    }
+  }
+
+  // One encoder setting for both cards. Quality 1 is not a round-number
+  // flourish: Chrome subsamples colour 4:2:0 at every quality below it and
+  // writes 4:4:4 only at 1.
+  function saveJPEG(canvas, raw, fallback) {
+    const base = (raw || '').trim() || fallback;
+    const safe = base.replace(/[^a-z0-9-_ ]/gi, '').trim().replace(/\s+/g, '-') || fallback;
+    const a = document.createElement('a');
+    a.href = canvas.toDataURL('image/jpeg', EXPORT_Q);
+    a.download = `${safe}.jpg`;
+    document.body.appendChild(a); a.click(); a.remove();
+  }
+
+  function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+
+  /* ---------- what the browser can do ---------- */
+
+  // What the browser actually does, not what it claims to expose: a property
+  // can exist and still not reach measureText or the raster. Probed once, in
+  // a scratch context, so the real one is never left in a probe state.
+  const CAP = (() => {
+    const g = document.createElement('canvas').getContext('2d');
+    g.font = '700 100px serif';
+    const plain = g.measureText('a b').width;
+    let wordSpacing = false, letterSpacing = false, fontKerning = false;
+    try { g.wordSpacing = '20px'; wordSpacing = Math.abs(g.measureText('a b').width - plain - 20) < 0.5; }
+    catch (e) { /* unsupported */ }
+    try { g.wordSpacing = '0px'; } catch (e) { /* noop */ }
+    try { g.letterSpacing = '10px'; letterSpacing = Math.abs(g.measureText('a b').width - plain - 30) < 0.5; }
+    catch (e) { /* unsupported */ }
+    try { g.letterSpacing = '0px'; } catch (e) { /* noop */ }
+    try {
+      g.fontKerning = 'normal'; const on = g.measureText('AV').width;
+      g.fontKerning = 'none'; const off = g.measureText('AV').width;
+      g.fontKerning = 'auto'; fontKerning = on !== off;
+    } catch (e) { /* unsupported */ }
+    return { wordSpacing, letterSpacing, fontKerning };
+  })();
+
+  /* ---------- one canvas's worth of the above ---------- */
+
+  // Everything below measures or draws, so it is bound to one context. The
+  // capability probe is not: it asks what the BROWSER does, once, in a
+  // scratch context, and the answer is the same for every canvas on the page.
+  function create(ctx) {
+    /* ---------- measuring: ported, including the capability probe ---------- */
+
+    function setFont(family, weight, size) {
+      ctx.font = `${weight} ${size}px ${family}`;
+    }
+
+
+    const spaceCache = new Map();
+    function baseSpace(family, weight, size) {
+      const key = `${weight}|${size}|${family}`;
+      let v = spaceCache.get(key);
+      if (v !== undefined) return v;
+      const hasLS = 'letterSpacing' in ctx, hasWS = 'wordSpacing' in ctx;
+      const ls = ctx.letterSpacing, ws = ctx.wordSpacing;
+      if (hasLS) ctx.letterSpacing = '0px';
+      if (hasWS) ctx.wordSpacing = '0px';
+      setFont(family, weight, size);
+      v = ctx.measureText(' ').width;
+      if (hasLS) ctx.letterSpacing = ls;
+      if (hasWS) ctx.wordSpacing = ws;
+      spaceCache.set(key, v);
+      return v;
+    }
+
+    function wordAdvance(st, size) {
+      if (st.wordSpace === null || st.wordSpace === undefined) {
+        return baseSpace(st.family, st.weight, size);
+      }
+      return st.wordSpace * size;
+    }
+
+    function wordSpacingPx(st, size) {
+      return wordAdvance(st, size) - baseSpace(st.family, st.weight, size)
+           - (CAP.letterSpacing ? st.tracking * size : 0);
+    }
+
+    // Font, tracking, word spacing and kerning together, so a measurement can
+    // never be taken under different settings than the drawing.
+    function setStyle(st, size) {
+      setFont(st.family, st.weight, size);
+      if (CAP.fontKerning) ctx.fontKerning = 'normal';
+      if (CAP.letterSpacing) ctx.letterSpacing = `${(st.tracking * size).toFixed(3)}px`;
+      if (CAP.wordSpacing) ctx.wordSpacing = `${wordSpacingPx(st, size).toFixed(3)}px`;
+      else if ('wordSpacing' in ctx) ctx.wordSpacing = '0px';
+    }
+
+    function measureLine(text, st, size) {
+      setStyle(st, size);
+      if (CAP.wordSpacing) return ctx.measureText(text).width;
+      const words = text.split(' ');
+      if (words.length === 1) return ctx.measureText(text).width;
+      let w = 0;
+      for (const word of words) w += ctx.measureText(word).width;
+      return w + (words.length - 1) * wordAdvance(st, size);
+    }
+
+    // The face's ink band: how far its tallest letter rises above the baseline
+    // and its deepest falls below, measured rather than assumed. `Hg` is not
+    // that band -- it misses the ascenders and the dots, which is what pushed
+    // every line against the top of its box. The probe carries a cap, the
+    // ascenders, the dotted letters and the descenders; the result is linear in
+    // the size (0.744 and 0.211 of it), and cached per size because it is read
+    // on every line of every render.
+    const BAND_PROBE = 'Hdfklbtgjpqy';
+    const bandCache = new Map();
+    function faceBand(st, size) {
+      const key = `${st.weight}|${size}|${st.family}`;
+      let v = bandCache.get(key);
+      if (v) return v;
+      setStyle(st, size);
+      const m = ctx.measureText(BAND_PROBE);
+      v = { asc: m.actualBoundingBoxAscent || size * 0.744,
+            desc: m.actualBoundingBoxDescent || size * 0.211 };
+      bandCache.set(key, v);
+      return v;
+    }
+
+    // One line's own ink, which is what gets centred in its own box.
+    function lineInk(text, st, size) {
+      setStyle(st, size);
+      const m = ctx.measureText(text || 'H');
+      return { asc: m.actualBoundingBoxAscent || size * 0.66,
+               desc: m.actualBoundingBoxDescent || size * 0.21 };
+    }
+
+    function metrics(st, size) {
+      setStyle(st, size);
+      const m = ctx.measureText('Hg');
+      return {
+        ascent: m.actualBoundingBoxAscent || size * 0.66,
+        descent: m.actualBoundingBoxDescent || size * 0.21,
+        fontAscent: m.fontBoundingBoxAscent || size * 0.8,
+        fontDescent: m.fontBoundingBoxDescent || size * 0.2,
+      };
+    }
+
+    /* ---------- wrapping: ported ---------- */
+
+    // Every index at which a line may break: one whitespace character, which
+    // the break consumes. Because exactly one character goes, the lines
+    // rejoined with '\n' have the raw text's length and differ from it only at
+    // whitespace positions -- which is what keeps the overlay's caret offsets
+    // mapped one-to-one onto the canvas's glyphs.
+    function breakOps(text) {
+      const ops = [];
+      for (let i = 0; i < text.length; i++) if (/\s/.test(text[i])) ops.push(i);
+      return ops;
+    }
+
+    function sliceLines(text, breaks) {
+      const lines = [];
+      let start = 0;
+      for (const b of breaks) { lines.push(text.slice(start, b)); start = b + 1; }
+      lines.push(text.slice(start));
+      return lines;
+    }
+
+    // Only an over-long token is ever split, and only here: ordinary words are
+    // measured and drawn whole, so the font's shaping stays intact.
+    function breakLongWord(word, maxWidth) {
+      const pieces = [];
+      let piece = '';
+      for (const ch of word) {
+        if (piece && ctx.measureText(piece + ch).width > maxWidth) {
+          pieces.push(piece);
+          piece = ch;
+        } else {
+          piece += ch;
+        }
+      }
+      if (piece) pieces.push(piece);
+      return pieces;
+    }
+
+    function wrap(text, st, size, maxWidth) {
+      setStyle(st, size);
+      if (!text) return [];
+      const ops = breakOps(text);
+      const breaks = [];
+      const M = (a, b) => measureLine(text.slice(a, b), st, size);
+      let start = 0;
+      let guard = 0;
+      while (guard++ < 1000) {
+        if (M(start, text.length) <= maxWidth) break;
+        let chosen = -1;
+        for (let k = 0; k < ops.length; k++) {
+          const b = ops[k];
+          if (b <= start) continue;
+          if (M(start, b) <= maxWidth) chosen = b;
+          else break;
+        }
+        if (chosen < 0) {
+          let nextOp = -1;
+          for (const b of ops) if (b > start) { nextOp = b; break; }
+          const end = nextOp < 0 ? text.length : nextOp;
+          setStyle(st, size);
+          const pieces = breakLongWord(text.slice(start, end), maxWidth);
+          const head = sliceLines(text, breaks).slice(0, -1);
+          const rest = nextOp < 0 ? '' : text.slice(nextOp + 1);
+          const tail = rest ? wrap(rest, st, size, maxWidth) : [];
+          return [...head, ...pieces, ...tail];
+        }
+        breaks.push(chosen);
+        start = chosen + 1;
+      }
+      return sliceLines(text, breaks);
+    }
+
+    /* ---------- the corner ---------- */
+
+    // A right isosceles triangle flush to the top and right edges, with the
+    // lockup inside it. Nothing here is positioned by hand: the logo's box
+    // comes off the two edges and the triangle's size comes off the logo.
+    function drawCorner() {
+      ctx.save();
+      ctx.fillStyle = CORAL;
+      ctx.beginPath();
+      ctx.moveTo(W - TRI, 0);
+      ctx.lineTo(W, 0);
+      ctx.lineTo(W, TRI);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+      if (logoImg.complete && logoImg.naturalWidth) {
+        ctx.drawImage(logoImg, W - CORNER_CLEAR - LOGO_W, CORNER_CLEAR, LOGO_W, LOGO_H);
+      }
+    }
+
+    return { setFont, setStyle, measureLine, faceBand, lineInk, metrics,
+             baseSpace, wordAdvance, wordSpacingPx,
+             breakOps, sliceLines, breakLongWord, wrap, drawCorner };
+  }
+
+  return { W, H, EXPORT_Q, SANS, CORAL, INK, CAP,
+           LOGO_RATIO, TRI, LOGO_W, LOGO_H, LOGO_DIAG_INK, CORNER_CLEAR,
+           create, onLogoReady, logoReady, hitsCorner, syncScale, saveJPEG, clamp };
+})();
