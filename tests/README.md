@@ -57,7 +57,16 @@ BASE=http://localhost:9000 node tests/card-delete.js
   half and empty each painting the right colours, the count and the rating
   hide, the arrow sits below or beside, one line to four keep the pitch, copy
   too long stops at the floor and warns, nothing crosses the corner, the photo
-  reaches all four edges, and the exported JPG is the preview at 4:4:4.
+  reaches all four edges, and the exported JPG is the preview at 4:4:4. It
+  asserts the default card's canvas hash, `3020349958`, recorded before
+  `card-core.js` was extracted out of `app.js` and before the workspace was
+  built around it, which is what says neither move touched its pixels. And it
+  covers the photograph's rotation: the controls sitting in the image panel,
+  a quarter turn leaving the boxes, the rating, the arrow and the corner's own
+  pixel count untouched, no angle leaving a corner of the canvas empty even
+  with the pan dragged past the edge, zoom still biting on top of a turn, the
+  rotation surviving a round trip through the workspace, Reset putting it
+  upright without altering the upload, and the export carrying it.
 - **`food-recipe.js`** — the Cooking Club Recipe card: the mockup's
   composition read off the canvas, every description starting at one x with
   wrapped lines following it, bold quantities proven by the ink of the same
