@@ -121,35 +121,47 @@ const near = (a, b, t) => Math.abs(a - b) <= t;
      + `down the edge`);
 
   // ---- the logo sits evenly inside it
-  const logo = await page.evaluate(() => {
-    const white = (p) => p[0] > 235 && p[1] > 235 && p[2] > 235;
-    let x0 = 1200, x1 = -1, y0 = 1500, y1 = -1;
-    for (let y = 0; y < 460; y++) {
-      for (let x = 700; x < 1200; x++) {
-        if (white(window.T.px(x, y))) {
+  // EVERY pixel the lockup paints, found by looking inside the coral for
+  // anything that is not coral. Two reasons it is done that way rather than
+  // by hunting white: the artwork's outer ink is partly transparent, so a
+  // white threshold loses 3px off the soft right edge and reads the lockup
+  // narrower than it is drawn; and the clearance that matters is to the INK,
+  // because the lockup's lower-left BOX corner is empty and the diagonal
+  // passes under it. `reach` is the lowest-leftmost ink in the 45-degree
+  // sense, which is the pixel nearest the diagonal.
+  const logo = await page.evaluate((TRI) => {
+    const CORAL = [255, 80, 60];
+    const painted = (q) => Math.abs(q[0] - CORAL[0]) + Math.abs(q[1] - CORAL[1])
+                         + Math.abs(q[2] - CORAL[2]) > 8;
+    let x0 = 1200, x1 = -1, y0 = 1500, y1 = -1, reach = -1;
+    for (let y = 0; y < TRI - 2; y++) {
+      for (let x = 1200 - TRI + 2; x < 1200; x++) {
+        if ((1200 - x) + y >= TRI - 2) continue;      // inside the coral only
+        if (painted(window.T.px(x, y))) {
           if (x < x0) x0 = x; if (x > x1) x1 = x;
           if (y < y0) y0 = y; if (y > y1) y1 = y;
+          if ((1200 - x) + y > reach) reach = (1200 - x) + y;
         }
       }
     }
-    return { x0, x1, y0, y1 };
-  });
+    return { x0, x1, y0, y1, reach };
+  }, geom.TRI);
   const clearTop = logo.y0;
   const clearRight = 1200 - logo.x1 - 1;
-  const clearDiag = (geom.TRI - ((1200 - logo.x0) + logo.y1)) / Math.SQRT2;
-  ok(near(clearTop, geom.CORNER_MARGIN, 3) && near(clearRight, geom.CORNER_MARGIN, 3),
+  const clearDiag = (geom.TRI - logo.reach) / Math.SQRT2;
+  ok(near(clearTop, geom.CORNER_CLEAR, 1) && near(clearRight, geom.CORNER_CLEAR, 1),
      `the lockup clears the top and right edges by the same margin -> ${clearTop} and `
-     + `${clearRight} against ${geom.CORNER_MARGIN}`);
-  ok(clearDiag > 12 && near(clearDiag, geom.CORNER_CLEAR, 2),
-     `and clears the diagonal by as much again, so no corner of it crosses onto the photo `
-     + `-> ${clearDiag.toFixed(1)} against ${geom.CORNER_CLEAR.toFixed(1)}`);
-  ok(near(logo.x1 - logo.x0 + 1, geom.LOGO_W, 4) && geom.LOGO_W === 150,
-     `the lockup is drawn at its own 150 and the triangle is sized around it, not the `
-     + `other way about -> ${logo.x1 - logo.x0 + 1}px wide, legs ${geom.TRI}`);
+     + `${clearRight} against ${geom.CORNER_CLEAR}`);
+  ok(clearDiag > 0 && near(clearDiag, geom.CORNER_CLEAR, 2),
+     `and no pixel of it reaches the diagonal, by as much again -> the nearest ink is `
+     + `${clearDiag.toFixed(1)} off it, against ${geom.CORNER_CLEAR}`);
+  ok(near(logo.x1 - logo.x0 + 1, geom.LOGO_W, 1) && geom.LOGO_W === 180,
+     `the lockup is drawn at its own 180 -> ${logo.x1 - logo.x0 + 1}px wide, measured `
+     + `to the ink rather than the box, which is what fits it in ${geom.TRI} legs`);
   ok(near(geom.TRI, 351, 2),
-     `and the corner gives the photograph its room back -> ${geom.TRI} legs, a fifth off `
-     + 'the 440 it started at');
-  ok(near(clearTop, geom.CORNER_CLEAR, 2) && near(clearRight, geom.CORNER_CLEAR, 3),
+     `and the corner did NOT grow with it -> ${geom.TRI} legs, the size it was at a `
+     + '150 lockup');
+  ok(near(clearTop, clearRight, 2) && near(clearTop, clearDiag, 2),
      `with one clearance all round: ${clearTop} top, ${clearRight} right, `
      + `${clearDiag.toFixed(1)} off the diagonal`);
   ok(near((logo.x1 - logo.x0 + 1) / (logo.y1 - logo.y0 + 1), 400 / 362, 0.06),

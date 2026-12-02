@@ -142,14 +142,19 @@ and the photo panel with its pan and zoom.
 - **The arrow is flush with the rectangles, not the text:** tail on the left
   edge when left-aligned, tip on the right edge when right-aligned, centred
   under the box when centred, with the same gap above it every time.
-- **The corner is derived, not placed.** The triangle is a 45° right isosceles
-  flush to the top and right edges, and its size comes from the logo:
-  `TRI = LOGO_W + LOGO_H + 2 × MARGIN + MARGIN × √2`, the arithmetic of
-  fitting a box into a corner with the same clearance from both edges and the
-  diagonal — one margin constant, and the triangle follows. The mockups' own
-  lockup overhangs the diagonal onto the photo; 351 legs around a logo that
-  stays exactly 150 wide is the same device with the clearance it needs, and
-  leaves the photography its corner.
+- **The corner is fixed and the clearance is derived.** The triangle is a 45°
+  right isosceles flush to the top and right edges with 351px legs, and the
+  180px lockup inside it is placed by
+  `CORNER_CLEAR = (TRI − LOGO_W − LOGO_H × LOGO_DIAG_INK) / (2 + √2)` — the
+  arithmetic of fitting a lockup into a corner with the same clearance from
+  both edges and the diagonal, solved for the clearance rather than for the
+  triangle. (It ran the other way first, which is where 351 came from: a 150
+  logo at a 19px margin.) The clearance is measured to the **artwork**, not
+  to its bounding box: the lockup's lower-left box corner is empty, so its
+  ink reaches only 0.6215 of the way down in the 45° direction against the
+  box's 1.0, and that is what lets the logo be 20% bigger inside the same
+  corner — 20px of air on all three sides, where the bounding box would allow
+  2.4. `build-logos.py` prints the number for each lockup.
 - **The rating is drawn, not typed.** Five geometric star paths — a font would
   render differently wherever the tool is opened, and a glyph cannot be half
   filled — in the brand coral `#FF503C`, with an empty star outlined in

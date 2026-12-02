@@ -80,27 +80,38 @@
   const ARROW_SIDE_EM = 0.167; // beside the last line's box
 
   // The corner. The triangle is a right isosceles one flush to the top and
-  // right edges, and its size is DERIVED from the logo so the three
-  // clearances stay equal: the logo's lower-left corner is the binding one,
-  // and its perpendicular distance from the diagonal is CLEAR.
+  // right edges, and it is a FIXED dimension: the size that was approved.
+  // The logo's clearance is what gets derived from it, which is the inverse
+  // of how this started -- then the logo was fixed at 150 and the triangle
+  // followed it:
   //
-  //   TRI = LOGO_W + LOGO_H + 2 x MARGIN + CLEAR x sqrt(2)
+  //   TRI = LOGO_W + LOGO_H + 2 x MARGIN + CLEAR x sqrt(2)   // 351 at 150
   //
-  // The mockups draw a ~350 triangle around a ~180 logo, which puts the
-  // lockup's corner over the diagonal and onto the photograph; 440 around
-  // 150 is the same device with the clearances it needs.
+  // The clearance is measured to the ARTWORK, not to its bounding box, and
+  // that is what lets the lockup be 20% bigger inside the same corner. The
+  // binding corner is the lower-left one, and in this lockup it is EMPTY:
+  // the rainbow, the three centred lines of type and the cutlery all sit
+  // away from it. Measured over the asset's inked pixels,
+  // max(v - ratio x u) is 0.6215 where the bounding box would be 1.0 -- in
+  // the 45-degree direction the ink reaches only 62% of the way down the
+  // box. Placed by the box a 180 logo would have 2.4px of air; placed by
+  // its ink it has 20, which is MORE than the 150 one had. The supplied
+  // mockups agree: example 1 is a ~347 triangle around a logo whose ink is
+  // 180x165, clearing 23 top, 21 right and 14 off the diagonal.
   const LOGO_RATIO = 400 / 362;      // the pre-sized asset's own proportions
-  const LOGO_W = 150;
+  const TRI = 351;
+  const LOGO_W = 180;
   const LOGO_H = Math.round(LOGO_W / LOGO_RATIO);
-  // One tunable: how much air the lockup gets. The triangle follows, so the
-  // clearance from the top edge, the right edge and the diagonal stay equal
-  // whatever the logo is sized at. 19 puts the legs at 351 -- a fifth off the
-  // 440 this started at, which gives the photograph its corner back without
-  // touching the lockup, which stays exactly 150 wide.
-  const CORNER_MARGIN = 19;
-  const TRI = Math.round(LOGO_W + LOGO_H + 2 * CORNER_MARGIN
-                         + CORNER_MARGIN * Math.SQRT2);
-  const CORNER_CLEAR = (TRI - LOGO_W - LOGO_H - 2 * CORNER_MARGIN) / Math.SQRT2;
+  // Measured off assets/food/cooking-club-*.png, which build-logos.py prints
+  // so it can be rechecked if the artwork is ever resupplied. Lower means a
+  // deader corner and so more room for the lockup.
+  const LOGO_DIAG_INK = 0.6215;
+  // One clearance, the same off the top edge, the right edge and the
+  // diagonal, so the lockup sits optically centred in the corner. Solve
+  //   TRI = LOGO_W + k + LOGO_H x DIAG_INK + k + k x sqrt(2)
+  // for k. 20 at 180 wide; the whole pixel is what the drawn position wants.
+  const CORNER_CLEAR = Math.round((TRI - LOGO_W - LOGO_H * LOGO_DIAG_INK)
+                                  / (2 + Math.SQRT2));
 
   const PLACEHOLDER = 'Click to add a headline';
 
@@ -523,7 +534,7 @@
     ctx.fill();
     ctx.restore();
     if (logoImg.complete && logoImg.naturalWidth) {
-      ctx.drawImage(logoImg, W - CORNER_MARGIN - LOGO_W, CORNER_MARGIN, LOGO_W, LOGO_H);
+      ctx.drawImage(logoImg, W - CORNER_CLEAR - LOGO_W, CORNER_CLEAR, LOGO_W, LOGO_H);
     }
   }
 
@@ -1062,7 +1073,7 @@
 
   window.__food = {
     layout: chooseLayout,
-    geom: { W, H, SAFE, BOTTOM_INSET, TOP_MIN, TRI, LOGO_W, LOGO_H, CORNER_MARGIN,
+    geom: { W, H, SAFE, BOTTOM_INSET, TOP_MIN, TRI, LOGO_W, LOGO_H, LOGO_DIAG_INK,
             CORNER_CLEAR, PAD_X_EM, PAD_Y_EM, GAP_EM, RATE_EM, HEAD, CORAL, INK, EMPTY_STAR },
     align: () => ({ ...align }),
     setAlign: (h, v) => { if (h) align.h = h; if (v) align.v = v; render(); },

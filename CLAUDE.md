@@ -678,15 +678,32 @@ so the whole team gets them, rather than in one person's browser.
   the composition's outer edge is the box. Left puts its tail on the box's
   left edge, right puts its tip on the right edge, centre centres it under
   the box, and the gap above it is the same at every alignment.
-- The corner is DERIVED, not placed: `TRI = LOGO_W + LOGO_H + 2 x MARGIN +
-  MARGIN x sqrt(2)`, which is the arithmetic of fitting a box into a
-  45-degree corner with the SAME clearance on the top edge, the right edge
-  and the diagonal. `CORNER_MARGIN` is the one tunable and everything
-  follows: at 19 the legs are 351 around a logo that stays exactly 150 wide.
-  It was 440 first, which took too much of the photograph; the mockups' own
-  ~350 triangle holds a ~180 logo whose lower-left corner crosses the
-  diagonal onto the photo, which is the thing the derivation exists to
-  prevent. Change the logo's size, or the margin, and the triangle follows.
+- The corner is 351 legs and the clearance is what gets DERIVED, which is the
+  inverse of how it started. The triangle used to follow the logo —
+  `TRI = LOGO_W + LOGO_H + 2 x MARGIN + MARGIN x sqrt(2)`, the arithmetic of
+  fitting a box into a 45-degree corner with the SAME clearance on the top
+  edge, the right edge and the diagonal, which gave 351 around a 150 logo at
+  a margin of 19 (and 440 before that, which took too much of the
+  photograph). The corner is now a fixed dimension and the logo is 180, so
+  the same equation is solved for the clearance instead.
+- The logo's clearance is measured to the ARTWORK, never to its bounding box,
+  and that is the whole reason a 180 lockup fits a corner sized for a 150
+  one. The binding corner is the lower-left, and in this lockup it is EMPTY:
+  the rainbow, the three centred lines and the cutlery all sit away from it.
+  Over the asset's inked pixels `max(v - ratio x u)` is **0.6215** where the
+  bounding box's own corner would be 1.0 — in the 45-degree direction the ink
+  reaches 62% of the way down the box. `LOGO_DIAG_INK` is that number,
+  `build-logos.py` prints it for each lockup so it can be rechecked if the
+  artwork is resupplied, and
+  `CORNER_CLEAR = (TRI - LOGO_W - LOGO_H x LOGO_DIAG_INK) / (2 + sqrt(2))`
+  is 20 at 180 wide. Placed by the bounding box the same logo would have
+  2.4px of air; placed by its ink it has 20, which is MORE than the 150
+  lockup had. Measured off the rendered canvas: 20 top, 20 right, 20.5 off
+  the diagonal. The mockups agree rather than disagree — re-measured,
+  example 1 is a ~347 triangle around a logo whose ink is 180x165, clearing
+  23, 21 and 14 — and the note that used to stand here, that the mock's
+  lockup crosses the diagonal onto the photo, was a bounding-box reading of
+  that same empty corner.
 - A stroked star is drawn on a SMALLER path than a filled one, by a measured
   amount: a star's point is 36 degrees wide, so a mitred join there runs out
   to `stroke / (2 sin 18deg)` — 1.62 times the stroke — and the outlined

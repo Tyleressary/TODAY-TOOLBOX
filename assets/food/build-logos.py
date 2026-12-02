@@ -4,12 +4,19 @@
 # the edges), and write the result beside the sources.
 #
 # Why pre-size at all: the supplied artwork is 3854x3484 and the card draws it
-# at 150px wide. The toolbox already learned that lesson once -- drawing the
+# at 180px wide. The toolbox already learned that lesson once -- drawing the
 # 11723px TODAY lockup at 247px cost 136ms a render against a ~37ms keystroke
 # budget -- and assets/logo-black.build.py is the same script for that mark.
-# 400 is a little under 3x the drawn size, so the logo stays crisp if it grows.
+# 400 is over twice the drawn size, so the logo stays crisp if it grows again.
 #
 #     python3 assets/food/build-logos.py
+#
+# It also prints the number the card's corner is placed by. The lockup sits in
+# a 45-degree corner, so what decides its clearance from the diagonal is how
+# far its INK reaches toward the lower-left -- max(v - ratio x u) over the
+# inked pixels, against 1.0 for the bounding box's own corner. That corner is
+# empty in these lockups, and app.js's LOGO_DIAG_INK is this number. Recheck
+# it here if the artwork is ever resupplied.
 #
 # Sources in assets/food/source/ are the supplied files, untouched: original
 # colours, transparency and proportions. They are the brand assets; these are
@@ -51,5 +58,11 @@ for name in sorted(os.listdir(SRC)):
 
     out = os.path.join(HERE, name)
     small.save(out, optimize=True)
-    print('wrote', name, small.size, 'from', im.size, 'ratio',
-          round(small.size[0] / small.size[1], 4))
+
+    sw, sh = small.size
+    ratio = sw / sh
+    alpha = small.getchannel('A').load()
+    reach = max((y / sh) - ratio * (x / sw)
+                for y in range(sh) for x in range(sw) if alpha[x, y] > 24)
+    print('wrote', name, small.size, 'from', im.size, 'ratio', round(ratio, 4),
+          '-- diagonal ink reach', round(reach, 4), '(bounding box 1.0)')
