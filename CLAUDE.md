@@ -625,3 +625,62 @@ so the whole team gets them, rather than in one person's browser.
   built from a snapshot of the start-up document — not in the workspace. The
   workspace used to enumerate the fields it copied, which is exactly the list
   that goes stale when a field is added to `getState()`.
+
+## The Food template — TODAY Cooking Club
+
+- `social-templates/food/` is its OWN engine, and that is the point. The
+  Carousel Builder's `app.js` carries byte-exact hashes and three layouts of
+  its own, so the way to keep Food from moving it is not to share a file with
+  it. What IS shared is everything already standalone: `toolbox.css`, the
+  self-hosted faces, `smart-punctuation.js` and the proofreader. What is
+  PORTED, mechanism and comments intact, is the proven machinery — the
+  capability probe and `setStyle`/`measureLine`, the greedy `wrap` whose
+  one-character breaks keep the overlay's caret offsets on the canvas's
+  glyphs, the transparent contenteditable overlay, the photo panel with its
+  pan and zoom, and the quality-1 export. Porting it is deliberate
+  duplication: the alternative is finding the same bugs twice.
+- Every number comes off the two supplied 1200x1500 mockups, and the ones
+  that matter are: the headline is **Source Sans 3 Black at 90px** (measured
+  — "Pumpkin Spice Latte Is" inks 906px in the mockup and 908 in that face at
+  that size), ink is the Charcoal already here (the mock reads 54,58,67), the
+  white boxes are 94 tall with the text inset 21 and 8, the line pitch is 108
+  so the white gap is 14, the stars are 54x49 at a 64 pitch against a 31 cap,
+  the brand coral is **#FF503C** exactly as the logo artwork carries it, an
+  empty star is outlined #CCCCCC, and the arrow is white, ~124 wide, with a
+  soft shadow.
+- The padding is on the ADVANCE, never on the ink: `boxW = measureLine(line)
+  + 2 x PAD_X`, and the height comes from the face's metrics rather than each
+  line's own ink. A line with no descender must get the same box as one with,
+  or the rhythm breaks — which is also why the suite checks the box against
+  the measured line rather than against where the ink happens to start (an
+  `M` and an `A` have different side bearings and always will).
+- All of it scales with the headline size, as em factors — PAD_X 0.2333,
+  PAD_Y 0.0889, GAP 0.1556, the rating 0.53 — so shrinking the type keeps the
+  proportions rather than stranding 21px of padding under 65px type.
+- The corner is DERIVED, not placed: `TRI = LOGO_W + LOGO_H + 2 x MARGIN +
+  CLEAR x sqrt(2)`, which is the arithmetic of fitting a box into a 45-degree
+  corner with equal clearance on the top edge, the right edge and the
+  diagonal. The mockups draw a ~350 triangle around a ~180 logo, which puts
+  the lockup's lower-left corner over the diagonal and onto the photograph;
+  440 around 150 is the same device with the clearances it needs. Change the
+  logo's size and the triangle follows.
+- A stroked star is drawn on a SMALLER path than a filled one, by a measured
+  amount: a star's point is 36 degrees wide, so a mitred join there runs out
+  to `stroke / (2 sin 18deg)` — 1.62 times the stroke — and the outlined
+  stars measured 58px against the filled ones' 46. `MITRE` is that constant
+  and the inset is what makes all five stars identical, which the brief asks
+  for in those words.
+- The stars are a drawn path, never a glyph or an emoji: a font renders
+  differently wherever the tool is opened, and a glyph cannot be half filled
+  without a second font. A half star is the coral outline with its left half
+  clipped and filled.
+- `Place` is Bottom or Centre and nothing else. A top-placed group would run
+  into the corner, and the mockups show exactly two compositions — centred,
+  and lower-left. The layout proves it rather than trusting it: a box is
+  inside the corner when `(W - x) + y < TRI`, and a layout where any box is
+  counts as overflow, so the fitting sweep moves away from it.
+- The lockups live in `assets/food/`: `source/` holds the three supplied
+  PNGs untouched — coral #FF503C, white, and black #231F20, all 3854x3484
+  RGBA — and `build-logos.py` pre-sizes each to 400 wide for drawing. Same
+  lesson as `assets/logo-black.build.py`: drawing the full-size artwork into
+  a 150px box every render is the 136ms mistake.

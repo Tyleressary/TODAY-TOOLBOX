@@ -1,0 +1,185 @@
+/* Cooking Club headline card.
+   The page chrome, the segmented buttons, the upload slot and the export row
+   all come from assets/toolbox.css; what is here is this tool's layout and
+   the editing overlay, which is the one part that has to be laid out in the
+   card's own pixels. */
+
+.food-main > .food-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 560px) 360px;
+  gap: var(--space-5);
+  align-items: start;
+  justify-content: center;
+}
+
+.canvas-col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.card-tools {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.card-tools .tools-slot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 14px;
+}
+
+.card-tools .control-group {
+  width: 100%;
+  align-items: flex-start;
+}
+
+/* ---- the card ---- */
+
+.card-stage {
+  position: relative;
+  width: 100%;
+  max-width: 560px;
+  overflow: hidden;
+  /* The overlay is laid out in real canvas pixels and scaled down to the
+     displayed size. CSS cannot divide px by px into the unitless number
+     scale() needs, so app.js sets this from the canvas's rendered width. */
+  --card-scale: 1;
+}
+
+.card-stage #canvas {
+  display: block;
+  width: 100%;
+  max-width: none;
+}
+
+.edit-layer {
+  position: absolute;
+  inset: 0;
+  width: 1200px;
+  height: 1500px;
+  transform: scale(var(--card-scale));
+  transform-origin: top left;
+  pointer-events: none;
+}
+
+/* Transparent type over the canvas: what you see is the canvas, what you
+   edit is this. The two are laid out from the same measurements, so the
+   caret lands on the glyphs. */
+.edit-text {
+  position: absolute;
+  margin: 0;
+  padding: 0;
+  font-family: 'Source Sans 3 Canvas', var(--font-ui);
+  color: transparent;
+  caret-color: #363b43;
+  outline: none;
+  cursor: text;
+  pointer-events: auto;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+
+.edit-text::selection { background: rgba(255, 80, 60, 0.3); }
+.edit-text:hover { box-shadow: inset 0 0 0 2px rgba(255, 80, 60, 0.45); }
+.edit-text:focus { box-shadow: inset 0 0 0 2px rgba(255, 80, 60, 0.9); }
+
+/* An empty headline keeps a visible target, so there is always somewhere to
+   click. The white box behind it is drawn to the placeholder's own measure. */
+.edit-text:empty::before,
+.edit-text.is-blank::before {
+  content: attr(data-placeholder);
+  color: rgba(54, 59, 67, 0.55);
+}
+
+.edit-hint {
+  margin: 0;
+  text-align: center;
+  font-size: var(--text-xs);
+  color: var(--text-dim);
+}
+
+.size-note {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--text-dim);
+  text-align: center;
+}
+
+.size-note:empty { display: none; }
+
+.size-note.is-warning {
+  color: var(--accent-dark);
+  font-weight: 700;
+}
+
+/* ---- the rating controls ---- */
+
+.check-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-sm);
+  color: var(--text);
+}
+
+.check-line input[type="checkbox"] { accent-color: var(--accent); }
+
+.rating-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.rating-row input[type="range"] {
+  flex: 1 1 auto;
+  min-width: 0;
+  accent-color: #ff503c;
+}
+
+.rating-out {
+  min-width: 2.2em;
+  text-align: right;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.count-label {
+  font-size: var(--text-sm);
+  color: var(--text-dim);
+}
+
+.count-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 6px 8px;
+  font: inherit;
+  font-size: var(--text-sm);
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.count-input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.card-tools .control-group[hidden] { display: none; }
+
+/* Narrow windows and phones: the two columns stack, and the card keeps the
+   width so the controls go under it rather than beside it. */
+@media (max-width: 1000px) {
+  .food-main > .food-layout {
+    grid-template-columns: minmax(0, 560px);
+  }
+  .card-tools { max-width: 560px; }
+}

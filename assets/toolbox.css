@@ -317,6 +317,8 @@ a { color: inherit; }
 .fill-amber  { --fill: var(--amber-500);  --tint: var(--amber-200); --label: #ffffff; }
 .fill-green  { --fill: var(--green-600);  --tint: var(--green-100); --label: #ffffff; }
 .fill-purple { --fill: var(--purple-500); --tint: var(--purple-100);--label: #ffffff; }
+/* The TODAY Cooking Club coral, taken from the supplied logo artwork. */
+.fill-coral  { --fill: #ff503c;           --tint: #ffd9d3;          --label: #ffffff; }
 
 /* ===================================================================
    Home link — lavender pill with an editorial word

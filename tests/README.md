@@ -46,6 +46,15 @@ BASE=http://localhost:9000 node tests/card-delete.js
   layouts, bold and italic (including that the italic is a drawn face rather
   than a slant), paragraphs through the card document, the fitting rule and
   its warning, the toolbar it gets, and three styles in one carousel.
+- **`food-card.js`** — the Cooking Club headline card, read off the rendered
+  canvas: the corner's diagonal is a straight 45° flush to both edges and the
+  lockup clears all three sides evenly, every line's box is the measured line
+  plus the same padding with the same height and gap, the boxes follow left,
+  centre and right, the five stars are identical and evenly pitched with full,
+  half and empty each painting the right colours, the count and the rating
+  hide, the arrow sits below or beside, one line to four keep the pitch, copy
+  too long stops at the floor and warns, nothing crosses the corner, the photo
+  reaches all four edges, and the exported JPG is the preview at 4:4:4.
 - **`card-body.js`** — the Text card's body copy: the Enter key driven
   through the real keyboard (one press a soft break, two a paragraph, the key
   unable to make a blank line), a paste keeping its own breaks, and the hard

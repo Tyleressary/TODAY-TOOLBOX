@@ -17,7 +17,7 @@ The home page lists categories; each category page lists its templates.
 ```
 /                             Toolbox home
 /editorial-templates/         Editorial Templates — 5 templates
-/social-templates/            Social Templates — empty for now
+/social-templates/            Social Templates — Carousel Builder, Food
 ```
 
 The Split Image Generator lives at `/split-image/` and is listed under Editorial
@@ -107,6 +107,54 @@ Builds split-image graphics for social/promo use:
 New templates are added as subfolders here and linked from the hub page.
 
 ### Social Templates (`/social-templates/`)
+
+#### Food — Cooking Club Headline (`/social-templates/food/`)
+
+A TODAY Cooking Club headline card: a photograph to all four edges, a coral
+corner carrying the lockup, a star rating, and a headline whose every line
+sits on its own white rectangle. 1200×1500, exported at JPEG quality 1 like
+the rest.
+
+Its own engine, deliberately. The Carousel Builder's card carries byte-exact
+regression hashes and three layouts of its own, so the way to keep this
+template from moving that one is not to share a file with it — what is shared
+is everything already standalone (the faces, `toolbox.css`, smart punctuation,
+the proofreader) and what is ported is the proven machinery: the
+capability-probed measuring, the greedy wrap, the transparent editing overlay
+and the photo panel with its pan and zoom.
+
+- **Measured off the supplied mockups, then made consistent.** The headline is
+  Source Sans 3 Black at 90px — the mockup's "Pumpkin Spice Latte Is" inks
+  906px and that face at that size inks 908 — in the Charcoal the toolbox
+  already uses. Each line's white box is the line's own measured width plus 21
+  each side, 94 tall from the face's metrics rather than from that line's ink
+  (a line without descenders has to get the same box as one with, or the
+  rhythm breaks), and the boxes are 14 apart. Everything scales with the type
+  size as em factors, so shrinking the headline keeps the proportions.
+- **The corner is derived, not placed.** The triangle is a 45° right isosceles
+  flush to the top and right edges, and its size comes from the logo:
+  `TRI = LOGO_W + LOGO_H + 2 × MARGIN + CLEAR × √2`, the arithmetic of fitting
+  a box into a corner with equal clearance from both edges and the diagonal.
+  The mockups' own lockup overhangs the diagonal onto the photo; 440 legs
+  around a 150 logo is the same device with the clearance it needs.
+- **The rating is drawn, not typed.** Five geometric star paths — a font would
+  render differently wherever the tool is opened, and a glyph cannot be half
+  filled — in the brand coral `#FF503C`, with an empty star outlined in
+  neutral grey and a half star outlined in coral with its left half filled. A
+  stroked star is drawn on a smaller path than a filled one by a measured
+  amount: a star's point is 36° wide, so a mitred join there runs out to 1.62
+  times the stroke, which made the outlined stars 58px against the filled
+  ones' 46. Value 0–5 in halves, an editable review count that can be hidden,
+  and the whole block can be hidden.
+- **The arrow** is a vector shaft and head in white with the mockups' soft
+  shadow, below the headline or beside the last line, following the
+  alignment.
+- Place is Bottom or Centre, Align is Left, Centre or Right, and no
+  combination can run into the corner: a box crossing `(W − x) + y < TRI`
+  counts as overflow, so the fitting sweep moves away from it. Copy too long
+  for the card steps 90 → 65 and then says so rather than shrinking on.
+- The lockups live in `assets/food/`, the three supplied files untouched in
+  `source/` and a 400px render copy built by `build-logos.py` beside them.
 
 #### Social Card (`/social-templates/social-card/`)
 

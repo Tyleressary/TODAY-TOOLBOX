@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cooking Club Headline | TODAY Toolbox</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Bodoni:ital,wght@0,400..700;1,400..700&family=Source+Sans+3:wght@400;600;700;900&display=swap">
+<link rel="stylesheet" href="../../assets/toolbox.css?v=13">
+<link rel="stylesheet" href="../../assets/proofread.css?v=2">
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+  <header class="page-shell">
+    <div class="brand-band">
+      <img src="../../assets/logo.png?v=3" alt="TODAY" class="site-logo">
+      <h1 class="brand-word">Cooking Club Headline</h1>
+    </div>
+    <p class="page-intro">A TODAY Cooking Club headline card, 1200&times;1500.</p>
+  </header>
+
+  <main class="page-shell food-main">
+    <div class="food-layout">
+      <!-- The card, and nothing else: every control lives in the panel so the
+           canvas column can stay as narrow as the card it previews. -->
+      <section class="canvas-col" aria-label="Card">
+        <div class="card-stage" id="stage">
+          <canvas id="canvas" width="1200" height="1500"></canvas>
+          <div class="edit-layer">
+            <div class="edit-text" id="edHeadline" contenteditable="plaintext-only"
+                 role="textbox" aria-label="Headline"
+                 data-placeholder="Click to add a headline">Making Your Own Pumpkin Spice Latte Is Anything But Basic</div>
+          </div>
+        </div>
+
+        <p class="edit-hint">Click the headline on the card to edit it. Drag the card to move the photo.</p>
+        <p class="size-note" id="sizeNote"></p>
+        <p class="size-note" id="proofNote"></p>
+
+        <section class="export-panel" aria-label="Export">
+          <label for="filename">File name</label>
+          <input id="filename" type="text" placeholder="cooking-club" autocomplete="off">
+          <button type="button" id="downloadBtn">Download JPG</button>
+        </section>
+      </section>
+
+      <aside class="card-tools" aria-label="Card controls">
+        <h2 class="subtitle" id="toolsTitle">Headline controls</h2>
+        <div class="tools-slot" id="toolsSlot">
+
+          <div class="control-group ctl-image upload-group" id="uploadRow"></div>
+
+          <div class="control-group ctl-align">
+            <span class="control-label" id="alignLabel">Align</span>
+            <div class="segmented" id="alignX" role="group" aria-labelledby="alignLabel">
+              <button type="button" data-v="left">Left</button>
+              <button type="button" data-v="center" class="active">Center</button>
+              <button type="button" data-v="right">Right</button>
+            </div>
+          </div>
+
+          <div class="control-group ctl-place">
+            <span class="control-label" id="placeLabel">Place</span>
+            <div class="segmented" id="placeY" role="group" aria-labelledby="placeLabel">
+              <button type="button" data-v="bottom" class="active">Bottom</button>
+              <button type="button" data-v="center">Center</button>
+            </div>
+          </div>
+
+          <!-- The rating is one component: whether it shows, what it reads,
+               and whether the review count is part of it. -->
+          <div class="control-group ctl-rating">
+            <span class="control-label" id="ratingLabel">Rating</span>
+            <label class="check-line"><input type="checkbox" id="ratingToggle" checked> Show rating</label>
+            <div class="rating-row">
+              <input type="range" id="ratingValue" min="0" max="5" step="0.5" value="3.5"
+                     aria-labelledby="ratingLabel">
+              <output class="rating-out" id="ratingOut">3.5</output>
+            </div>
+            <div class="rating-row">
+              <label class="count-label" for="reviewCount">Reviews</label>
+              <input type="text" id="reviewCount" class="count-input" value="75"
+                     inputmode="numeric" autocomplete="off">
+            </div>
+            <label class="check-line"><input type="checkbox" id="countToggle" checked> Show review count</label>
+          </div>
+
+          <div class="control-group ctl-arrow">
+            <span class="control-label" id="arrowLabel">Arrow</span>
+            <label class="check-line"><input type="checkbox" id="arrowToggle" checked> Show arrow</label>
+            <div class="segmented" id="arrowPlace" role="group" aria-labelledby="arrowLabel">
+              <button type="button" data-v="below" class="active">Below</button>
+              <button type="button" data-v="beside">Beside</button>
+            </div>
+          </div>
+
+        </div>
+      </aside>
+    </div>
+
+    <div class="center-row">
+      <a class="home-link" href="../index.html">
+        <span class="home-link-arrow" aria-hidden="true">&larr;</span>
+        <span class="home-link-word">Social Templates</span>
+      </a>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <p>TODAY Toolbox &mdash; internal team tools</p>
+  </footer>
+
+  <script src="../../assets/smart-punctuation.js?v=19"></script>
+  <script src="../../assets/proofreader.js?v=1"></script>
+  <script src="../../assets/proofread-ui.js?v=1"></script>
+  <script src="app.js?v=1"></script>
+</body>
+</html>

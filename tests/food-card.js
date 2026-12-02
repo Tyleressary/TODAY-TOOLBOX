@@ -1,0 +1,391 @@
+// The Cooking Club headline card: the corner, the white line backgrounds,
+// the star rating and the arrow.
+//
+// Everything is read off the RENDERED CANVAS wherever it can be, because the
+// brief is a design one -- consistent padding, even spacing, a precise
+// diagonal -- and a layout object agreeing with itself proves none of that.
+const { chromium } = require('playwright');
+
+const BASE = process.env.BASE || 'http://localhost:8000';
+const URL = `${BASE}/social-templates/food/index.html`;
+
+let fails = 0;
+const ok = (c, m) => { console.log((c ? '  PASS  ' : '  FAIL  ') + m); if (!c) fails++; };
+const near = (a, b, t) => Math.abs(a - b) <= t;
+
+(async () => {
+  const br = await chromium.launch();
+  const page = await (await br.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+  const errs = [];
+  page.on('pageerror', (e) => errs.push('JS: ' + e.message));
+  page.on('console', (m) => { if (m.type() === 'error') errs.push('CON: ' + m.text()); });
+  await page.goto(URL, { waitUntil: 'networkidle' });
+  await page.waitForFunction(() => window.__food && window.__food.ready());
+  await page.waitForTimeout(500);
+
+  await page.evaluate(() => {
+    const g = document.getElementById('canvas').getContext('2d');
+    window.T = {
+      px: (x, y) => { const d = g.getImageData(x, y, 1, 1).data; return [d[0], d[1], d[2]]; },
+      is: (p, hex, t = 12) => {
+        const r = parseInt(hex.slice(1, 3), 16), gg = parseInt(hex.slice(3, 5), 16),
+              b = parseInt(hex.slice(5, 7), 16);
+        return Math.abs(p[0] - r) <= t && Math.abs(p[1] - gg) <= t && Math.abs(p[2] - b) <= t;
+      },
+      // ink of a given colour inside a rectangle, as column runs
+      runs: (x0, y0, x1, y1, test) => {
+        const d = g.getImageData(x0, y0, x1 - x0, y1 - y0).data;
+        const wide = x1 - x0;
+        const out = [];
+        let start = null;
+        for (let x = 0; x < wide; x++) {
+          let hit = false;
+          for (let y = 0; y < y1 - y0 && !hit; y++) {
+            const i = (y * wide + x) * 4;
+            if (test([d[i], d[i + 1], d[i + 2]])) hit = true;
+          }
+          if (hit && start === null) start = x;
+          if (!hit && start !== null) { out.push([start + x0, x - 1 + x0]); start = null; }
+        }
+        if (start !== null) out.push([start + x0, wide - 1 + x0]);
+        return out;
+      },
+      rows: (x0, y0, x1, y1, test) => {
+        const d = g.getImageData(x0, y0, x1 - x0, y1 - y0).data;
+        const wide = x1 - x0;
+        let a = null, b = null;
+        for (let y = 0; y < y1 - y0; y++) {
+          for (let x = 0; x < wide; x++) {
+            const i = (y * wide + x) * 4;
+            if (test([d[i], d[i + 1], d[i + 2]])) { if (a === null) a = y + y0; b = y + y0; break; }
+          }
+        }
+        return a === null ? null : [a, b];
+      },
+      hash: () => {
+        const d = g.getImageData(0, 0, 1200, 1500).data;
+        let h = 0;
+        for (let i = 0; i < d.length; i += 997) h = (h * 31 + d[i]) >>> 0;
+        return h;
+      },
+      photo: async () => {
+        const c = document.createElement('canvas');
+        c.width = 1200; c.height = 1500;
+        const q = c.getContext('2d');
+        const grad = q.createLinearGradient(0, 0, 1200, 1500);
+        grad.addColorStop(0, '#8a5a2b'); grad.addColorStop(1, '#4a3520');
+        q.fillStyle = grad; q.fillRect(0, 0, 1200, 1500);
+        await window.__food.setPhoto(c.toDataURL('image/png'));
+      },
+    };
+  });
+
+  const T = (fn, ...a) => page.evaluate(({ fn, a }) => window.T[fn](...a), { fn, a });
+  const L = () => page.evaluate(() => {
+    const l = window.__food.layout();
+    return { size: l.size, over: l.overflow, lines: l.lines,
+             boxes: l.boxes.map((b) => ({ x: b.x, y: b.y, w: b.w, h: b.h })),
+             rate: l.rateBox && { x: l.rateBox.x, y: l.rateBox.y, w: l.rateBox.w, h: l.rateBox.h },
+             arrow: l.arrow && { x: l.arrow.x, cy: l.arrow.cy, w: l.arrow.w },
+             top: l.top, pad: l.padX, gap: l.gap, pitch: l.pitch, groupH: l.groupH };
+  });
+  const set = async (fn, ...a) => {
+    await page.evaluate(({ fn, a }) => window.__food[fn](...a), { fn, a });
+    await page.waitForTimeout(260);
+  };
+
+  const geom = await page.evaluate(() => window.__food.geom);
+
+  // ---- the corner: 45 degrees, flush to both edges
+  const corner = await page.evaluate(() => {
+    const coral = (p) => window.T.is(p, '#ff503c', 20);
+    const edgeAt = (y) => {
+      for (let x = 600; x < 1200; x++) if (coral(window.T.px(x, y))) return x;
+      return null;
+    };
+    const rightAt = (y) => coral(window.T.px(1199, y));
+    let last = 0;
+    for (let y = 0; y < 900; y++) if (rightAt(y)) last = y;
+    return { top: edgeAt(0), at100: edgeAt(100), at200: edgeAt(200), at300: edgeAt(300),
+             lastRow: last, topRight: coral(window.T.px(1199, 0)), topLeftOfTri: edgeAt(1) };
+  });
+  ok(near(corner.top, 1200 - geom.TRI, 2) && near(corner.lastRow, geom.TRI, 2) && corner.topRight,
+     `the corner is flush to the top and right edges -> starts at x ${corner.top} on the top `
+     + `edge (expected ${1200 - geom.TRI}) and reaches y ${corner.lastRow} on the right`);
+  // The hypotenuse runs from (W - TRI, 0) down to (W, TRI), so a point on it
+  // has x - y constant: that constant IS the 45 degrees.
+  const slopes = [[0, corner.top], [100, corner.at100], [200, corner.at200], [300, corner.at300]]
+    .map(([y, x]) => x - y);
+  ok(slopes.every((s) => near(s, slopes[0], 2)),
+     `and its diagonal is a straight 45 degrees: x - y holds at ${slopes.join(', ')} `
+     + `down the edge`);
+
+  // ---- the logo sits evenly inside it
+  const logo = await page.evaluate(() => {
+    const white = (p) => p[0] > 235 && p[1] > 235 && p[2] > 235;
+    let x0 = 1200, x1 = -1, y0 = 1500, y1 = -1;
+    for (let y = 0; y < 460; y++) {
+      for (let x = 700; x < 1200; x++) {
+        if (white(window.T.px(x, y))) {
+          if (x < x0) x0 = x; if (x > x1) x1 = x;
+          if (y < y0) y0 = y; if (y > y1) y1 = y;
+        }
+      }
+    }
+    return { x0, x1, y0, y1 };
+  });
+  const clearTop = logo.y0;
+  const clearRight = 1200 - logo.x1 - 1;
+  const clearDiag = (geom.TRI - ((1200 - logo.x0) + logo.y1)) / Math.SQRT2;
+  ok(near(clearTop, geom.CORNER_MARGIN, 3) && near(clearRight, geom.CORNER_MARGIN, 3),
+     `the lockup clears the top and right edges by the same margin -> ${clearTop} and `
+     + `${clearRight} against ${geom.CORNER_MARGIN}`);
+  ok(clearDiag > 30 && near(clearDiag, geom.CORNER_CLEAR, 6),
+     `and clears the diagonal by as much again, so no corner of it crosses onto the photo `
+     + `-> ${clearDiag.toFixed(1)} against ${geom.CORNER_CLEAR.toFixed(1)}`);
+  ok(near((logo.x1 - logo.x0 + 1) / (logo.y1 - logo.y0 + 1), 400 / 362, 0.06),
+     `drawn at the artwork's own proportions -> ${((logo.x1 - logo.x0 + 1) / (logo.y1 - logo.y0 + 1)).toFixed(3)} `
+     + `against ${(400 / 362).toFixed(3)}`);
+
+  // ---- the white backgrounds: one per line, measured off the line
+  await set('setAlign', 'center', 'bottom');
+  await set('setHeadline', 'Making Your Own Pumpkin Spice Latte Is Anything But Basic');
+  const base = await L();
+  ok(base.size === 90 && base.lines.length === 3,
+     `the template copy sets at the panel's 90px in three lines, as the mockup does `
+     + `-> ${base.size}px, ${base.lines.length} lines`);
+  const heights = base.boxes.map((b) => Math.round(b.h));
+  ok(heights.every((h) => h === heights[0]) && near(heights[0], 94, 1),
+     `every line's box is the same height, from the face's metrics rather than that line's `
+     + `own ink -> ${heights.join(', ')}`);
+  const gaps = base.boxes.slice(1).map((b, i) => Math.round(b.y - (base.boxes[i].y + base.boxes[i].h)));
+  ok(gaps.every((g) => g === gaps[0]) && near(gaps[0], 14, 1),
+     `and the white gap between them is identical -> ${gaps.join(', ')}`);
+
+  // The padding is a constant on the ADVANCE, which is what makes it
+  // consistent: the ink's own left side bearing differs between an M and an
+  // A, so a box measured to the ink would be the one that looked uneven.
+  const padding = await page.evaluate(() => {
+    const l = window.__food.layout();
+    const g = document.getElementById('canvas').getContext('2d');
+    g.font = `${l.st.weight} ${l.size}px ${l.st.family}`;
+    return l.boxes.map((b, i) => ({
+      slack: b.w - g.measureText(l.lines[i]).width,
+      ink: (() => {
+        const runs = window.T.runs(Math.round(b.x), Math.round(b.y) + 2,
+                                   Math.round(b.x + b.w), Math.round(b.y + b.h) - 2,
+                                   (p) => window.T.is(p, '#363b43', 40));
+        if (!runs.length) return null;
+        return { left: runs[0][0] - b.x, right: (b.x + b.w) - runs[runs.length - 1][1] - 1 };
+      })(),
+    }));
+  });
+  const slack = padding.map((p) => Math.round(p.slack));
+  ok(slack.every((v) => Math.abs(v - 2 * Math.round(base.pad)) <= 2),
+     `every box is its line's measure plus the same padding on each side -> `
+     + `${slack.join(', ')} against 2 x ${Math.round(base.pad)}`);
+  ok(padding.every((p) => p.ink && p.ink.left >= 16 && p.ink.right >= 16),
+     `and no line's ink comes closer to an edge than the padding allows -> `
+     + padding.map((p) => `${Math.round(p.ink.left)}/${Math.round(p.ink.right)}`).join(', '));
+
+  // ---- alignment moves the boxes with the text
+  await set('setAlign', 'left', 'bottom');
+  const left = await L();
+  ok(left.boxes.every((b) => near(b.x, geom.SAFE, 0.6)),
+     `left-aligned, every box starts on the safe margin -> ${left.boxes.map((b) => Math.round(b.x)).join(', ')}`);
+  await set('setAlign', 'right', 'bottom');
+  const right = await L();
+  ok(right.boxes.every((b) => near(b.x + b.w, 1200 - geom.SAFE, 0.6)),
+     `right-aligned, every box ends on it -> ${right.boxes.map((b) => Math.round(b.x + b.w)).join(', ')}`);
+  await set('setAlign', 'center', 'bottom');
+  const centre = await L();
+  ok(centre.boxes.every((b) => near(b.x + b.w / 2, 600, 1)),
+     `centred, every box is centred on the card -> `
+     + `${centre.boxes.map((b) => Math.round(b.x + b.w / 2)).join(', ')}`);
+
+  // ---- the rating: five identical stars, evenly spaced
+  // Read the band the stars are actually drawn in, so the label's and the
+  // count's antialiasing cannot be mistaken for a star.
+  const starBand = await page.evaluate(() => {
+    const l = window.__food.layout();
+    const r = l.rate;
+    return { x0: Math.floor(r.starsX) - 2, x1: Math.ceil(r.starsX + 5 * r.starPitch) + 2,
+             y0: Math.floor(l.rateBox.y), y1: Math.ceil(l.rateBox.y + l.rateBox.h),
+             pitch: r.starPitch, w: r.starW };
+  });
+  const scanStars = () => page.evaluate((band) => ({
+    coral: window.T.runs(band.x0, band.y0, band.x1, band.y1,
+                         (p) => window.T.is(p, '#ff503c', 30)),
+    grey: window.T.runs(band.x0, band.y0, band.x1, band.y1,
+                        (p) => window.T.is(p, '#cccccc', 10)),
+  }), starBand);
+  const stars = await scanStars();
+  const starRuns = stars.coral;
+  ok(starRuns.length >= 4,
+     `the stars are drawn in the brand coral -> ${starRuns.length} coral groups`);
+  const widths = starRuns.map(([a, b]) => b - a + 1);
+  ok(Math.max(...widths) - Math.min(...widths) <= 3,
+     `and they are all the same size -> widths ${widths.join(', ')}`);
+  const pitches = starRuns.slice(1).map(([a], i) => a - starRuns[i][0]);
+  ok(pitches.length < 2 || Math.max(...pitches) - Math.min(...pitches) <= 2,
+     `evenly spaced -> pitches ${pitches.join(', ')}`);
+  ok(stars.grey.length === 1,
+     `with the one empty star outlined in neutral grey -> ${stars.grey.length} grey group`);
+  // A star's tips are sharp enough that the last pixel of each is mostly
+  // background, so the drawn ink reads a little under the geometric width.
+  ok(near(Math.max(...widths), starBand.w, 5),
+     `and each is the size the layout says -> ${Math.max(...widths)} against `
+     + `${Math.round(starBand.w)}`);
+
+  // full / half / empty
+  const fills = await page.evaluate(async (band) => {
+    const read = async (v) => {
+      window.__food.setRating({ value: v });
+      await new Promise((r) => setTimeout(r, 220));
+      const coral = window.T.runs(band.x0, band.y0, band.x1, band.y1,
+                                  (p) => window.T.is(p, '#ff503c', 30));
+      const grey = window.T.runs(band.x0, band.y0, band.x1, band.y1,
+                                 (p) => window.T.is(p, '#cccccc', 10));
+      return { coral: coral.length, grey: grey.length };
+    };
+    return { zero: await read(0), half: await read(0.5), four: await read(4), five: await read(5) };
+  }, starBand);
+  ok(fills.zero.coral === 0 && fills.zero.grey === 5,
+     `nought stars draws five grey outlines and no coral -> ${JSON.stringify(fills.zero)}`);
+  ok(fills.five.coral === 5 && fills.five.grey === 0,
+     `five draws five coral stars and no grey -> ${JSON.stringify(fills.five)}`);
+  ok(fills.four.coral === 4 && fills.four.grey === 1,
+     `four draws four and one -> ${JSON.stringify(fills.four)}`);
+  ok(fills.half.coral === 1 && fills.half.grey === 4,
+     `and a half star is coral among four empties -> ${JSON.stringify(fills.half)}`);
+
+  // ---- the count and the whole block hide
+  await set('setRating', { value: 3.5, show: true, showCount: true, count: '75' });
+  const withCount = (await L()).rate.w;
+  await set('setRating', { showCount: false });
+  const noCount = (await L()).rate.w;
+  ok(noCount < withCount - 40,
+     `hiding the review count narrows the rating box -> ${Math.round(noCount)} against `
+     + `${Math.round(withCount)}`);
+  await set('setRating', { showCount: true, count: '1,284' });
+  const longCount = (await L()).rate.w;
+  ok(longCount > withCount,
+     `a longer count widens it rather than overflowing -> ${Math.round(longCount)}`);
+  await set('setRating', { showCount: true, count: '75' });
+  const shownRate = await L();
+  await set('setRating', { show: false });
+  const hidden = await L();
+  // Bottom-anchored, the headline is the fixed part of the group: dropping
+  // the rating above it must not slide the copy about.
+  ok(!hidden.rate && near(hidden.boxes[0].y, shownRate.boxes[0].y, 0.6),
+     `hiding the rating takes its box out of the group and leaves the headline exactly `
+     + `where it was -> ${Math.round(hidden.boxes[0].y)} against `
+     + `${Math.round(shownRate.boxes[0].y)}`);
+  await set('setAlign', 'center', 'center');
+  const centredWith = await L();
+  await set('setRating', { show: true });
+  const centredBoth = await L();
+  ok(centredBoth.rate && centredBoth.boxes[0].y > centredWith.boxes[0].y
+     && near((centredBoth.top + centredBoth.groupH / 2) || 750, 750, 2),
+     `centred, the whole group re-centres on the card when the rating comes back `
+     + `-> headline at ${Math.round(centredBoth.boxes[0].y)} against `
+     + `${Math.round(centredWith.boxes[0].y)}`);
+  await set('setAlign', 'center', 'bottom');
+  await set('setRating', { show: true });
+
+  // ---- the arrow, in both places
+  await set('setArrow', { show: true, place: 'below' });
+  const below = await L();
+  ok(below.arrow && below.arrow.cy > below.boxes[below.boxes.length - 1].y,
+     'the arrow sits below the headline when it is set to');
+  await set('setArrow', { place: 'beside' });
+  const beside = await L();
+  const last = beside.boxes[beside.boxes.length - 1];
+  ok(beside.arrow && beside.arrow.x > last.x + last.w
+     && near(beside.arrow.cy, last.y + last.h / 2, 1),
+     'and beside the last line, centred on it, when it is set to that');
+  await set('setArrow', { show: false });
+  ok(!(await L()).arrow, 'and goes away entirely when it is switched off');
+  await set('setArrow', { show: true, place: 'below' });
+
+  // ---- one line to four, and copy too long for the card
+  await set('setAlign', 'center', 'bottom');
+  const runsOf = async (text) => { await set('setHeadline', text); return L(); };
+  const one = await runsOf('Short And Sweet');
+  const four = await runsOf('A Headline That Has To Run To Four Separate Lines Before It Is Done With Itself');
+  ok(one.lines.length === 1 && one.size === 90 && !one.over,
+     `one line sits at the full size -> ${one.size}px`);
+  ok(four.lines.length >= 4 && !four.over
+     && four.boxes.slice(1).every((b, i) => near(b.y - four.boxes[i].y, four.pitch, 0.6)),
+     `four lines keep the same pitch -> ${four.lines.length} lines at ${Math.round(four.pitch)}px`);
+  const huge = await runsOf(('Pumpkin spice latte and a very long run of words ').repeat(16));
+  ok(huge.over && huge.size === geom.HEAD.min,
+     `copy that cannot fit stops at the ${geom.HEAD.min}px floor and warns rather than `
+     + `shrinking on -> ${huge.size}px, overflow ${huge.over}`);
+  const note = await page.evaluate(() => document.getElementById('sizeNote').textContent);
+  ok(/too long/.test(note), `and says so -> "${note.slice(0, 48)}…"`);
+  await runsOf('Making Your Own Pumpkin Spice Latte Is Anything But Basic');
+
+  // ---- nothing is laid over the corner
+  await set('setAlign', 'right', 'center');
+  const upper = await L();
+  const crosses = upper.boxes.concat(upper.rate ? [upper.rate] : [])
+    .filter((b) => (1200 - (b.x + b.w)) + b.y < geom.TRI);
+  ok(!crosses.length,
+     `the composition never runs into the corner, even centred and right-aligned `
+     + `-> ${crosses.length} boxes crossing it`);
+  await set('setAlign', 'center', 'bottom');
+
+  // ---- the photograph reaches all four edges
+  await page.evaluate(() => window.T.photo());
+  await page.waitForTimeout(400);
+  const edges = await page.evaluate(() => {
+    const light = (p) => p[0] > 245 && p[1] > 245 && p[2] > 245;
+    return {
+      topLeft: window.T.px(2, 2), bottomLeft: window.T.px(2, 1497),
+      bottomRight: window.T.px(1197, 1497), midLeft: window.T.px(2, 700),
+      anyWhite: [window.T.px(2, 2), window.T.px(2, 1497), window.T.px(1197, 1497)].some(light),
+    };
+  });
+  ok(!edges.anyWhite,
+     `the photograph runs to all four edges -> corners ${JSON.stringify(edges.topLeft)}, `
+     + `${JSON.stringify(edges.bottomRight)}`);
+
+  // ---- the export is the preview, at full colour
+  const exported = await page.evaluate(async () => {
+    const before = window.T.hash();
+    const url = window.__food.exportURL();
+    const bin = Uint8Array.from(atob(url.split(',')[1]), (c) => c.charCodeAt(0));
+    let sampling = '?';
+    for (let i = 2; i < 4000;) {
+      if (bin[i] !== 0xFF) { i++; continue; }
+      const m = bin[i + 1];
+      if (m === 0xC0 || m === 0xC1 || m === 0xC2) {
+        const n = bin[i + 9], c = [];
+        for (let k = 0; k < n; k++) c.push(`${bin[i + 11 + k * 3] >> 4}x${bin[i + 11 + k * 3] & 15}`);
+        sampling = c.join(' ');
+        break;
+      }
+      if (m === 0xD8 || m === 0xD9 || (m >= 0xD0 && m <= 0xD7)) { i += 2; continue; }
+      i += 2 + ((bin[i + 2] << 8) | bin[i + 3]);
+    }
+    const img = new Image();
+    await new Promise((r) => { img.onload = r; img.src = url; });
+    const c = document.createElement('canvas');
+    c.width = 1200; c.height = 1500;
+    c.getContext('2d').drawImage(img, 0, 0);
+    const a = document.getElementById('canvas').getContext('2d').getImageData(0, 0, 1200, 1500).data;
+    const b = c.getContext('2d').getImageData(0, 0, 1200, 1500).data;
+    let diff = 0;
+    for (let i = 0; i < a.length; i += 4001) if (Math.abs(a[i] - b[i]) > 14) diff++;
+    return { same: window.T.hash() === before, sampling, diff, kb: Math.round(bin.length / 1024) };
+  });
+  ok(exported.sampling === '1x1 1x1 1x1' && exported.diff === 0 && exported.same,
+     `the exported JPG is the card on screen, at full-resolution colour -> ${exported.sampling}, `
+     + `${exported.kb} KB, ${exported.diff} samples apart`);
+
+  ok(!errs.length, 'no js errors' + (errs.length ? ': ' + errs.join('; ') : ''));
+  console.log(fails ? `FAILURES: ${fails}` : 'all checks passed');
+  await br.close();
+  process.exit(fails ? 1 : 0);
+})();
