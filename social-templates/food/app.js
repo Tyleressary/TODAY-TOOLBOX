@@ -84,6 +84,13 @@
 
   /* ---------- state ---------- */
 
+  // Which LAYOUT is live. The Cooking Club workspace holds Headline and
+  // Recipe cards in one carousel, and the same way the Social Card engine
+  // carries three layouts, this one carries two: a page holds exactly one
+  // live card because the engine binds element ids, so a second card is a
+  // second state object, not a second renderer.
+  let cardStyle = 'headline';
+
   const align = { h: 'center', v: 'bottom' };   // bottom | center
   const rating = { show: true, value: 3.5, count: '75', showCount: true };
   const arrow = { show: true, place: 'below' };  // below | beside
@@ -579,6 +586,19 @@
     if (canvas.width !== W) canvas.width = W;
     if (canvas.height !== H) canvas.height = H;
 
+    // The overlay belongs to the headline layout: a recipe is entered in
+    // the panel, so its card must not carry an invisible text box that
+    // outlines itself under the pointer and takes a caret on a click.
+    const layer = stage.querySelector('.edit-layer');
+    if (layer) layer.hidden = cardStyle === 'recipe';
+
+    if (cardStyle === 'recipe') {
+      window.RecipeCard.render();
+      syncScale();
+      fireRendered();
+      return;
+    }
+
     ctx.clearRect(0, 0, W, H);
     if (photo && photo.img) {
       drawPanelImage(photo, getPanelRect());
@@ -614,7 +634,14 @@
     placeEditable(l);
     reportSize(l);
     if (window.proofreadUI) window.proofreadUI.repaintAll();
+    fireRendered();
+  }
+
+  // One hook for both layouts. The workspace listens on it to refresh a
+  // thumbnail and to notice the first edit to a provisional card.
+  function fireRendered() {
     if (typeof window.__foodRendered === 'function') window.__foodRendered();
+    if (typeof window.__cardRendered === 'function') window.__cardRendered();
   }
 
   function reportSize(l) {
@@ -671,6 +698,25 @@
   wireSegmented(document.getElementById('alignX'), (v) => { align.h = v; });
   wireSegmented(document.getElementById('placeY'), (v) => { align.v = v; });
   wireSegmented(document.getElementById('arrowPlace'), (v) => { arrow.place = v; });
+
+  // Loading another card has to put the segmented buttons where that card
+  // left them: the click handler above is the only thing that moved them
+  // when there was one card to move.
+  function markSegment(id, value) {
+    const g = document.getElementById(id);
+    if (!g) return;
+    [...g.querySelectorAll('button')].forEach((b) => {
+      const on = b.dataset.v === value;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', String(on));
+    });
+  }
+
+  function syncAlignBars() {
+    markSegment('alignX', align.h);
+    markSegment('placeY', align.v);
+    markSegment('arrowPlace', arrow.place);
+  }
 
   const ratingRange = document.getElementById('ratingValue');
   const ratingOut = document.getElementById('ratingOut');
@@ -808,10 +854,88 @@
     window.FoodCore.saveJPEG(canvas, filenameInput.value, 'cooking-club');
   });
 
+  /* ---------- the card as a document ---------- */
+
+  // What a Cooking Club card IS, for the workspace to store and swap. One
+  // envelope covers both layouts: the rail never reaches inside it, so a
+  // field added to either layout rides along without a change there. The
+  // recipe's half comes from its own module, which is the only thing that
+  // knows what a recipe holds.
+  function getState() {
+    return {
+      cardStyle,
+      headline: blockText(el),
+      align: { ...align },
+      rating: { ...rating },
+      arrow: { ...arrow },
+      photo: photo ? { img: photo.img, scaleMultiplier: photo.scaleMultiplier,
+                       panX: photo.panX, panY: photo.panY } : null,
+      recipe: window.RecipeCard.getState(),
+    };
+  }
+
+  function setState(st) {
+    if (!st) return;
+    cardStyle = st.cardStyle === 'recipe' ? 'recipe' : 'headline';
+    el.textContent = st.headline || '';
+    Object.assign(align, st.align || {});
+    Object.assign(rating, st.rating || {});
+    Object.assign(arrow, st.arrow || {});
+    photo = st.photo ? { ...st.photo } : null;
+    window.RecipeCard.setState(st.recipe);
+    syncAlignBars();
+    ratingRange.value = String(rating.value);
+    ratingToggle.checked = rating.show;
+    countToggle.checked = rating.showCount;
+    countInput.value = rating.count;
+    arrowToggle.checked = arrow.show;
+    syncRatingOut();
+    syncRatingEnabled();
+    syncArrowEnabled();
+    buildUploadSlot();
+    render();
+  }
+
+  // The template a new card starts from lives in the ENGINE, built from a
+  // snapshot of the start-up document, so the workspace never enumerates
+  // the fields it copies -- that list is exactly what goes stale when a
+  // field is added.
+  let START = null;
+  function blankDoc(style) {
+    const base = START || getState();
+    return { ...JSON.parse(JSON.stringify({ ...base, photo: null })),
+             photo: null, cardStyle: style === 'recipe' ? 'recipe' : 'headline',
+             recipe: window.RecipeCard.blank() };
+  }
+
+  // "The user started working on it", flattened to one comparison.
+  function signature(st) {
+    return JSON.stringify([
+      st.cardStyle, st.headline, st.align, st.rating, st.arrow,
+      st.photo ? [st.photo.img ? st.photo.img.src.length : 0,
+                  st.photo.img ? st.photo.img.src.slice(-24) : '',
+                  st.photo.scaleMultiplier, st.photo.panX, st.photo.panY] : null,
+      window.RecipeCard.signature(st.recipe),
+    ]);
+  }
+
+  function setCardStyle(key) {
+    cardStyle = key === 'recipe' ? 'recipe' : 'headline';
+    render();
+  }
+
   /* ---------- the suite's window on the card ---------- */
 
   window.__food = {
-    layout: chooseLayout,
+    getState,
+    setState,
+    blankDoc,
+    signature,
+    setCardStyle,
+    cardStyle: () => cardStyle,
+    recipe: window.RecipeCard,
+    layout: () => (cardStyle === 'recipe' ? window.RecipeCard.layout() : chooseLayout()),
+    headlineLayout: chooseLayout,
     geom: { W, H, SAFE, BOTTOM_INSET, TOP_MIN, TRI, LOGO_W, LOGO_H, LOGO_DIAG_INK,
             CORNER_CLEAR, PAD_X_EM, PAD_Y_EM, GAP_EM, RATE_EM, HEAD, CORAL, INK, EMPTY_STAR },
     align: () => ({ ...align }),
@@ -848,6 +972,9 @@
 
   /* ---------- start ---------- */
 
+  window.RecipeCard.mount({ ctx, core, canvas, render,
+                            rendered: () => fireRendered() });
+
   buildUploadSlot();
   syncRatingOut();
   syncRatingEnabled();
@@ -863,4 +990,5 @@
 
   window.addEventListener('resize', () => { syncScale(); render(); });
   render();
+  START = getState();
 })();

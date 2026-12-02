@@ -173,6 +173,12 @@ and the photo panel with its pan and zoom.
   for the card steps 90 → 65 and then says so rather than shrinking on.
 - The lockups live in `assets/food/`, the three supplied files untouched in
   `source/` and a 400px render copy built by `build-logos.py` beside them.
+- **One workspace, shared with the Carousel Builder.** `assets/carousel.js`
+  is the Builder's own rail, made configurable rather than copied: the
+  styles, the state signature, the blank template and the element ids are
+  options, so the same code runs both. Cooking Club switches on two controls
+  the Builder does not have — duplicate and reorder — and the Builder's rail
+  is unchanged, which the suite checks by loading both pages.
 - **One set of machinery, two cards.** `card-core.js` holds what is true of
   any card on this canvas — the measuring, the greedy wrap, the corner and
   the quality-1 export — and both Food cards draw from it, so there is a
@@ -181,42 +187,40 @@ and the photo panel with its pan and zoom.
   canvas hash is asserted in the suite to prove the move changed none of its
   pixels.
 
-#### Cooking Club Recipe (`/social-templates/food/recipe.html`)
+#### Cooking Club Recipe
 
-An ingredients card on the same 1200×1500 canvas and the same corner, in the
-brand's cream.
+A second card style in the same workspace: an ingredients card on the same
+canvas and the same corner, in the brand's cream.
 
 - **The scale was solved, not eyeballed.** Against the supplied mockup's own
   strings: the title is Source Sans 3 Black at 90 (inks 459 in the mockup,
-  460 in the face), section headings are Bold at 52 (three strings, all
-  solving to 52), ingredients Regular at 38 with the quantity in Bold. The
-  content block is centred with 240 margins on a 720 measure, and the rules
-  are 3px across it.
-- **Fractions are built, not borrowed.** The self-hosted face carries ½ ¼ ¾
-  but not ⅓ ⅔ ⅛ ⅜ ⅝ ⅞, which would fall back to another font and export
-  off-brand type. Every fraction is composed from the face's own digits and
-  its fraction slash, so ⅔ and ⅝ work and all of them match.
-- **A derived measurement column.** Its width is the widest quantity on the
-  card plus a gutter, so every description — and every wrapped line — starts
-  at the same x, where a fixed column crowds a ¾.
-- **Sections, dividers and bullets.** Any number of sections, each with an
-  optional heading, rows added, deleted and reordered. A rule is drawn only
-  between groups the reader can see, never after the last, and can be turned
-  off; a recipe with no headings is one continuous list. A row with no
-  quantity gets a bullet, centred on the measured x-height.
-- **Bulk paste.** Paste a list from TODAY.com and it is read into the
-  fields: quantities split off the front, mixed numbers and ranges kept,
-  `(16-ounce)` and `1-inch pieces` left where they belong, section headings
-  recognised from a trailing colon. Nothing is dropped or reworded — a line
-  it cannot split stays whole for correction.
-- **Fitting and continuation.** One ordered ladder — spacing, then the top
-  inset, then the ingredient size to its 30px floor, then the headings, the
-  title last — and one rung for the whole set, so cards in a recipe share a
-  size. Past that the card warns in red with a count and offers a
-  continuation card, split at the card's own sizes so the type comes back
-  up. Nothing is ever clipped, and nothing enters the corner or the foot.
-- **One or two columns**, chosen by the user and never automatically, with
-  the two balanced by measured height.
+  460 in the face), section headings Bold at 52 (three strings, all solving
+  to 52), ingredients Regular at 38 with the quantity in Bold. The copy sits
+  in the same 1000px box the Carousel's Text card uses, and the rules are 3px
+  across it.
+- **No design controls.** The title, the ingredients and one column or two.
+  The background, the type sizes, the spacing and the dividers are the
+  template's decisions.
+- **Fractions are built, not borrowed**, because the self-hosted face carries
+  ½ ¼ ¾ but not ⅓ ⅔ ⅛ ⅜ ⅝ ⅞. A standalone fraction is set large, so ½ reads
+  as the equal of 1; a fraction inside a mixed number is set small beside a
+  full-size integer. Both put the numerator's cap on a digit's cap, so every
+  quantity inks the same band.
+- **A derived measurement column**, the widest quantity on the card plus a
+  gutter, so every description — and every wrapped line — starts at the same
+  x.
+- **Sections and dividers.** Any number of sections with optional headings,
+  rows added, deleted and reordered. A rule is drawn only between groups the
+  reader can see and never after the last; a recipe with no headings is one
+  continuous list.
+- **Fitting is two moves.** The block rises to use the height the card
+  already has, down to the 100px top safe margin; only then does the
+  ingredient size step down a pixel at a time to its 30px floor, and it
+  climbs back when content is removed. The title and headings never shrink.
+  Past the floor the card warns and the overflow continues onto a new Recipe
+  card in the carousel.
+- **One or two columns**, chosen by the user, with an 80px gutter and the
+  columns balanced by rendered height rather than by count.
 
 #### Social Card (`/social-templates/social-card/`)
 

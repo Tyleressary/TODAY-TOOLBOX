@@ -1,22 +1,48 @@
-/* Cooking Club headline card.
+/* The Cooking Club workspace.
    The page chrome, the segmented buttons, the upload slot and the export row
-   all come from assets/toolbox.css; what is here is this tool's layout and
-   the editing overlay, which is the one part that has to be laid out in the
-   card's own pixels. */
+   come from assets/toolbox.css; the rail, the style bar and the thumbnails
+   from assets/carousel.css, shared with the Carousel Builder. What is here
+   is this workspace's own grid, the editing overlay -- the one part that has
+   to be laid out in the card's own pixels -- and the recipe's editor. */
 
-.food-main > .food-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 560px) 360px;
-  gap: var(--space-5);
-  align-items: start;
-  justify-content: center;
+.builder {
+  width: 100%;
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: var(--space-2) var(--space-3) var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
 }
+
+/* The toolbar column is wider than the Builder's 360: a recipe's rows are
+   two fields and three buttons abreast, and the card is capped by the height
+   left on screen rather than by width, so the centre column has the slack to
+   give. */
+.builder-grid {
+  display: grid;
+  grid-template-columns: 136px minmax(0, 1fr) 420px;
+  gap: var(--space-3);
+  align-items: start;
+}
+
+.rail-col { min-width: 0; }
+.card-rail { max-height: calc(100vh - 360px); }
 
 .canvas-col {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
   min-width: 0;
+  align-items: center;
+}
+
+/* The card is capped by the HEIGHT left on screen, not by the width of its
+   column: at 1440x900 the whole card and the download row under it have to
+   be visible without scrolling, which is the same rule the Carousel
+   Builder's workspace follows. 0.8 is the card's 4:5 the other way up. */
+.canvas-col .card-stage {
+  width: min(560px, 100%, calc((100vh - 300px) * 0.8));
 }
 
 .card-tools {
@@ -34,19 +60,34 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   padding: 14px;
+  max-height: calc(100vh - 220px);
+  overflow-y: auto;
 }
+
+/* The panels are not boxes of their own: only one style's is on screen, and
+   its groups are the slot's own children. [hidden] needs saying because
+   .tool-panel sets a display of its own and an author rule outranks the
+   UA's. */
+.tool-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.tool-panel[hidden] { display: none; }
 
 .card-tools .control-group {
   width: 100%;
   align-items: flex-start;
 }
 
+.card-tools .control-group[hidden] { display: none; }
+
 /* ---- the card ---- */
 
 .card-stage {
   position: relative;
   width: 100%;
-  max-width: 560px;
   overflow: hidden;
   /* The overlay is laid out in real canvas pixels and scaled down to the
      displayed size. CSS cannot divide px by px into the unitless number
@@ -177,9 +218,136 @@
 
 /* Narrow windows and phones: the two columns stack, and the card keeps the
    width so the controls go under it rather than beside it. */
-@media (max-width: 1000px) {
-  .food-main > .food-layout {
-    grid-template-columns: minmax(0, 560px);
-  }
-  .card-tools { max-width: 560px; }
+/* ---- the recipe's editor ----
+   Structured rows are a form, not something to type onto a canvas: the
+   recipe card is the one layout here whose content is entered beside the
+   card rather than on it. */
+
+/* ---- the ingredient editor ---- */
+
+#sectionsEditor { width: 100%; display: flex; flex-direction: column; gap: 10px; }
+
+.rx-section {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: var(--bg);
 }
+
+.rx-section-head { display: flex; gap: 4px; align-items: center; }
+
+.rx-heading {
+  flex: 1 1 auto;
+  min-width: 0;
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--text);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 6px 8px;
+}
+
+.rx-rows { display: flex; flex-direction: column; gap: 4px; }
+
+/* The quantity field is the width of the widest quantity anyone types, not
+   of the longest ingredient: two columns here mirror the two on the card. */
+.rx-row { display: flex; gap: 4px; align-items: center; }
+
+.rx-row .rx-qty {
+  flex: 0 0 54px;
+  width: 54px;
+  text-align: center;
+  font-weight: 700;
+}
+
+.rx-row .rx-text { flex: 1 1 auto; min-width: 0; }
+
+.rx-row input {
+  font: inherit;
+  font-size: var(--text-sm);
+  color: var(--text);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 6px 8px;
+}
+
+.rx-icon {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  line-height: 1;
+  color: var(--text-dim);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  padding: 0;
+}
+
+.rx-icon:hover:not(:disabled) { color: var(--text); border-color: var(--text-dim); }
+.rx-icon:disabled { opacity: 0.3; cursor: default; }
+
+.rx-add {
+  align-self: flex-start;
+  font: inherit;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--accent);
+  background: none;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-sm);
+  padding: 6px 10px;
+  cursor: pointer;
+}
+
+.rx-add:hover { border-color: var(--accent); }
+.rx-add-section { width: 100%; text-align: center; }
+
+.rx-note {
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--text-dim);
+  line-height: 1.45;
+}
+
+/* ---- the overflow warning and the continuation card ---- */
+
+.size-note.warn { color: var(--danger, #c0392b); font-weight: 600; }
+
+.rx-continue {
+  align-self: flex-start;
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: #fff;
+  background: var(--accent);
+  border: none;
+  border-radius: var(--radius-sm);
+  padding: 8px 14px;
+  cursor: pointer;
+}
+/* Three columns to one, at the width where the rail and the toolbar would
+   start squeezing the card below its own aspect. */
+@media (max-width: 1040px) {
+  .builder-grid { grid-template-columns: minmax(0, 1fr); }
+  .card-rail {
+    flex-direction: row;
+    max-height: none;
+    overflow-x: auto;
+  }
+  .card-thumb { flex: 0 0 84px; }
+  .card-tools .tools-slot { max-height: none; }
+  .card-stage { max-width: 560px; margin: 0 auto; }
+}
+
+.edit-layer[hidden] { display: none; }

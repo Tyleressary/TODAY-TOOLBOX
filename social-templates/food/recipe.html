@@ -2,126 +2,13 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Cooking Club Recipe | TODAY Toolbox</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Bodoni:ital,wght@0,400..700;1,400..700&family=Source+Sans+3:wght@400;600;700;900&display=swap">
-<link rel="stylesheet" href="../../assets/toolbox.css?v=13">
-<link rel="stylesheet" href="style.css?v=1">
-<link rel="stylesheet" href="recipe.css?v=1">
+<!-- The Recipe card is a style inside the Cooking Club workspace now, not a
+     page of its own: one project holds Headline and Recipe cards together. -->
+<meta http-equiv="refresh" content="0; url=index.html">
+<link rel="canonical" href="index.html">
+<title>Cooking Club | TODAY Toolbox</title>
 </head>
 <body>
-  <header class="page-shell">
-    <div class="brand-band">
-      <img src="../../assets/logo.png?v=3" alt="TODAY" class="site-logo">
-      <h1 class="brand-word">Cooking Club Recipe</h1>
-    </div>
-  </header>
-
-  <main class="page-shell food-main">
-    <div class="food-layout recipe-layout">
-      <section class="canvas-col" aria-label="Card">
-        <div class="card-stage" id="stage">
-          <canvas id="canvas" width="1200" height="1500"></canvas>
-        </div>
-
-        <div class="control-group" id="pager" hidden></div>
-
-        <p class="size-note" id="sizeNote"></p>
-        <button type="button" id="continueBtn" class="rx-continue" hidden>Continue on a new card</button>
-
-        <section class="export-panel" aria-label="Export">
-          <label for="filename">File name</label>
-          <input id="filename" type="text" placeholder="cooking-club-recipe" autocomplete="off">
-          <button type="button" id="downloadBtn">Download JPG</button>
-          <button type="button" id="downloadAll" class="secondary">Download all cards</button>
-        </section>
-      </section>
-
-      <aside class="card-tools" aria-label="Card controls">
-        <h2 class="subtitle">Recipe controls</h2>
-        <div class="tools-slot">
-
-          <div class="control-group">
-            <label class="control-label" for="titleInput">Card title</label>
-            <input type="text" id="titleInput" class="rx-field" autocomplete="off">
-          </div>
-
-          <div class="control-group">
-            <span class="control-label" id="bgLabel">Background</span>
-            <div class="rx-swatches" id="bgRow" role="group" aria-labelledby="bgLabel"></div>
-          </div>
-
-          <div class="control-group">
-            <span class="control-label">Type size</span>
-            <div class="rx-slider"><label for="titleSize">Title</label>
-              <input type="range" id="titleSize" min="76" max="110" step="2" value="90">
-              <output id="titleSizeOut"></output></div>
-            <div class="rx-slider"><label for="headSize">Section</label>
-              <input type="range" id="headSize" min="44" max="64" step="2" value="52">
-              <output id="headSizeOut"></output></div>
-            <div class="rx-slider"><label for="rowSize">Ingredient</label>
-              <input type="range" id="rowSize" min="30" max="46" step="2" value="38">
-              <output id="rowSizeOut"></output></div>
-          </div>
-
-          <div class="control-group">
-            <span class="control-label">Spacing</span>
-            <div class="rx-slider"><label for="rowGap">Ingredient</label>
-              <input type="range" id="rowGap" min="0" max="24" step="2" value="8">
-              <output id="rowGapOut"></output></div>
-            <div class="rx-slider"><label for="sectionGap">Section</label>
-              <input type="range" id="sectionGap" min="24" max="110" step="2" value="66">
-              <output id="sectionGapOut"></output></div>
-          </div>
-
-          <div class="control-group">
-            <span class="control-label" id="layoutLabel">Layout</span>
-            <div class="segmented" id="columns" role="group" aria-labelledby="layoutLabel">
-              <button type="button" data-v="1" class="active">One column</button>
-              <button type="button" data-v="2">Two columns</button>
-            </div>
-            <label class="check-line"><input type="checkbox" id="dividerToggle" checked> Dividers between sections</label>
-            <label class="check-line"><input type="checkbox" id="bulletToggle" checked> Bullet where there is no quantity</label>
-          </div>
-
-          <div class="control-group">
-            <span class="control-label">Ingredients</span>
-            <div id="sectionsEditor"></div>
-            <button type="button" id="addSection" class="rx-add rx-add-section">+ Add section</button>
-          </div>
-
-          <div class="control-group">
-            <label class="control-label" for="pasteBox">Paste a list</label>
-            <textarea id="pasteBox" class="rx-paste" rows="5" spellcheck="false"
-              placeholder="Paste an ingredient list from TODAY.com and it will be read into the fields above.&#10;&#10;1 pound Brussels sprouts, halved&#10;1/2 cup plus 2 tablespoons olive oil, divided&#10;For the dressing:&#10;1 clove garlic, grated"></textarea>
-            <button type="button" id="pasteBtn" class="rx-add">Read the list</button>
-            <p class="rx-note" id="pasteNote"></p>
-          </div>
-
-        </div>
-      </aside>
-    </div>
-
-    <div class="center-row">
-      <a class="home-link" href="index.html">
-        <span class="home-link-arrow" aria-hidden="true">&larr;</span>
-        <span class="home-link-word">Cooking Club Headline</span>
-      </a>
-      <a class="home-link" href="../index.html">
-        <span class="home-link-arrow" aria-hidden="true">&larr;</span>
-        <span class="home-link-word">Social Templates</span>
-      </a>
-    </div>
-  </main>
-
-  <footer class="site-footer">
-    <p>TODAY Toolbox &mdash; internal team tools</p>
-  </footer>
-
-  <script src="../../assets/smart-punctuation.js?v=19"></script>
-  <script src="card-core.js?v=1"></script>
-  <script src="recipe.js?v=1"></script>
+  <p>The Recipe card has moved into <a href="index.html">Cooking Club</a>.</p>
 </body>
 </html>

@@ -3,29 +3,49 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Cooking Club Headline | TODAY Toolbox</title>
+<title>Cooking Club | TODAY Toolbox</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Bodoni:ital,wght@0,400..700;1,400..700&family=Source+Sans+3:wght@400;600;700;900&display=swap">
 <link rel="stylesheet" href="../../assets/toolbox.css?v=13">
 <link rel="stylesheet" href="../../assets/proofread.css?v=2">
-<link rel="stylesheet" href="style.css?v=1">
+<link rel="stylesheet" href="../../assets/carousel.css?v=1">
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
   <header class="page-shell">
     <div class="brand-band">
       <img src="../../assets/logo.png?v=3" alt="TODAY" class="site-logo">
-      <h1 class="brand-word">Cooking Club Headline</h1>
+      <h1 class="brand-word">Cooking Club</h1>
     </div>
   </header>
 
-  <main class="page-shell food-main">
-    <div class="food-layout">
-      <!-- The card, and nothing else: every control lives in the panel so the
-           canvas column can stay as narrow as the card it previews. -->
+  <main class="builder">
+    <!-- Card style. The same selector the Carousel Builder has, with the two
+         Cooking Club layouts. -->
+    <nav class="style-bar" id="styleBar" aria-label="Card style"></nav>
+
+    <div class="builder-grid">
+      <!-- Left: every card in the project. The selected one is live in the
+           centre; the others are the last frame they rendered. This rail is
+           assets/carousel.js, the Builder's own, with duplicate and reorder
+           switched on. -->
+      <aside class="rail-col" aria-label="Cards">
+        <h2 class="col-title">Cards</h2>
+        <div class="card-rail" id="cardRail"></div>
+        <p class="rail-undo" id="railUndo" hidden></p>
+        <button type="button" class="add-card" id="addCard">
+          <span class="add-card-plus" aria-hidden="true">+</span>
+          <span>Add card</span>
+        </button>
+      </aside>
+
       <section class="canvas-col" aria-label="Card">
         <div class="card-stage" id="stage">
           <canvas id="canvas" width="1200" height="1500"></canvas>
+          <!-- The headline card is typed on the canvas; a recipe is entered
+               in its panel, so the overlay belongs to the headline layout
+               and is hidden under the other. -->
           <div class="edit-layer">
             <div class="edit-text" id="edHeadline" contenteditable="plaintext-only"
                  role="textbox" aria-label="Headline"
@@ -33,9 +53,10 @@
           </div>
         </div>
 
-        <p class="edit-hint">Click the headline on the card to edit it. Drag the card to move the photo.</p>
+        <p class="edit-hint" id="editHint">Click the headline on the card to edit it. Drag the card to move the photo.</p>
         <p class="size-note" id="sizeNote"></p>
         <p class="size-note" id="proofNote"></p>
+        <button type="button" id="continueBtn" class="rx-continue" hidden>Continue on a new card</button>
 
         <section class="export-panel" aria-label="Export">
           <label for="filename">File name</label>
@@ -44,53 +65,79 @@
         </section>
       </section>
 
-      <aside class="card-tools" aria-label="Card controls">
-        <h2 class="subtitle" id="toolsTitle">Headline controls</h2>
+      <!-- Right: the toolbar for whichever style is selected. One slot, one
+           panel per style. -->
+      <aside class="card-tools" aria-label="Editing toolbar">
+        <h2 class="col-title" id="toolsTitle">Headline controls</h2>
         <div class="tools-slot" id="toolsSlot">
 
-          <div class="control-group ctl-image upload-group" id="uploadRow"></div>
+          <div class="tool-panel layout-panel" id="panelHeadline" data-style="headline">
+            <div class="control-group ctl-image upload-group" id="uploadRow"></div>
 
-          <div class="control-group ctl-align">
-            <span class="control-label" id="alignLabel">Align</span>
-            <div class="segmented" id="alignX" role="group" aria-labelledby="alignLabel">
-              <button type="button" data-v="left">Left</button>
-              <button type="button" data-v="center" class="active">Center</button>
-              <button type="button" data-v="right">Right</button>
+            <div class="control-group ctl-align">
+              <span class="control-label" id="alignLabel">Align</span>
+              <div class="segmented" id="alignX" role="group" aria-labelledby="alignLabel">
+                <button type="button" data-v="left">Left</button>
+                <button type="button" data-v="center" class="active">Center</button>
+                <button type="button" data-v="right">Right</button>
+              </div>
+            </div>
+
+            <div class="control-group ctl-place">
+              <span class="control-label" id="placeLabel">Place</span>
+              <div class="segmented" id="placeY" role="group" aria-labelledby="placeLabel">
+                <button type="button" data-v="bottom" class="active">Bottom</button>
+                <button type="button" data-v="center">Center</button>
+              </div>
+            </div>
+
+            <div class="control-group ctl-rating">
+              <span class="control-label" id="ratingLabel">Rating</span>
+              <label class="check-line"><input type="checkbox" id="ratingToggle" checked> Show rating</label>
+              <div class="rating-row">
+                <input type="range" id="ratingValue" min="0" max="5" step="0.5" value="3.5"
+                       aria-labelledby="ratingLabel">
+                <output class="rating-out" id="ratingOut">3.5</output>
+              </div>
+              <div class="rating-row">
+                <label class="count-label" for="reviewCount">Reviews</label>
+                <input type="text" id="reviewCount" class="count-input" value="75"
+                       inputmode="numeric" autocomplete="off">
+              </div>
+              <label class="check-line"><input type="checkbox" id="countToggle" checked> Show review count</label>
+            </div>
+
+            <div class="control-group ctl-arrow">
+              <span class="control-label" id="arrowLabel">Arrow</span>
+              <label class="check-line"><input type="checkbox" id="arrowToggle" checked> Show arrow</label>
+              <div class="segmented" id="arrowPlace" role="group" aria-labelledby="arrowLabel">
+                <button type="button" data-v="below" class="active">Below</button>
+                <button type="button" data-v="beside">Beside</button>
+              </div>
             </div>
           </div>
 
-          <div class="control-group ctl-place">
-            <span class="control-label" id="placeLabel">Place</span>
-            <div class="segmented" id="placeY" role="group" aria-labelledby="placeLabel">
-              <button type="button" data-v="bottom" class="active">Bottom</button>
-              <button type="button" data-v="center">Center</button>
+          <!-- The recipe card is content and one layout choice. Its type
+               sizes, spacing, background and dividers are the template's,
+               not the writer's. -->
+          <div class="tool-panel layout-panel" id="panelRecipe" data-style="recipe" hidden>
+            <div class="control-group">
+              <label class="control-label" for="titleInput">Card title</label>
+              <input type="text" id="titleInput" class="rx-field" autocomplete="off">
             </div>
-          </div>
 
-          <!-- The rating is one component: whether it shows, what it reads,
-               and whether the review count is part of it. -->
-          <div class="control-group ctl-rating">
-            <span class="control-label" id="ratingLabel">Rating</span>
-            <label class="check-line"><input type="checkbox" id="ratingToggle" checked> Show rating</label>
-            <div class="rating-row">
-              <input type="range" id="ratingValue" min="0" max="5" step="0.5" value="3.5"
-                     aria-labelledby="ratingLabel">
-              <output class="rating-out" id="ratingOut">3.5</output>
+            <div class="control-group">
+              <span class="control-label" id="layoutLabel">Layout</span>
+              <div class="segmented" id="columns" role="group" aria-labelledby="layoutLabel">
+                <button type="button" data-v="1" class="active">One column</button>
+                <button type="button" data-v="2">Two columns</button>
+              </div>
             </div>
-            <div class="rating-row">
-              <label class="count-label" for="reviewCount">Reviews</label>
-              <input type="text" id="reviewCount" class="count-input" value="75"
-                     inputmode="numeric" autocomplete="off">
-            </div>
-            <label class="check-line"><input type="checkbox" id="countToggle" checked> Show review count</label>
-          </div>
 
-          <div class="control-group ctl-arrow">
-            <span class="control-label" id="arrowLabel">Arrow</span>
-            <label class="check-line"><input type="checkbox" id="arrowToggle" checked> Show arrow</label>
-            <div class="segmented" id="arrowPlace" role="group" aria-labelledby="arrowLabel">
-              <button type="button" data-v="below" class="active">Below</button>
-              <button type="button" data-v="beside">Beside</button>
+            <div class="control-group">
+              <span class="control-label">Ingredients</span>
+              <div id="sectionsEditor"></div>
+              <button type="button" id="addSection" class="rx-add rx-add-section">+ Add section</button>
             </div>
           </div>
 
@@ -99,10 +146,6 @@
     </div>
 
     <div class="center-row">
-      <a class="home-link" href="recipe.html">
-        <span class="home-link-word">Cooking Club Recipe</span>
-        <span class="home-link-arrow" aria-hidden="true">&rarr;</span>
-      </a>
       <a class="home-link" href="../index.html">
         <span class="home-link-arrow" aria-hidden="true">&larr;</span>
         <span class="home-link-word">Social Templates</span>
@@ -118,6 +161,9 @@
   <script src="../../assets/proofreader.js?v=1"></script>
   <script src="../../assets/proofread-ui.js?v=1"></script>
   <script src="card-core.js?v=1"></script>
-  <script src="app.js?v=4"></script>
+  <script src="recipe.js?v=2"></script>
+  <script src="app.js?v=5"></script>
+  <script src="../../assets/carousel.js?v=1"></script>
+  <script src="carousel.js?v=1"></script>
 </body>
 </html>

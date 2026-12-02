@@ -1,0 +1,366 @@
+/* The carousel workspace's rail, shared by the Carousel Builder and Cooking
+   Club. It was the Builder's own CSS until Cooking Club needed the same
+   workspace; the rules are unchanged, which is what keeps that page exactly
+   as it was -- its layout invariants are pinned in tests/card-invariants.js.
+
+   What is NOT here is anything a page composes for itself: the grid's column
+   widths (the Builder's toolbar is 360, Cooking Club's editor needs more),
+   and whatever a page does with .builder.is-empty.
+
+   The last block is the opt-in one: duplicate and reorder. The Builder does
+   not enable them, so none of it renders there. */
+
+.style-bar {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  padding: 7px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated);
+}
+
+.style-btn {
+  appearance: none;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  padding: 8px 18px;
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--text);
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.style-btn:hover:not(:disabled):not(.active) { background: var(--band); }
+
+.style-btn.active {
+  background: var(--purple-500);
+  border-color: var(--purple-500);
+  color: #ffffff;
+}
+
+/* Visible from the start, as asked, but honest about not being built: a
+   style with no layout yet cannot be chosen, and says which phase brings
+   it rather than silently doing nothing. */
+.style-btn:disabled {
+  color: var(--text-dim);
+  cursor: not-allowed;
+}
+
+.style-btn:disabled::after {
+  content: "soon";
+  margin-left: 7px;
+  padding: 1px 5px;
+  border-radius: var(--radius-pill);
+  background: var(--band);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  vertical-align: 1px;
+}
+
+.col-title {
+  margin: 0 0 7px;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+
+/* Left rail. It scrolls inside itself, so twenty cards cannot push the
+   download button off the screen. */
+.rail-col { min-width: 0; }
+
+.card-rail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  overflow-y: auto;
+  padding: 2px;
+}
+
+/* A rail item: the thumbnail that selects, and the trash that deletes,
+   as siblings. The trash is always present rather than appearing on
+   hover -- there is no hover on a touch screen, and a control you cannot
+   discover is worse than a quiet one. */
+.card-slot {
+  position: relative;
+  display: block;
+}
+
+.card-del {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.74);
+  color: var(--text-dim);
+  cursor: pointer;
+  opacity: 0.72;
+  transition: opacity 0.14s ease, color 0.14s ease, background 0.14s ease;
+}
+
+.card-del svg { width: 14px; height: 14px; }
+
+.card-del:hover:not(:disabled),
+.card-del:focus-visible {
+  opacity: 1;
+  color: var(--accent-dark);
+  background: #ffffff;
+}
+
+.card-del:focus-visible {
+  outline: 2px solid var(--purple-500);
+  outline-offset: 1px;
+}
+
+.card-del:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+/* The confirmation sits on the card it would delete, so there is never a
+   question of which one is about to go. */
+.card-confirm {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 5px 4px;
+  background: rgba(16, 18, 24, 0.86);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.card-confirm-yes,
+.card-confirm-no {
+  border: 0;
+  border-radius: var(--radius-sm);
+  padding: 3px 7px;
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.card-confirm-yes {
+  background: var(--accent);
+  color: #ffffff;
+}
+
+.card-confirm-no {
+  background: transparent;
+  color: #ffffff;
+  padding: 3px 5px;
+  font-size: 13px;
+  line-height: 1;
+}
+
+.card-slot.is-confirming .card-thumb { border-color: var(--accent); }
+.card-slot.is-confirming .card-del { visibility: hidden; }
+
+/* The provisional card. Dashed where a committed card is solid, and no
+   number, because it has no place in the carousel yet -- the distinction
+   has to read at a glance without shouting. The plus is the only thing
+   over the thumbnail: semi-transparent at rest, solid under the pointer,
+   and it is what keeps an otherwise blank card. */
+.card-slot.is-temp .card-thumb {
+  border-style: dashed;
+  border-color: var(--purple-500);
+}
+
+.card-plus {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  border-radius: 50%;
+  background: rgba(38, 42, 49, 0.52);
+  color: #ffffff;
+  cursor: pointer;
+  transition: background 0.14s ease, transform 0.14s ease;
+}
+
+.card-plus svg { width: 16px; height: 16px; }
+
+.card-plus:hover,
+.card-plus:focus-visible {
+  background: rgba(38, 42, 49, 0.82);
+  transform: translate(-50%, -50%) scale(1.07);
+}
+
+.card-plus:focus-visible {
+  outline: 2px solid var(--purple-500);
+  outline-offset: 2px;
+}
+
+/* Nothing in the rail is a state, not a gap: it says so, and the Add
+   button below it is the way out. */
+.rail-empty {
+  margin: 0;
+  padding: var(--space-2) 0;
+  font-size: var(--text-xs);
+  color: var(--text-dim);
+  text-align: center;
+}
+
+.rail-undo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin: var(--space-1) 0 0;
+  font-size: var(--text-xs);
+  color: var(--text-dim);
+}
+
+.rail-undo[hidden] { display: none; }
+
+.rail-undo-btn {
+  border: 0;
+  background: none;
+  padding: 0;
+  font-family: var(--font-ui);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  color: var(--accent-dark);
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.card-thumb {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 2px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--gray-100);
+  cursor: pointer;
+  overflow: hidden;
+  transition: border-color 0.14s ease;
+}
+
+.card-thumb:hover:not(.active) { border-color: var(--text-dim); }
+.card-thumb.active { border-color: var(--accent); }
+
+.card-thumb img,
+.card-thumb canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* The number sits on the thumbnail rather than beside it, so the rail
+   stays as narrow as the card it previews. */
+.card-thumb-no {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  min-width: 18px;
+  padding: 1px 5px;
+  border-radius: var(--radius-pill);
+  background: rgba(16, 18, 24, 0.72);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.card-thumb.active .card-thumb-no { background: var(--accent); }
+
+.add-card {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  margin-top: var(--space-2);
+  padding: 9px 0;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+
+.add-card:hover { border-color: var(--accent); color: var(--accent); }
+.add-card-plus { font-size: 16px; line-height: 1; }
+
+/* Duplicate and reorder, for a workspace that enables them. They sit at the
+   foot of the slot, clear of the trash at its head and the number opposite
+   it, so a rail without them is untouched. Always present rather than shown
+   on hover: there is no hover on a touch screen, and a control you cannot
+   discover is worse than a quiet one -- the same reasoning the trash above
+   is built on. */
+.card-ops {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  display: flex;
+  gap: 3px;
+}
+
+.card-op {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.74);
+  color: var(--text-dim);
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0.72;
+  transition: opacity 0.14s ease, color 0.14s ease, background 0.14s ease;
+}
+
+.card-op svg { width: 12px; height: 12px; }
+
+.card-op:hover:not(:disabled),
+.card-op:focus-visible {
+  opacity: 1;
+  color: var(--accent-dark);
+  background: #ffffff;
+}
+
+.card-op:focus-visible {
+  outline: 2px solid var(--purple-500);
+  outline-offset: 1px;
+}
+
+.card-op:disabled { opacity: 0.26; cursor: not-allowed; }
+
+.card-slot.is-confirming .card-ops { visibility: hidden; }

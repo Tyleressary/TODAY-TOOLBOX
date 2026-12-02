@@ -1,79 +1,58 @@
-/* TODAY Cooking Club — the Recipe (Ingredients) card.
+/* TODAY Cooking Club — the Recipe (Ingredients) layout.
  *
- * The second card type in the Food template. It shares card-core.js with the
- * headline card, so the corner, the measuring and the export are the same
- * code rather than a second copy: there is one corner treatment here, and
- * the headline card's pixels are hashed in tests/food-card.js to prove this
- * file's arrival did not move them.
+ * A LAYOUT of the Cooking Club engine, not an engine of its own: app.js owns
+ * the canvas, the card's state envelope and the render dispatch, and calls in
+ * here when the live card is a recipe. The corner, the measuring and the wrap
+ * are card-core.js, shared with the headline card.
  *
- * Every number below is measured off the supplied 1200x1500 mockup, which is
- * the canvas's own size and so reads directly in card pixels. What it gives:
- * background (248,241,231); ink (54,58,67), the Charcoal already here; a
- * content edge at 238 on every element; rules 3px from 238 to 969, so the
- * block is centred with ~238 margins; quantities at 238 and descriptions at
- * 276, the wrapped line included. The type scale was not eyeballed but
- * solved -- the ink width of the mockup's own strings against the real face
- * at each size:
+ * The template makes the design decisions. There is no control for the
+ * background, the type sizes, the spacing or the dividers, because a recipe
+ * card is a content form: the writer enters ingredients and chooses one
+ * column or two, and everything else is fixed here.
  *
- *   title   "Ingredients"               Black 900 at 90   459 / 460
- *   heading "Roasted Pumpkin"           Bold  700 at 52   395 / 396
- *           "Pumpkin spice latte syrup"                   588 / 586
- *           "Garnish"                                     174 / 173
- *   row     "Cup granulated sugar"      Reg   400 at 38   337 / 338
- *           "Whipped cream(optional)"                     401 / 403
+ * Measured off the supplied 1200x1500 mockup, which is the canvas's own size:
+ * ink (54,58,67), the Charcoal already here; rules 3px; quantities on the
+ * content margin with the descriptions in a column beside them, the wrapped
+ * line aligned to the description. The type scale was solved rather than
+ * eyeballed, by the ink width of the mockup's own strings against the real
+ * face: title Black 90 (459 against 460), heading Bold 52 (395/396, 588/586,
+ * 174/173), ingredient Regular 38 (337/338, 401/403).
  *
- * Three independent headings solving to 52 and three rows to 38 is what
- * makes the scale firm rather than a guess. The title at 90 Black is the
- * headline card's own headline spec, which is why the two read as a set.
- *
- * What the mockup is NOT followed on, because the brief asks for the
- * inconsistencies to be refined rather than copied: its row pitch wanders
- * between 42 and 54 and its rules sit 19/43 and 32/26 from their neighbours,
- * where this card has one rhythm throughout; its longest line overruns its
- * own measure to 995, where this one wraps; and its quantity column is 38px,
- * which its own 3/4 fills completely, where this one is derived from the
- * widest quantity actually on the card.
+ * The margins are NOT the mockup's 240. The brief asked the card to use the
+ * canvas better and to follow the Social templates' own safe margins rather
+ * than invent one, so the measure is the 1000px box the Carousel's Text card
+ * sets copy in, inset 100 each side. That is what buys the two-column layout
+ * its width: 460 a column instead of 336.
  */
-(() => {
+window.RecipeCard = (() => {
   'use strict';
 
   const { W, H, SANS, INK, hitsCorner, clamp } = window.FoodCore;
 
-  const canvas = document.getElementById('canvas');
-  const ctx = canvas.getContext('2d');
-  const stage = document.getElementById('stage');
+  /* ---------- the card's geometry, all of it fixed ---------- */
 
-  const core = window.FoodCore.create(ctx);
-  const { setStyle, measureLine, faceBand, lineInk, wrap, drawCorner } = core;
-
-  /* ---------- the card's geometry ---------- */
-
-  // The mockup's content edge is 238 on every element and its rules stop at
-  // 969, so the block is centred on the card. 240 is that, on the toolbox's
-  // own grid, and the measure is what is left.
-  const MARGIN_X = 240;
-  const MEASURE = W - 2 * MARGIN_X;        // 720
+  const MARGIN_X = 100;                    // the Social templates' side margin
+  const MEASURE = W - 2 * MARGIN_X;        // 1000
   const TOP_DEFAULT = 300;                 // the mockup's title ink top, 304
-  const TOP_TIGHT = 180;                   // as far up as the sweep may pull it
+  const TOP_MIN = 100;                     // the Social templates' top margin
   const FLOOR = 1400;                      // nothing is drawn below this line
-  const COL_GUTTER = 48;                   // between the two columns
+  const GUTTER = 80;                       // between the columns: ~2x the type
   const RULE_H = 3;                        // the mockup's own rule
 
   // --amber-100, the brand's own cream. The mockup measures #F8F1E7, which
-  // this matches to within seven levels; the brief asks for an existing
-  // brand colour where one fits, and this is it.
+  // this matches to within seven levels. There is no other background: a
+  // recipe card is always this one.
   const CREAM = '#fff6ea';
-  const BACKGROUNDS = [['Cream', '#fff6ea'], ['Pale blue', '#c9edfa'], ['White', '#ffffff']];
 
-  const TITLE = { family: SANS, weight: 900, size: 90, min: 76, tracking: 0, wordSpace: null };
-  const HEADING = { family: SANS, weight: 700, size: 52, min: 44, tracking: 0, wordSpace: null };
-  const ROW = { family: SANS, weight: 400, size: 38, min: 30, tracking: 0, wordSpace: null };
+  const TITLE = { family: SANS, weight: 900, size: 90, tracking: 0, wordSpace: null };
+  const HEADING = { family: SANS, weight: 700, size: 52, tracking: 0, wordSpace: null };
+  const ROW = { family: SANS, weight: 400, size: 38, tracking: 0, wordSpace: null };
+  const ROW_MIN = 30;                      // the smallest type in the Social system
   const QTY_WEIGHT = 700;
 
-  // Spacing, as the defaults the sweep starts from. Regularised out of the
-  // mockup's own: its wrapped line sits 37 under its first at a 38px size
-  // (so a leading of about 1.0 within one ingredient), its ingredients are
-  // 42 to 54 apart, and its rules have 19 to 32 above and 26 to 43 below.
+  // Spacing, fixed by the template. Regularised out of the mockup's own,
+  // whose row pitch wanders between 42 and 54 and whose rules sit 19/43 and
+  // 32/26 from their neighbours.
   const LEAD = 1.05;                       // within one ingredient
   const ROW_GAP = 8;                       // between ingredients
   const HEAD_GAP = 12;                     // under a section heading
@@ -81,88 +60,67 @@
   const RULE_ABOVE = 30;
   const RULE_BELOW = 36;
 
-  // The quantity column is derived, not fixed: the widest quantity actually
-  // on the card plus a gutter, floored so a single digit still reads as a
-  // column. 0.42em at 38 is 16.
-  const QTY_GUTTER_EM = 0.42;
+  // The quantity column is derived from the widest quantity on the card, so
+  // every description starts at the same x whatever the recipe holds.
+  const QTY_GUTTER_EM = 0.5;
   const QTY_MIN_EM = 1.1;
-  const BULLET_EM = 0.3;                   // the disc a no-quantity row gets
+  const BULLET_EM = 0.3;
 
-  const CONT_SUFFIX = ' (cont.)';
+  /* ---------- mounted state ---------- */
 
-  /* ---------- state ---------- */
+  let ctx = null;
+  let core = null;
+  let host = null;              // { render, rendered } from the engine
+  let editor = null;
+  let sizeNote = null;
+  let contBtn = null;
 
-  const model = {
-    title: 'Ingredients',
-    sections: [],
-    bg: CREAM,
-    titleSize: TITLE.size,
-    headSize: HEADING.size,
-    rowSize: ROW.size,
-    rowGap: ROW_GAP,
-    sectionGap: RULE_ABOVE + RULE_BELOW,
-    dividers: true,
-    bullets: true,
-    columns: 1,
-    splits: [],            // global row indices: the last row of each card
-  };
-
-  let page = 0;            // which card is on screen
+  const model = { title: 'Ingredients', sections: [], columns: 1 };
   let lastLayout = null;
-  let fontsReady = false;
 
-  /* ---------- the model, flattened ---------- */
-
-  // Every ingredient on the card in order, each remembering the section it
-  // came from. The split points, the pages and the fitting sweep all count
-  // in these global indices, so there is one numbering rather than three.
-  function allRows() {
-    const out = [];
-    model.sections.forEach((s, si) => s.rows.forEach((r, ri) => out.push({ s: si, r: ri, row: r })));
-    return out;
-  }
-
-  function pageCount() { return model.splits.length + 1; }
-
-  // The half-open range of global rows a card shows.
-  function pageRange(p) {
-    const rows = allRows();
-    const start = p === 0 ? 0 : model.splits[p - 1] + 1;
-    const end = p < model.splits.length ? model.splits[p] + 1 : rows.length;
-    return [start, Math.max(start, end)];
-  }
-
-  function pageTitle(p) {
-    return p === 0 ? model.title : model.title + CONT_SUFFIX;
-  }
+  const M = (text, st, size) => core.measureLine(text, st, size);
 
   /* ---------- quantities ---------- */
 
   // The self-hosted face carries ½ ¼ ¾ but NOT ⅓ ⅔ ⅛ ⅜ ⅝ ⅞ -- measured, by
   // rendering each against a forced fallback. A missing glyph does not fail
   // loudly; it quietly comes from some other font and exports off-brand
-  // type, which is the whole reason these faces are self-hosted. The brief
-  // names ⅓ and ⅔, so a fraction is BUILT from the face's own digits and its
-  // fraction slash (U+2044, which the subset does carry) rather than asked
-  // for as a glyph. Every fraction then works, and they all match.
+  // type, which is the whole reason these faces are self-hosted. So every
+  // fraction is BUILT from the face's own digits and its fraction slash.
+  //
+  // TWO sizes of it, which is the brief's own distinction. A STANDALONE
+  // fraction is a quantity in its own right and reads beside whole numbers,
+  // so its digits are set large and its ink spans the same cap height as a
+  // `1`. A fraction in a MIXED number is a modifier on the integer beside
+  // it, so it is set small, the way ¾ is drawn in a face that has it.
   const VULGAR = { '¼': [1, 4], '½': [1, 2], '¾': [3, 4], '⅓': [1, 3], '⅔': [2, 3],
                    '⅛': [1, 8], '⅜': [3, 8], '⅝': [5, 8], '⅞': [7, 8] };
-  const NUM_SCALE = 0.58;        // numerator and denominator, of the row size
-  const NUM_RISE = 0.34;         // numerator baseline above the row's
+  const FRAC_ALONE = 0.72;
+  const FRAC_MIXED = 0.58;
   const SLASH = '⁄';
 
+  function qtyStyle(size) { return { ...ROW, weight: QTY_WEIGHT, size }; }
+
   // A quantity is a run of pieces: plain text, and fractions to be built.
+  // A fraction is "mixed" when any digit precedes it in the same quantity.
   function qtyPieces(qty) {
     const out = [];
     let plain = '';
     const flush = () => { if (plain) { out.push({ t: 'text', v: plain }); plain = ''; } };
     for (let i = 0; i < qty.length; i++) {
       const ch = qty[i];
-      if (VULGAR[ch]) { flush(); out.push({ t: 'frac', n: String(VULGAR[ch][0]), d: String(VULGAR[ch][1]) }); continue; }
-      // a typed a/b, e.g. 1/2 or 2/3, with digits either side
+      const mixed = /\d/.test(qty.slice(0, i));
+      if (VULGAR[ch]) {
+        flush();
+        out.push({ t: 'frac', n: String(VULGAR[ch][0]), d: String(VULGAR[ch][1]), mixed });
+        continue;
+      }
       const m = /^(\d+)\/(\d+)/.exec(qty.slice(i));
       if (m && !/\d/.test(qty[i - 1] || '')) {
-        flush(); out.push({ t: 'frac', n: m[1], d: m[2] }); i += m[0].length - 1; continue;
+        flush();
+        out.push({ t: 'frac', n: m[1], d: m[2], mixed });
+        i += m[0].length - 1;
+        continue;
       }
       plain += ch;
     }
@@ -170,27 +128,20 @@
     return out;
   }
 
-  function qtyStyle(size) { return { ...ROW, weight: QTY_WEIGHT, size }; }
-
-  // Display type is aligned by its INK, not by its pen. At 90px the `I` of
-  // "Ingredients" carries a 7px left side bearing, so setting the pen on the
-  // margin indents the title visibly against the list below it -- and the
-  // mockup has the title, the headings and the quantities all inking at
-  // 238-240, i.e. optically flush. The ingredient descriptions are NOT
-  // treated this way: they share one pen, which is what makes every
-  // description start at the same x, as the brief requires, and a column of
-  // body copy aligned letter by letter would rag.
-  function optical(text, st, size) {
-    if (!text) return 0;
-    setStyle(st, size);
-    return ctx.measureText(text).actualBoundingBoxLeft;
+  // The rise is MEASURED, not taken as a fraction of the size: the numerator
+  // sits so that its cap reaches the cap of a full-size digit, which is what
+  // makes a standalone fraction exactly as tall as the `1` beside it.
+  function fracParts(piece, size) {
+    const st = qtyStyle(size);
+    const small = (piece.mixed ? FRAC_MIXED : FRAC_ALONE) * size;
+    const capFull = core.lineInk('1', st, size).asc;
+    const capSmall = core.lineInk('1', st, small).asc;
+    return { st, small, rise: capFull - capSmall };
   }
 
   function fracWidth(piece, size) {
-    const st = qtyStyle(size);
-    const small = NUM_SCALE * size;
-    return measureLine(piece.n, st, small) + measureLine(SLASH, st, size)
-         + measureLine(piece.d, st, small);
+    const { st, small } = fracParts(piece, size);
+    return M(piece.n, st, small) + M(SLASH, st, size) + M(piece.d, st, small);
   }
 
   function qtyWidth(qty, size) {
@@ -198,260 +149,204 @@
     const st = qtyStyle(size);
     let w = 0;
     for (const p of qtyPieces(qty)) {
-      w += p.t === 'text' ? measureLine(p.v, st, size) : fracWidth(p, size);
+      w += p.t === 'text' ? M(p.v, st, size) : fracWidth(p, size);
     }
     return w;
   }
 
   function drawQty(qty, x, baseline, size) {
     const st = qtyStyle(size);
-    const small = NUM_SCALE * size;
     let cx = x;
     for (const p of qtyPieces(qty)) {
       if (p.t === 'text') {
-        setStyle(st, size);
+        core.setStyle(st, size);
         ctx.fillText(p.v, cx, baseline);
-        cx += measureLine(p.v, st, size);
-      } else {
-        setStyle(st, small);
-        ctx.fillText(p.n, cx, baseline - NUM_RISE * size);
-        cx += measureLine(p.n, st, small);
-        setStyle(st, size);
-        ctx.fillText(SLASH, cx, baseline);
-        cx += measureLine(SLASH, st, size);
-        setStyle(st, small);
-        ctx.fillText(p.d, cx, baseline);
-        cx += measureLine(p.d, st, small);
+        cx += M(p.v, st, size);
+        continue;
       }
+      const { small, rise } = fracParts(p, size);
+      core.setStyle(st, small);
+      ctx.fillText(p.n, cx, baseline - rise);
+      cx += M(p.n, st, small);
+      core.setStyle(st, size);
+      ctx.fillText(SLASH, cx, baseline);
+      cx += M(SLASH, st, size);
+      core.setStyle(st, small);
+      ctx.fillText(p.d, cx, baseline);
+      cx += M(p.d, st, small);
     }
     return cx - x;
   }
 
-  // One column for the whole card, so every description on every page starts
-  // at the same x -- which is what the brief asks for and what the mockup's
-  // own 38px column cannot do for its own 3/4.
+  function allRows() {
+    const out = [];
+    model.sections.forEach((s, si) => s.rows.forEach((r, ri) => out.push({ s: si, r: ri, row: r })));
+    return out;
+  }
+
+  // One column for the whole card, so every description starts at the same x.
   function qtyColumn(size) {
     let widest = 0;
     for (const { row } of allRows()) widest = Math.max(widest, qtyWidth(row.qty, size));
-    if (model.bullets) widest = Math.max(widest, BULLET_EM * size);
+    widest = Math.max(widest, BULLET_EM * size);
     return Math.max(QTY_MIN_EM * size, widest) + QTY_GUTTER_EM * size;
   }
 
   /* ---------- layout ---------- */
 
-  // The blocks a card is made of, in order. A row is atomic: it is never
-  // split across a column or a card, because half an ingredient is not an
-  // ingredient.
-  function blocksFor(p, size, headSize) {
-    const [from, to] = pageRange(p);
-    const rows = allRows().slice(from, to);
+  // Display type is aligned by its INK, the body by its PEN. At 90px the `I`
+  // of "Ingredients" carries a 7px left side bearing, so a pen on the margin
+  // indents the title against the list below it; the descriptions keep one
+  // pen, because a column of body copy aligned letter by letter would rag,
+  // and one pen is what "every description starts at the same x" means.
+  function optical(text, st, size) {
+    if (!text) return 0;
+    core.setStyle(st, size);
+    return ctx.measureText(text).actualBoundingBoxLeft;
+  }
+
+  // A divider separates two groups the reader can SEE, so one is drawn only
+  // where a heading is involved. A recipe with no headings is one continuous
+  // list, with no rules and no section gaps.
+  function blocksFor(size) {
+    const rows = allRows();
     const col = qtyColumn(size);
     const out = [];
-    let lastSection = -1;
+    let last = -1;
     for (const item of rows) {
-      if (item.s !== lastSection) {
-        const grouped = lastSection !== -1
-          && (model.sections[lastSection].heading || model.sections[item.s].heading);
-        if (grouped && model.dividers) out.push({ type: 'rule' });
+      if (item.s !== last) {
+        const grouped = last !== -1
+          && (model.sections[last].heading || model.sections[item.s].heading);
+        if (grouped) out.push({ type: 'rule' });
         const head = model.sections[item.s].heading;
-        if (head) out.push({ type: 'head', text: head, s: item.s });
-        lastSection = item.s;
+        if (head) out.push({ type: 'head', text: head });
+        last = item.s;
       }
-      out.push({ type: 'row', qty: item.row.qty, text: item.row.text, s: item.s, col });
+      out.push({ type: 'row', qty: item.row.qty, text: item.row.text, col });
     }
     return out;
   }
 
-  function blockHeight(b, size, headSize, sp, width) {
-    if (b.type === 'rule') return sp.ruleAbove + RULE_H + sp.ruleBelow;
+  function blockHeight(b, size, width) {
+    if (b.type === 'rule') return RULE_ABOVE + RULE_H + RULE_BELOW;
     if (b.type === 'head') {
-      const band = faceBand({ ...HEADING, size: headSize }, headSize);
-      return band.asc + band.desc + sp.headGap;
+      const band = core.faceBand(HEADING, HEADING.size);
+      return band.asc + band.desc + HEAD_GAP;
     }
     const st = { ...ROW, size };
-    const band = faceBand(st, size);
-    const lines = wrap(b.text || ' ', st, size, Math.max(40, width - b.col));
-    const pitch = sp.lead * size;
-    return band.asc + band.desc + (lines.length - 1) * pitch + sp.rowGap;
+    const band = core.faceBand(st, size);
+    const lines = core.wrap(b.text || ' ', st, size, Math.max(40, width - b.col));
+    return band.asc + band.desc + (lines.length - 1) * LEAD * size + ROW_GAP;
   }
 
-  // Fill the columns in order. A heading that cannot keep at least one of
-  // its rows company goes to the next column rather than standing alone at
-  // the foot of one, and a rule never opens a column.
-  function fillPass(blocks, cols, top, avail, size, headSize, sp, width, target) {
+  function fillPass(blocks, cols, top, avail, size, width, target) {
     const placed = [];
     let ci = 0, y = top, i = 0;
     while (i < blocks.length && ci < cols) {
       const b = blocks[i];
       if (b.type === 'rule' && y === top) { i++; continue; }
-      const h = blockHeight(b, size, headSize, sp, width);
+      const h = blockHeight(b, size, width);
       let need = h;
-      if (b.type === 'head') {
-        const next = blocks[i + 1];
-        if (next) need += blockHeight(next, size, headSize, sp, width);
-      }
-      // Past the balance point, or past the floor: on to the next column.
+      if (b.type === 'head' && blocks[i + 1]) need += blockHeight(blocks[i + 1], size, width);
       const full = y + need > top + avail;
       const balanced = ci < cols - 1 && y > top && y - top + h / 2 > target;
       if (full || balanced) {
-        if (full && y === top) return null;   // taller than a whole column
+        if (full && y === top) return null;
         ci++; y = top; continue;
       }
       placed.push({ ...b, col: ci, y, h, qtyCol: b.col });
       y += h;
       i++;
     }
-    return { placed, left: blocks.length - i, used: y - top, columns: ci + 1 };
+    const used = placed.reduce((m, b) => Math.max(m, b.y + b.h - top), 0);
+    return { placed, left: blocks.length - i, used, columns: Math.min(ci + 1, cols) };
   }
 
-  // One column is a straight fill. Two is BALANCED -- asking for two columns
-  // and getting one full one beside an empty one is not a two-column card.
-  // The balance can cost capacity when the halves break awkwardly, so if it
+  // Two columns BALANCE by rendered height. Asking for two and getting one
+  // full column beside an empty one is not a two-column card. If balancing
   // leaves anything over, the greedy fill is taken instead.
-  function fill(blocks, cols, top, avail, size, headSize, sp, width) {
-    if (cols < 2) return fillPass(blocks, cols, top, avail, size, headSize, sp, width, Infinity);
+  function fill(blocks, cols, top, avail, size, width) {
+    if (cols < 2) return fillPass(blocks, cols, top, avail, size, width, Infinity);
     let total = 0;
-    for (const b of blocks) total += blockHeight(b, size, headSize, sp, width);
-    const bal = fillPass(blocks, cols, top, avail, size, headSize, sp, width, total / cols);
+    for (const b of blocks) total += blockHeight(b, size, width);
+    const bal = fillPass(blocks, cols, top, avail, size, width, total / cols);
     if (bal && bal.left === 0) return bal;
-    const greedy = fillPass(blocks, cols, top, avail, size, headSize, sp, width, Infinity);
+    const greedy = fillPass(blocks, cols, top, avail, size, width, Infinity);
     if (!greedy) return bal;
     if (!bal) return greedy;
     return greedy.left < bal.left ? greedy : bal;
   }
 
-  function spacing(d) {
-    return {
-      lead: 1 + (LEAD - 1) * d,
-      rowGap: model.rowGap * d,
-      headGap: HEAD_GAP * d,
-      titleGap: TITLE_GAP * d,
-      ruleAbove: (model.sectionGap * RULE_ABOVE / (RULE_ABOVE + RULE_BELOW)) * d,
-      ruleBelow: (model.sectionGap * RULE_BELOW / (RULE_ABOVE + RULE_BELOW)) * d,
-    };
+  function titleBlock() {
+    const band = core.faceBand(TITLE, TITLE.size);
+    return band.asc + band.desc + TITLE_GAP;
   }
 
-  // The ladder the sweep walks, in order, stopping at the first rung that
-  // fits. It is a LIST and not a cross product: spacing first, then the top
-  // inset, then the ingredient size, then the headings, and the title last
-  // of all, so the hierarchy is the last thing to give.
-  function ladder() {
-    const out = [];
-    const dens = [1, 0.8, 0.6];
-    const tops = [];
-    for (let t = TOP_DEFAULT; t >= TOP_TIGHT; t -= 60) tops.push(t);
-    const rows = [];
-    for (let s = model.rowSize; s >= ROW.min; s -= 2) rows.push(s);
-    const heads = [];
-    for (let s = model.headSize; s >= HEADING.min; s -= 4) heads.push(s);
-    const titles = [];
-    for (let s = model.titleSize; s >= TITLE.min; s -= 4) titles.push(s);
-
-    for (const d of dens) out.push({ d, top: tops[0], row: rows[0], head: heads[0], titleSize: titles[0] });
-    const d = dens[dens.length - 1];
-    for (const top of tops.slice(1)) out.push({ d, top, row: rows[0], head: heads[0], titleSize: titles[0] });
-    const top = tops[tops.length - 1];
-    for (const row of rows.slice(1)) out.push({ d, top, row, head: heads[0], titleSize: titles[0] });
-    const row = rows[rows.length - 1];
-    for (const head of heads.slice(1)) out.push({ d, top, row, head, titleSize: titles[0] });
-    const head = heads[heads.length - 1];
-    for (const titleSize of titles.slice(1)) out.push({ d, top, row, head, titleSize });
-    return out;
-  }
-
-  function attempt(p, rung) {
-    const sp = spacing(rung.d);
-    const titleSt = { ...TITLE, size: rung.titleSize };
-    const tBand = faceBand(titleSt, rung.titleSize);
-    const listTop = rung.top + tBand.asc + tBand.desc + sp.titleGap;
+  function attempt(top, size) {
+    const width = model.columns === 2 ? (MEASURE - GUTTER) / 2 : MEASURE;
+    const listTop = top + titleBlock();
     const avail = FLOOR - listTop;
-    const width = model.columns === 2 ? (MEASURE - COL_GUTTER) / 2 : MEASURE;
-    const blocks = blocksFor(p, rung.row, rung.head);
+    const blocks = blocksFor(size);
     if (!blocks.length) {
-      return { ...rung, sp, titleSt, tBand, listTop, avail, width, placed: [], left: 0,
-               columns: 1, fits: true, lines: {} };
+      return { top, size, listTop, avail, width, placed: [], left: 0, columns: 1, fits: true };
     }
-    const f = fill(blocks, model.columns, listTop, avail, rung.row, rung.head, sp, width);
+    const f = fill(blocks, model.columns, listTop, avail, size, width);
     if (!f) return null;
-    return { ...rung, sp, titleSt, tBand, listTop, avail, width,
-             placed: f.placed, left: f.left, columns: f.columns, fits: f.left === 0 };
+    return { top, size, listTop, avail, width, placed: f.placed, left: f.left,
+             used: f.used, columns: f.columns, fits: f.left === 0 };
   }
 
-  // ONE rung for the whole recipe, not one per card. A set whose first card
-  // is set at 30 and whose last is at 38 is not a set, so the sweep finds
-  // the rung each card needs and every card is drawn at the deepest of them.
-  function chooseRung() {
-    const rungs = ladder();
-    let worst = -1;
-    for (let p = 0; p < pageCount(); p++) {
-      for (let i = 0; i < rungs.length; i++) {
-        const a = attempt(p, rungs[i]);
-        if (a && a.fits) { worst = Math.max(worst, i); break; }
-      }
-      // A card that fits at NO rung is one the writer still has to continue
-      // onto another card. Shrinking the whole set for it would not make it
-      // fit, so it is left out of the choice and drawn at the set's size
-      // with its warning.
+  // Two moves, in order, and the spacing never compresses. First the block
+  // RISES -- the content uses the vertical space the card already has, by
+  // exactly as much as it needs, down to the top safe margin. Only then does
+  // the ingredient size step down, one pixel at a time, and it climbs back
+  // the moment the content allows. The title and the headings never move:
+  // the hierarchy is not what gives.
+  function layout() {
+    for (let size = ROW.size; size >= ROW_MIN; size--) {
+      const high = attempt(TOP_MIN, size);
+      if (!high || !high.fits) continue;
+      const top = clamp(FLOOR - high.used - titleBlock(), TOP_MIN, TOP_DEFAULT);
+      const a = attempt(top, size);
+      return finish(a && a.fits ? a : high);
     }
-    return { rungs, rung: rungs[worst < 0 ? rungs.length - 1 : worst] };
+    const last = attempt(TOP_MIN, ROW_MIN);
+    return finish(last || { top: TOP_MIN, size: ROW_MIN, listTop: TOP_MIN + titleBlock(),
+                            avail: 0, width: MEASURE, placed: [], left: allRows().length,
+                            columns: 1, fits: false });
   }
 
-  function layout(p = page) {
-    const { rungs, rung } = chooseRung();
-    const chosen = attempt(p, rung);
-    if (chosen) return finish(chosen, p);
-    // That rung cannot hold this card at all; take the deepest that can.
-    let last = null;
-    for (const r of rungs) {
-      const a = attempt(p, r);
-      if (a) last = a;
-    }
-    if (last) return finish(last, p);
-    // Nothing fits at any rung: one ingredient is taller than a column. The
-    // card is still drawn, empty, and the warning says how many are missing.
-    const floorRung = rungs[rungs.length - 1];
-    const sp = spacing(floorRung.d);
-    const titleSt = { ...TITLE, size: floorRung.titleSize };
-    const tBand = faceBand(titleSt, floorRung.titleSize);
-    const [from, to] = pageRange(p);
-    return finish({ ...floorRung, sp, titleSt, tBand,
-                    listTop: floorRung.top + tBand.asc + tBand.desc + sp.titleGap,
-                    avail: 0, width: MEASURE, placed: [], left: to - from,
-                    columns: 1, fits: false }, p);
-  }
-
-  // Turn the placed blocks into drawable lines: every baseline, the rules,
-  // and where the quantity column sits.
-  function finish(a, p) {
+  function finish(a) {
     const lines = [];
     const rules = [];
-    const st = { ...ROW, size: a.row };
-    const band = faceBand(st, a.row);
-    const hSt = { ...HEADING, size: a.head };
-    const hBand = faceBand(hSt, a.head);
+    const st = { ...ROW, size: a.size };
+    const band = core.faceBand(st, a.size);
+    const hBand = core.faceBand(HEADING, HEADING.size);
     for (const b of a.placed) {
-      const x0 = MARGIN_X + b.col * (a.width + COL_GUTTER);
+      const x0 = MARGIN_X + b.col * (a.width + GUTTER);
       if (b.type === 'rule') {
-        rules.push({ x: x0, y: b.y + a.sp.ruleAbove, w: a.width, h: RULE_H });
+        rules.push({ x: x0, y: b.y + RULE_ABOVE, w: a.width, h: RULE_H });
         continue;
       }
       if (b.type === 'head') {
-        lines.push({ kind: 'head', text: b.text, size: a.head,
-                     x: x0 + optical(b.text, hSt, a.head), baseline: b.y + hBand.asc });
+        lines.push({ kind: 'head', text: b.text, size: HEADING.size,
+                     x: x0 + optical(b.text, HEADING, HEADING.size),
+                     baseline: b.y + hBand.asc });
         continue;
       }
-      const pitch = a.sp.lead * a.row;
-      const wrapped = wrap(b.text || ' ', st, a.row, Math.max(40, a.width - b.qtyCol));
+      const wrapped = core.wrap(b.text || ' ', st, a.size, Math.max(40, a.width - b.qtyCol));
       wrapped.forEach((text, i) => {
-        lines.push({ kind: i === 0 ? 'row' : 'cont', text,
-                     x: x0 + b.qtyCol, baseline: b.y + band.asc + i * pitch, size: a.row,
+        lines.push({ kind: i === 0 ? 'row' : 'cont', text, size: a.size,
+                     x: x0 + b.qtyCol, baseline: b.y + band.asc + i * LEAD * a.size,
                      qty: i === 0 ? b.qty : '', qtyX: x0, qtyCol: b.qtyCol });
       });
     }
-    const titleX = MARGIN_X + optical(a.title || pageTitle(p), a.titleSt, a.titleSize);
-    const titleBase = a.top + a.tBand.asc;
-    return { ...a, page: p, lines, rules, titleX, titleBase,
-             title: pageTitle(p), measure: MEASURE, margin: MARGIN_X, floor: FLOOR,
+    const title = model.title;
+    return { ...a, lines, rules, title,
+             titleX: MARGIN_X + optical(title, TITLE, TITLE.size),
+             titleBase: a.top + core.faceBand(TITLE, TITLE.size).asc,
+             titleSize: TITLE.size, head: HEADING.size, row: a.size,
+             margin: MARGIN_X, measure: MEASURE, floor: FLOOR, gutter: GUTTER,
              bottom: a.placed.length ? Math.max(...a.placed.map((b) => b.y + b.h)) : a.listTop };
   }
 
@@ -460,176 +355,134 @@
   function render() {
     const l = layout();
     lastLayout = l;
+
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.fillStyle = model.bg;
+    ctx.fillStyle = CREAM;
     ctx.fillRect(0, 0, W, H);
     ctx.restore();
 
-    drawCorner();
+    core.drawCorner();
 
     ctx.save();
     ctx.fillStyle = INK;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'alphabetic';
 
-    setStyle(l.titleSt, l.titleSize);
+    core.setStyle(TITLE, TITLE.size);
     ctx.fillText(l.title, l.titleX, l.titleBase);
 
-    for (const r of l.rules) {
-      ctx.fillStyle = INK;
-      ctx.fillRect(r.x, r.y, r.w, r.h);
-    }
+    for (const r of l.rules) ctx.fillRect(r.x, r.y, r.w, r.h);
 
     for (const ln of l.lines) {
-      ctx.fillStyle = INK;
       if (ln.kind === 'head') {
-        setStyle({ ...HEADING, size: ln.size }, ln.size);
+        core.setStyle(HEADING, HEADING.size);
         ctx.fillText(ln.text, ln.x, ln.baseline);
         continue;
       }
       if (ln.kind === 'row') {
         if (ln.qty) {
           drawQty(ln.qty, ln.qtyX, ln.baseline, ln.size);
-        } else if (model.bullets) {
-          // Centred on the x-height, measured rather than taken as a
-          // fraction of the size: it sits among lowercase letters, so that
-          // is the middle the eye reads it against.
+        } else {
+          // Centred on the measured x-height: the disc sits among lowercase
+          // letters, so that is the middle the eye reads it against.
           const r = BULLET_EM * ln.size / 2;
-          const xh = lineInk('x', { ...ROW, size: ln.size }, ln.size).asc;
+          const xh = core.lineInk('x', { ...ROW, size: ln.size }, ln.size).asc;
           ctx.beginPath();
           ctx.arc(ln.qtyX + r, ln.baseline - xh / 2, r, 0, Math.PI * 2);
           ctx.fill();
         }
       }
-      setStyle({ ...ROW, size: ln.size }, ln.size);
+      core.setStyle({ ...ROW, size: ln.size }, ln.size);
       ctx.fillText(ln.text, ln.x, ln.baseline);
     }
     ctx.restore();
 
     reportFit(l);
-    if (typeof window.__recipeRendered === 'function') window.__recipeRendered();
   }
 
-  /* ---------- the overflow warning and the continuation card ---------- */
-
-  const sizeNote = document.getElementById('sizeNote');
-  const contBtn = document.getElementById('continueBtn');
+  /* ---------- the overflow warning ---------- */
 
   function reportFit(l) {
+    if (!sizeNote) return;
     if (l.left > 0) {
       sizeNote.className = 'size-note warn';
       sizeNote.innerHTML = `<span aria-hidden="true">⚠</span> ${l.left} ingredient`
         + `${l.left === 1 ? '' : 's'} will not fit on this card.`;
-      sizeNote.title = `Tried spacing down to ${Math.round(l.d * 100)}%, the ingredient size `
-        + `down to ${l.row}px and the title down to ${l.titleSize}px.`;
-      contBtn.hidden = false;
+      sizeNote.title = `Set at the ${ROW_MIN}px floor with the block on the top safe `
+        + 'margin; the title and the headings are not shrunk to make room.';
+      if (contBtn) contBtn.hidden = false;
     } else {
       sizeNote.className = 'size-note';
       sizeNote.textContent = '';
       sizeNote.removeAttribute('title');
-      contBtn.hidden = true;
+      if (contBtn) contBtn.hidden = true;
     }
-    syncPager();
   }
 
-  // Continue the overflow onto a new card. The split is taken at what fits
-  // at the card's OWN sizes and spacing -- the top of the ladder, not the
-  // rung the sweep had to climb down to. A continuation card exists so that
-  // the type does not have to shrink, so splitting at the squeezed size
-  // would hand back fewer cards of smaller type, which is the opposite.
-  function continueOnNextCard() {
+  // The rows that will not fit, REMOVED from this card and handed back, so
+  // the workspace can put them on a new one. Sections are preserved: a
+  // section split across two cards keeps its heading on both.
+  function spill() {
     const l = lastLayout;
-    if (!l || l.left <= 0) return;
-    const [from] = pageRange(page);
-    const roomy = attempt(page, ladder()[0]);
-    const shown = (roomy && roomy.placed.length ? roomy : l)
-      .placed.filter((b) => b.type === 'row').length;
-    const splitAt = from + shown - 1;
-    if (splitAt < from) return;            // nothing fits at all; nothing to split
-    model.splits.push(splitAt);
-    model.splits.sort((a, b) => a - b);
-    render();
+    if (!l || l.left <= 0) return null;
+    const shown = l.placed.filter((b) => b.type === 'row').length;
+    const rows = allRows();
+    const rest = rows.slice(shown);
+    if (!rest.length) return null;
+    const out = [];
+    for (const item of rest) {
+      const heading = model.sections[item.s].heading;
+      if (!out.length || out[out.length - 1].key !== item.s) {
+        out.push({ key: item.s, heading, rows: [] });
+      }
+      out[out.length - 1].rows.push({ ...item.row });
+    }
+    // take them off this card
+    for (let i = rows.length - 1; i >= shown; i--) {
+      model.sections[rows[i].s].rows.splice(rows[i].r, 1);
+    }
+    model.sections = model.sections.filter((s) => s.rows.length);
+    buildEditor();
+    host.render();
+    return out.map(({ heading, rows: rs }) => ({ heading, rows: rs }));
   }
 
-  /* ---------- bulk paste ---------- */
+  /* ---------- the editor ---------- */
 
-  // Leading quantities, longest form first. Each needs whitespace after it,
-  // so "1-inch pieces" keeps its measurement in the description and a line
-  // opening "(16-ounce)" is never read as a quantity.
-  const QTY_PATTERNS = [
-    /^(\d+\s+\d+\/\d+)\s+/,                       // 1 1/2
-    /^(\d+\s*[¼½¾⅓⅔⅛⅜⅝⅞])\s*/,                    // 1½
-    /^([¼½¾⅓⅔⅛⅜⅝⅞])\s*/,                          // ½
-    /^(\d+(?:\.\d+)?\s*[-–—]\s*\d+(?:\.\d+)?)\s+/, // 1-2
-    /^(\d+\/\d+)\s+/,                             // 1/2
-    /^(\d+(?:\.\d+)?)\s+/,                        // 2 or 0.5
-  ];
+  function smart(t) {
+    return window.smartPunctuation ? window.smartPunctuation(t) : t;
+  }
 
-  // "1/2" and "1 1/2" are set as ½ and 1½: the same quantity in the glyph
-  // the design uses. Nothing else about a line is touched -- no unit is
-  // converted, no wording changed, nothing dropped.
+  // 1/2 is set as ½ and 1 1/2 as 1½: the same quantity in the glyph the
+  // design uses. The measurement itself is never changed.
   const FRACTIONS = { '1/2': '½', '1/4': '¼', '3/4': '¾', '1/3': '⅓', '2/3': '⅔',
                       '1/8': '⅛', '3/8': '⅜', '5/8': '⅝', '7/8': '⅞' };
   function tidyQty(q) {
-    let out = q.trim().replace(/\s*([-–—])\s*/, '–');
+    const out = String(q || '').trim().replace(/\s*([-–—])\s*/, '–');
     const mixed = /^(\d+)\s+(\d+\/\d+)$/.exec(out);
     if (mixed && FRACTIONS[mixed[2]]) return mixed[1] + FRACTIONS[mixed[2]];
     if (FRACTIONS[out]) return FRACTIONS[out];
     return out.replace(/\s+/g, ' ');
   }
 
-  function looksLikeHeading(line) {
-    const t = line.trim();
-    if (!t) return false;
-    if (/[:：]$/.test(t)) return true;
-    if (/^for the\b/i.test(t) && t.length < 60) return true;
-    return false;
-  }
-
-  function parseList(text) {
-    const sections = [];
-    let current = null;
-    const push = (heading) => { current = { heading, rows: [] }; sections.push(current); };
-    let blank = false;
-    for (const raw of String(text).split(/\r?\n/)) {
-      const line = raw.trim();
-      if (!line) { blank = true; continue; }
-      if (looksLikeHeading(line)) {
-        push(line.replace(/[:：]\s*$/, ''));
-        blank = false;
-        continue;
-      }
-      if (!current || (blank && current.rows.length)) {
-        if (!current) push('');
-        blank = false;
-      }
-      let qty = '';
-      let rest = line;
-      for (const re of QTY_PATTERNS) {
-        const m = re.exec(line);
-        if (m) { qty = tidyQty(m[1]); rest = line.slice(m[0].length).trim(); break; }
-      }
-      // Nothing is ever dropped: if splitting it would leave no ingredient,
-      // the whole line stays as the description for the writer to correct.
-      if (!rest) { qty = ''; rest = line; }
-      current.rows.push({ qty, text: smart(rest) });
-    }
-    return sections.filter((s) => s.rows.length || s.heading);
-  }
-
-  function smart(t) {
-    return window.smartPunctuation ? window.smartPunctuation(t) : t;
-  }
-
-  /* ---------- the editor ---------- */
-
-  const editor = document.getElementById('sectionsEditor');
-
   function blankSection(heading = '') { return { heading, rows: [{ qty: '', text: '' }] }; }
 
+  function iconBtn(glyph, label, fn, disabled) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'rx-icon';
+    b.textContent = glyph;
+    b.title = label;
+    b.setAttribute('aria-label', label);
+    b.disabled = !!disabled;
+    b.addEventListener('click', fn);
+    return b;
+  }
+
   function buildEditor() {
-    editor.innerHTML = '';
+    if (!editor) return;
+    editor.textContent = '';
     model.sections.forEach((sec, si) => {
       const box = document.createElement('div');
       box.className = 'rx-section';
@@ -642,8 +495,8 @@
       hIn.value = sec.heading;
       hIn.placeholder = 'Section heading (optional)';
       hIn.setAttribute('aria-label', `Section ${si + 1} heading`);
-      hIn.addEventListener('input', () => { sec.heading = hIn.value; render(); });
-      hIn.addEventListener('blur', () => { hIn.value = sec.heading = smart(hIn.value); render(); });
+      hIn.addEventListener('input', () => { sec.heading = hIn.value; host.render(); });
+      hIn.addEventListener('blur', () => { hIn.value = sec.heading = smart(hIn.value); host.render(); });
       head.appendChild(hIn);
       head.appendChild(iconBtn('↑', 'Move section up', () => moveSection(si, -1), si === 0));
       head.appendChild(iconBtn('↓', 'Move section down', () => moveSection(si, 1),
@@ -651,7 +504,7 @@
       head.appendChild(iconBtn('✕', 'Delete section', () => {
         model.sections.splice(si, 1);
         if (!model.sections.length) model.sections.push(blankSection());
-        clampSplits(); buildEditor(); render();
+        buildEditor(); host.render();
       }));
       box.appendChild(head);
 
@@ -666,25 +519,13 @@
       add.textContent = '+ Add ingredient';
       add.addEventListener('click', () => {
         sec.rows.push({ qty: '', text: '' });
-        buildEditor(); render();
-        const last = editor.querySelectorAll('.rx-section')[si].querySelectorAll('.rx-text');
-        last[last.length - 1].focus();
+        buildEditor(); host.render();
+        const f = editor.querySelectorAll('.rx-section')[si].querySelectorAll('.rx-text');
+        f[f.length - 1].focus();
       });
       box.appendChild(add);
       editor.appendChild(box);
     });
-  }
-
-  function iconBtn(glyph, label, fn, disabled = false) {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'rx-icon';
-    b.textContent = glyph;
-    b.title = label;
-    b.setAttribute('aria-label', label);
-    b.disabled = disabled;
-    b.addEventListener('click', fn);
-    return b;
   }
 
   function rowFields(sec, si, row, ri) {
@@ -697,8 +538,8 @@
     qty.value = row.qty;
     qty.placeholder = 'Qty';
     qty.setAttribute('aria-label', `Quantity, ingredient ${ri + 1}`);
-    qty.addEventListener('input', () => { row.qty = qty.value; render(); });
-    qty.addEventListener('blur', () => { qty.value = row.qty = tidyQty(row.qty); render(); });
+    qty.addEventListener('input', () => { row.qty = qty.value; host.render(); });
+    qty.addEventListener('blur', () => { qty.value = row.qty = tidyQty(row.qty); host.render(); });
 
     const text = document.createElement('input');
     text.type = 'text';
@@ -707,13 +548,13 @@
     text.placeholder = 'Ingredient';
     text.spellcheck = true;
     text.setAttribute('aria-label', `Ingredient ${ri + 1}`);
-    text.addEventListener('input', () => { row.text = text.value; render(); });
-    text.addEventListener('blur', () => { text.value = row.text = smart(row.text); render(); });
+    text.addEventListener('input', () => { row.text = text.value; host.render(); });
+    text.addEventListener('blur', () => { text.value = row.text = smart(row.text); host.render(); });
     text.addEventListener('keydown', (e) => {
       if (e.key !== 'Enter') return;
       e.preventDefault();
       sec.rows.splice(ri + 1, 0, { qty: '', text: '' });
-      buildEditor(); render();
+      buildEditor(); host.render();
       editor.querySelectorAll('.rx-section')[si].querySelectorAll('.rx-text')[ri + 1].focus();
     });
 
@@ -725,7 +566,7 @@
     line.appendChild(iconBtn('✕', 'Delete ingredient', () => {
       sec.rows.splice(ri, 1);
       if (!sec.rows.length) sec.rows.push({ qty: '', text: '' });
-      clampSplits(); buildEditor(); render();
+      buildEditor(); host.render();
     }));
     return line;
   }
@@ -735,7 +576,7 @@
     if (to < 0 || to >= sec.rows.length) return;
     const [r] = sec.rows.splice(ri, 1);
     sec.rows.splice(to, 0, r);
-    buildEditor(); render();
+    buildEditor(); host.render();
   }
 
   function moveSection(si, dir) {
@@ -743,222 +584,132 @@
     if (to < 0 || to >= model.sections.length) return;
     const [s] = model.sections.splice(si, 1);
     model.sections.splice(to, 0, s);
-    clampSplits(); buildEditor(); render();
+    buildEditor(); host.render();
   }
 
-  // A split that no longer has rows either side of it is not a card.
-  function clampSplits() {
-    const n = allRows().length;
-    model.splits = model.splits.filter((i) => i >= 0 && i < n - 1);
-    page = Math.min(page, pageCount() - 1);
+  /* ---------- the engine's view of this layout ---------- */
+
+  function getState() {
+    return {
+      title: model.title,
+      columns: model.columns,
+      sections: model.sections.map((s) => ({ heading: s.heading,
+                                             rows: s.rows.map((r) => ({ ...r })) })),
+    };
   }
 
-  /* ---------- the pager ---------- */
+  function setState(st) {
+    const s = st || blank();
+    model.title = s.title || 'Ingredients';
+    model.columns = s.columns === 2 ? 2 : 1;
+    model.sections = (s.sections || []).map((x) => ({ heading: x.heading || '',
+                                                      rows: (x.rows || []).map((r) => ({ qty: r.qty || '', text: r.text || '' })) }));
+    if (!model.sections.length) model.sections.push(blankSection());
+    syncControls();
+    buildEditor();
+  }
 
-  const pager = document.getElementById('pager');
+  // The template a new recipe card starts from: the mockup's own recipe, so
+  // the card is an example to edit rather than an empty form.
+  function blank() {
+    return {
+      title: 'Ingredients',
+      columns: 1,
+      sections: [
+        { heading: 'Roasted Pumpkin', rows: [
+          { qty: '1', text: 'small sugar pumpkin or other large squash' },
+          { qty: '', text: 'Olive oil (optional)' },
+          { qty: '', text: 'Ground pumpkin pie spice (optional)' },
+        ] },
+        { heading: 'Pumpkin spice latte syrup', rows: [
+          { qty: '1', text: 'cup granulated sugar' },
+          { qty: '¾', text: 'cup water, divided' },
+          { qty: '½', text: 'cup canned pumpkin (not pumpkin pie filling)' },
+          { qty: '½', text: 'teaspoon ground cloves' },
+          { qty: '½', text: 'teaspoon ground allspice' },
+          { qty: '½', text: 'teaspoon freshly grated or ground nutmeg' },
+        ] },
+        { heading: 'Garnish', rows: [
+          { qty: '', text: 'Whipped cream (optional)' },
+          { qty: '', text: 'Caramel sauce, for drizzling (optional)' },
+        ] },
+      ],
+    };
+  }
 
-  function syncPager() {
-    const n = pageCount();
-    pager.hidden = n < 2;
-    const all = document.getElementById('downloadAll');
-    if (all) all.hidden = n < 2;      // nothing to download "all" of, with one
-    if (n < 2) return;
-    pager.innerHTML = '';
-    const label = document.createElement('span');
-    label.className = 'control-label';
-    label.textContent = 'Card';
-    pager.appendChild(label);
-    const seg = document.createElement('div');
-    seg.className = 'segmented';
-    for (let i = 0; i < n; i++) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.textContent = String(i + 1);
-      if (i === page) b.className = 'active';
-      b.addEventListener('click', () => { page = i; render(); });
-      seg.appendChild(b);
-    }
-    pager.appendChild(seg);
-    const drop = document.createElement('button');
-    drop.type = 'button';
-    drop.className = 'rx-icon';
-    drop.textContent = '✕';
-    drop.title = 'Merge this card back into the one before it';
-    drop.disabled = page === 0;
-    drop.addEventListener('click', () => {
-      model.splits.splice(page - 1, 1);
-      page = Math.max(0, page - 1);
-      render();
-    });
-    pager.appendChild(drop);
+  function signature(st) {
+    return JSON.stringify([st.title, st.columns,
+      st.sections.map((s) => [s.heading, s.rows.map((r) => [r.qty, r.text])])]);
   }
 
   /* ---------- controls ---------- */
 
-  function wireSegmented(group, apply) {
-    group.addEventListener('click', (e) => {
-      const b = e.target.closest('button');
-      if (!b) return;
-      [...group.querySelectorAll('button')].forEach((x) => x.classList.toggle('active', x === b));
-      apply(b.dataset.v);
-    });
-  }
+  let titleInput = null;
+  let columnsGroup = null;
 
-  function wireRange(id, outId, set, fmt = (v) => v) {
-    const el = document.getElementById(id);
-    const out = outId && document.getElementById(outId);
-    const run = () => { set(Number(el.value)); if (out) out.textContent = fmt(el.value); render(); };
-    el.addEventListener('input', run);
-    if (out) out.textContent = fmt(el.value);
-  }
-
-  function wireControls() {
-    const title = document.getElementById('titleInput');
-    title.value = model.title;
-    title.addEventListener('input', () => { model.title = title.value; render(); });
-    title.addEventListener('blur', () => { title.value = model.title = smart(model.title); render(); });
-
-    const bg = document.getElementById('bgRow');
-    BACKGROUNDS.forEach(([name, hex], i) => {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'rx-swatch' + (i === 0 ? ' active' : '');
-      b.style.background = hex;
-      b.title = name;
-      b.setAttribute('aria-label', name);
-      b.addEventListener('click', () => {
-        model.bg = hex;
-        [...bg.children].forEach((c) => c.classList.toggle('active', c === b));
-        render();
+  function syncControls() {
+    if (titleInput) titleInput.value = model.title;
+    if (columnsGroup) {
+      [...columnsGroup.querySelectorAll('button')].forEach((b) => {
+        b.classList.toggle('active', Number(b.dataset.v) === model.columns);
       });
-      bg.appendChild(b);
-    });
-
-    wireRange('titleSize', 'titleSizeOut', (v) => { model.titleSize = v; });
-    wireRange('headSize', 'headSizeOut', (v) => { model.headSize = v; });
-    wireRange('rowSize', 'rowSizeOut', (v) => { model.rowSize = v; });
-    wireRange('rowGap', 'rowGapOut', (v) => { model.rowGap = v; });
-    wireRange('sectionGap', 'sectionGapOut', (v) => { model.sectionGap = v; });
-
-    const dividers = document.getElementById('dividerToggle');
-    dividers.addEventListener('change', () => { model.dividers = dividers.checked; render(); });
-    const bullets = document.getElementById('bulletToggle');
-    bullets.addEventListener('change', () => { model.bullets = bullets.checked; render(); });
-
-    wireSegmented(document.getElementById('columns'), (v) => { model.columns = Number(v); render(); });
-
-    document.getElementById('addSection').addEventListener('click', () => {
-      model.sections.push(blankSection());
-      buildEditor(); render();
-      const heads = editor.querySelectorAll('.rx-heading');
-      heads[heads.length - 1].focus();
-    });
-
-    contBtn.addEventListener('click', continueOnNextCard);
-
-    const paste = document.getElementById('pasteBox');
-    const report = document.getElementById('pasteNote');
-    document.getElementById('pasteBtn').addEventListener('click', () => {
-      const parsed = parseList(paste.value);
-      if (!parsed.length) { report.textContent = 'Nothing to read in that.'; return; }
-      model.sections = parsed;
-      model.splits = [];
-      page = 0;
-      buildEditor(); render();
-      const rows = parsed.reduce((n, s) => n + s.rows.length, 0);
-      const heads = parsed.filter((s) => s.heading).length;
-      const noQty = parsed.reduce((n, s) => n + s.rows.filter((r) => !r.qty).length, 0);
-      report.textContent = `Read ${rows} ingredient${rows === 1 ? '' : 's'}`
-        + (heads ? ` in ${heads} section${heads === 1 ? '' : 's'}` : '')
-        + (noQty ? `, ${noQty} with no quantity` : '') + '. Check the fields below.';
-      paste.value = '';
-    });
-
-    document.getElementById('downloadBtn').addEventListener('click', () => {
-      const name = document.getElementById('filename').value;
-      window.FoodCore.saveJPEG(canvas, name, 'cooking-club-recipe');
-    });
-    document.getElementById('downloadAll').addEventListener('click', async () => {
-      const here = page;
-      const name = document.getElementById('filename').value.trim() || 'cooking-club-recipe';
-      for (let i = 0; i < pageCount(); i++) {
-        page = i;
-        render();
-        window.FoodCore.saveJPEG(canvas, `${name}-${i + 1}`, `cooking-club-recipe-${i + 1}`);
-        await new Promise((r) => setTimeout(r, 250));
-      }
-      page = here;
-      render();
-    });
+    }
   }
 
-  /* ---------- the suite's window on the card ---------- */
+  function mount(opts) {
+    ctx = opts.ctx;
+    core = opts.core;
+    host = opts;
+    editor = document.getElementById('sectionsEditor');
+    sizeNote = document.getElementById('sizeNote');
+    contBtn = document.getElementById('continueBtn');
+    titleInput = document.getElementById('titleInput');
+    columnsGroup = document.getElementById('columns');
 
-  window.__recipe = {
-    layout: () => lastLayout || layout(),
-    render,
-    model,
-    geom: { W, H, MARGIN_X, MEASURE, TOP_DEFAULT, TOP_TIGHT, FLOOR, COL_GUTTER, RULE_H,
-            CREAM, TITLE, HEADING, ROW, QTY_WEIGHT, QTY_GUTTER_EM, QTY_MIN_EM, BULLET_EM,
-            TRI: window.FoodCore.TRI, INK },
-    setTitle: (t) => { model.title = t; document.getElementById('titleInput').value = t; render(); },
+    if (titleInput) {
+      titleInput.addEventListener('input', () => { model.title = titleInput.value; host.render(); });
+      titleInput.addEventListener('blur', () => {
+        titleInput.value = model.title = smart(model.title);
+        host.render();
+      });
+    }
+    if (columnsGroup) {
+      columnsGroup.addEventListener('click', (e) => {
+        const b = e.target.closest('button');
+        if (!b) return;
+        model.columns = Number(b.dataset.v);
+        syncControls();
+        host.render();
+      });
+    }
+    const addSection = document.getElementById('addSection');
+    if (addSection) {
+      addSection.addEventListener('click', () => {
+        model.sections.push(blankSection());
+        buildEditor(); host.render();
+        const hs = editor.querySelectorAll('.rx-heading');
+        hs[hs.length - 1].focus();
+      });
+    }
+    setState(blank());
+  }
+
+  return {
+    mount, render, layout: () => lastLayout || layout(),
+    getState, setState, blank, signature, spill,
+    setColumns: (n) => { model.columns = n === 2 ? 2 : 1; syncControls(); host.render(); },
     setRecipe: (sections) => {
       model.sections = sections.map((s) => ({ heading: s.heading || '',
-                                              rows: s.rows.map((r) => ({ qty: r.qty || '', text: r.text || '' })) }));
-      model.splits = [];
-      page = 0;
-      buildEditor(); render();
+                                              rows: (s.rows || []).map((r) => ({ qty: r.qty || '', text: r.text || '' })) }));
+      if (!model.sections.length) model.sections.push(blankSection());
+      buildEditor();
+      host.render();
     },
-    setColumns: (n) => { model.columns = n; render(); },
-    setDividers: (on) => { model.dividers = on; render(); },
-    setBullets: (on) => { model.bullets = on; render(); },
-    setSizes: (o) => { Object.assign(model, o); render(); },
-    setPage: (p) => { page = clamp(p, 0, pageCount() - 1); render(); },
-    pageCount,
-    page: () => page,
-    parse: parseList,
+    setTitle: (t) => { model.title = t; syncControls(); host.render(); },
+    rows: allRows,
     qtyWidth,
-    continueOnNextCard,
-    splits: () => model.splits.slice(),
-    exportURL: () => canvas.toDataURL('image/jpeg', window.FoodCore.EXPORT_Q),
-    ready: () => fontsReady && window.FoodCore.logoReady(),
+    geom: { W, H, MARGIN_X, MEASURE, TOP_DEFAULT, TOP_MIN, FLOOR, GUTTER, RULE_H,
+            CREAM, TITLE, HEADING, ROW, ROW_MIN, QTY_WEIGHT, QTY_GUTTER_EM,
+            QTY_MIN_EM, BULLET_EM, FRAC_ALONE, FRAC_MIXED, INK, TRI: window.FoodCore.TRI },
   };
-
-  /* ---------- start ---------- */
-
-  // The card opens on the mockup's own recipe, so the tool is never a blank
-  // form: it is an example to edit.
-  model.sections = [
-    { heading: 'Roasted Pumpkin', rows: [
-      { qty: '1', text: 'small sugar pumpkin or other large squash' },
-      { qty: '', text: 'Olive oil (optional)' },
-      { qty: '', text: 'Ground pumpkin pie spice (optional)' },
-    ] },
-    { heading: 'Pumpkin spice latte syrup', rows: [
-      { qty: '1', text: 'cup granulated sugar' },
-      { qty: '¾', text: 'cup water, divided' },
-      { qty: '½', text: 'cup canned pumpkin (not pumpkin pie filling) or fresh roasted pumpkin puree' },
-      { qty: '½', text: 'teaspoon ground cloves' },
-      { qty: '½', text: 'teaspoon ground allspice' },
-      { qty: '½', text: 'teaspoon freshly grated or ground nutmeg' },
-    ] },
-    { heading: 'Garnish', rows: [
-      { qty: '', text: 'Whipped cream (optional)' },
-      { qty: '', text: 'Caramel sauce, for drizzling (optional)' },
-    ] },
-  ];
-
-  buildEditor();
-  wireControls();
-  window.FoodCore.onLogoReady(() => render());
-  const scale = () => window.FoodCore.syncScale(canvas, stage);
-  window.addEventListener('resize', scale);
-  scale();
-  render();
-
-  document.fonts.ready.then(() => {
-    fontsReady = true;
-    render();
-    scale();
-  });
 })();
