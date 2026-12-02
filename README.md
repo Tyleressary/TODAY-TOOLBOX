@@ -127,16 +127,29 @@ and the photo panel with its pan and zoom.
   Source Sans 3 Black at 90px — the mockup's "Pumpkin Spice Latte Is" inks
   906px and that face at that size inks 908 — in the Charcoal the toolbox
   already uses. Each line's white box is the line's own measured width plus 21
-  each side, 94 tall from the face's metrics rather than from that line's ink
-  (a line without descenders has to get the same box as one with, or the
-  rhythm breaks), and the boxes are 14 apart. Everything scales with the type
-  size as em factors, so shrinking the headline keeps the proportions.
+  each side, and its height is the *face's* whole ink band plus the padding —
+  98 at 90px — so every box is the same height whatever letters are in it.
+  The boxes are 14 apart, and everything scales with the type size as em
+  factors.
+- **Each line's ink is centred in its own box.** Sizing the box from `Hg`
+  looked right and was not: real title-case copy inks 67 above the baseline,
+  because the dot on an `i` rises above the cap, so every line ended up flush
+  against the top of its box with all the white below it — the supplied
+  mockups have the same fault. The box now comes from the face's own extremes
+  and each line is centred on its own measured ink, so an all-caps line
+  (which inks 62) and one with descenders (86) both sit evenly. The boxes and
+  the gaps between them never move; only the type inside them does.
+- **The arrow is flush with the rectangles, not the text:** tail on the left
+  edge when left-aligned, tip on the right edge when right-aligned, centred
+  under the box when centred, with the same gap above it every time.
 - **The corner is derived, not placed.** The triangle is a 45° right isosceles
   flush to the top and right edges, and its size comes from the logo:
-  `TRI = LOGO_W + LOGO_H + 2 × MARGIN + CLEAR × √2`, the arithmetic of fitting
-  a box into a corner with equal clearance from both edges and the diagonal.
-  The mockups' own lockup overhangs the diagonal onto the photo; 440 legs
-  around a 150 logo is the same device with the clearance it needs.
+  `TRI = LOGO_W + LOGO_H + 2 × MARGIN + MARGIN × √2`, the arithmetic of
+  fitting a box into a corner with the same clearance from both edges and the
+  diagonal — one margin constant, and the triangle follows. The mockups' own
+  lockup overhangs the diagonal onto the photo; 351 legs around a logo that
+  stays exactly 150 wide is the same device with the clearance it needs, and
+  leaves the photography its corner.
 - **The rating is drawn, not typed.** Five geometric star paths — a font would
   render differently wherever the tool is opened, and a glyph cannot be half
   filled — in the brand coral `#FF503C`, with an empty star outlined in

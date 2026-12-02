@@ -48,10 +48,18 @@
                  tracking: 0, wordSpace: null };
 
   // The white rectangles, as fractions of the headline size so the whole
-  // system scales with it. At 90: 21 / 8 / 14, which is what the mockups
-  // measure (box 94 tall = cap 59 + descender 19 + 2x8).
+  // system scales with it. At 90: 21 across, 6 above and below, 14 between.
+  //
+  // The vertical one is NOT the mockups' 8, and the box is not their 94. Both
+  // were taken from `Hg` -- cap 59, descender 19 -- but real title-case copy
+  // inks 67 above the baseline, because the dot on an i or a j rises above
+  // the cap and the ascenders reach 64. Measured on the card, every line sat
+  // with nothing above it and 8 to 11 below: the ascenders had eaten the top
+  // pad and all the slack had fallen to the bottom, which is exactly what the
+  // mockups do too (2 above, 7 to 10 below). The box is the FACE's own band
+  // plus this padding instead, and the padding is 6 so the box lands at 98.
   const PAD_X_EM = 0.2333;
-  const PAD_Y_EM = 0.0889;
+  const PAD_Y_EM = 0.0667;
   const GAP_EM = 0.1556;       // white gap between one line's box and the next
 
   // The rating row. The label and the count are the same face at the same
@@ -84,8 +92,14 @@
   const LOGO_RATIO = 400 / 362;      // the pre-sized asset's own proportions
   const LOGO_W = 150;
   const LOGO_H = Math.round(LOGO_W / LOGO_RATIO);
-  const CORNER_MARGIN = 46;          // from the top and right edges
-  const TRI = 440;
+  // One tunable: how much air the lockup gets. The triangle follows, so the
+  // clearance from the top edge, the right edge and the diagonal stay equal
+  // whatever the logo is sized at. 19 puts the legs at 351 -- a fifth off the
+  // 440 this started at, which gives the photograph its corner back without
+  // touching the lockup, which stays exactly 150 wide.
+  const CORNER_MARGIN = 19;
+  const TRI = Math.round(LOGO_W + LOGO_H + 2 * CORNER_MARGIN
+                         + CORNER_MARGIN * Math.SQRT2);
   const CORNER_CLEAR = (TRI - LOGO_W - LOGO_H - 2 * CORNER_MARGIN) / Math.SQRT2;
 
   const PLACEHOLDER = 'Click to add a headline';
@@ -191,6 +205,35 @@
     let w = 0;
     for (const word of words) w += ctx.measureText(word).width;
     return w + (words.length - 1) * wordAdvance(st, size);
+  }
+
+  // The face's ink band: how far its tallest letter rises above the baseline
+  // and its deepest falls below, measured rather than assumed. `Hg` is not
+  // that band -- it misses the ascenders and the dots, which is what pushed
+  // every line against the top of its box. The probe carries a cap, the
+  // ascenders, the dotted letters and the descenders; the result is linear in
+  // the size (0.744 and 0.211 of it), and cached per size because it is read
+  // on every line of every render.
+  const BAND_PROBE = 'Hdfklbtgjpqy';
+  const bandCache = new Map();
+  function faceBand(st, size) {
+    const key = `${st.weight}|${size}|${st.family}`;
+    let v = bandCache.get(key);
+    if (v) return v;
+    setStyle(st, size);
+    const m = ctx.measureText(BAND_PROBE);
+    v = { asc: m.actualBoundingBoxAscent || size * 0.744,
+          desc: m.actualBoundingBoxDescent || size * 0.211 };
+    bandCache.set(key, v);
+    return v;
+  }
+
+  // One line's own ink, which is what gets centred in its own box.
+  function lineInk(text, st, size) {
+    setStyle(st, size);
+    const m = ctx.measureText(text || 'H');
+    return { asc: m.actualBoundingBoxAscent || size * 0.66,
+             desc: m.actualBoundingBoxDescent || size * 0.21 };
   }
 
   function metrics(st, size) {
@@ -593,10 +636,14 @@
     const starsW = 5 * starW + 4 * starGap;
     const countW = rating.showCount ? measureLine(count, st, rs) : 0;
     const contentW = labelW + groupGap + starsW + (rating.showCount ? groupGap + countW : 0);
-    const m = metrics(st, rs);
-    const contentH = Math.max(starH, m.ascent + m.descent);
+    // The label and the count share ONE baseline, so the band that is centred
+    // is the two of them together: the count's parentheses dip below the
+    // baseline where the label's caps do not, and centring them separately
+    // would set the two halves of one line at different heights.
+    const ink = lineInk(label + (rating.showCount ? count : ''), st, rs);
+    const contentH = Math.max(starH, ink.asc + ink.desc);
     return { st, rs, label, count, labelW, starsW, countW, starW, starH, starGap, groupGap, r,
-             cap: m.ascent, w: contentW + 2 * padX, h: contentH + 2 * padY, contentH };
+             ink, w: contentW + 2 * padX, h: contentH + 2 * padY, contentH };
   }
 
   function boxX(w) {
@@ -617,8 +664,11 @@
     const padX = PAD_X_EM * size;
     const padY = PAD_Y_EM * size;
     const gap = GAP_EM * size;
-    const m = metrics(st, size);
-    const boxH = m.ascent + m.descent + 2 * padY;
+    // The box is the FACE's band plus the padding, so every line gets a box
+    // of the same height whatever letters are in it -- and one tall enough
+    // that no ascender, dot or accent is ever pressed against the top edge.
+    const band = faceBand(st, size);
+    const boxH = band.asc + band.desc + 2 * padY;
     const pitch = boxH + gap;                 // the white gap is exactly `gap`
     const textLeft = SAFE + padX;
     const textW = W - 2 * SAFE - 2 * padX;
@@ -662,8 +712,13 @@
       // The box is the measured line plus the padding, so it is the text's
       // own width and follows it when the copy rewraps.
       const w = measureLine(line, st, size) + 2 * padX;
-      const b = { line: blank ? '' : line, x: boxX(w), y, w, h: boxH,
-                  textX: 0, textBaseline: y + padY + m.ascent };
+      // And the line's OWN ink is centred in it: an all-caps line inks 62
+      // where one with a descender inks 86, so a single baseline cannot sit
+      // both of them evenly. The boxes and the gaps between them do not move
+      // -- that rhythm is what the eye reads -- only the type inside each.
+      const ink = lineInk(blank ? line : line, st, size);
+      const b = { line: blank ? '' : line, x: boxX(w), y, w, h: boxH, ink,
+                  textX: 0, textBaseline: y + (boxH - (ink.asc + ink.desc)) / 2 + ink.asc };
       b.textX = b.x + padX;
       y += pitch;
       return b;
@@ -671,10 +726,14 @@
 
     let arrowAt = null;
     if (below) {
+      // Flush with the WHITE RECTANGLE, not with the text inside it: the
+      // composition's outer edge is the box, so left puts the arrow's tail on
+      // it, right puts the arrow's tip on it, and centre centres the arrow
+      // under the box.
       const last = boxes[boxes.length - 1];
-      const ax = align.h === 'left' ? last.x + padX
-        : align.h === 'right' ? last.x + last.w - padX - ar.w
-          : Math.round((W - ar.w) / 2);
+      const ax = align.h === 'left' ? last.x
+        : align.h === 'right' ? last.x + last.w - ar.w
+          : last.x + (last.w - ar.w) / 2;
       arrowAt = { x: ax, cy: last.y + last.h + arrowGap + ar.h / 2, w: ar.w, h: ar.h };
     } else if (beside) {
       const last = boxes[boxes.length - 1];
@@ -733,10 +792,10 @@
     ctx.fillRect(b.x, b.y, b.w, b.h);
     const cy = b.y + b.h / 2;
     let x = b.x + l.padX;
-    // The label and the count are cap-centred on the same line the stars are
-    // centred on, which is what "vertically aligned" has to mean when one of
-    // the three is a shape and the others are type.
-    const baseline = cy + r.cap / 2;
+    // The type's own ink is centred on the line the stars are centred on,
+    // which is what "vertically aligned" has to mean when one of the three is
+    // a shape and the others are type.
+    const baseline = cy + (r.ink.asc - r.ink.desc) / 2;
     ctx.fillStyle = INK;
     drawTextLine(r.label, x, baseline, r.st, r.rs);
     x += r.labelW + r.groupGap;

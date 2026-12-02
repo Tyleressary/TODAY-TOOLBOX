@@ -86,7 +86,7 @@ const near = (a, b, t) => Math.abs(a - b) <= t;
     return { size: l.size, over: l.overflow, lines: l.lines,
              boxes: l.boxes.map((b) => ({ x: b.x, y: b.y, w: b.w, h: b.h })),
              rate: l.rateBox && { x: l.rateBox.x, y: l.rateBox.y, w: l.rateBox.w, h: l.rateBox.h },
-             arrow: l.arrow && { x: l.arrow.x, cy: l.arrow.cy, w: l.arrow.w },
+             arrow: l.arrow && { x: l.arrow.x, cy: l.arrow.cy, w: l.arrow.w, h: l.arrow.h },
              top: l.top, pad: l.padX, gap: l.gap, pitch: l.pitch, groupH: l.groupH };
   });
   const set = async (fn, ...a) => {
@@ -140,9 +140,18 @@ const near = (a, b, t) => Math.abs(a - b) <= t;
   ok(near(clearTop, geom.CORNER_MARGIN, 3) && near(clearRight, geom.CORNER_MARGIN, 3),
      `the lockup clears the top and right edges by the same margin -> ${clearTop} and `
      + `${clearRight} against ${geom.CORNER_MARGIN}`);
-  ok(clearDiag > 30 && near(clearDiag, geom.CORNER_CLEAR, 6),
+  ok(clearDiag > 12 && near(clearDiag, geom.CORNER_CLEAR, 2),
      `and clears the diagonal by as much again, so no corner of it crosses onto the photo `
      + `-> ${clearDiag.toFixed(1)} against ${geom.CORNER_CLEAR.toFixed(1)}`);
+  ok(near(logo.x1 - logo.x0 + 1, geom.LOGO_W, 4) && geom.LOGO_W === 150,
+     `the lockup is drawn at its own 150 and the triangle is sized around it, not the `
+     + `other way about -> ${logo.x1 - logo.x0 + 1}px wide, legs ${geom.TRI}`);
+  ok(near(geom.TRI, 351, 2),
+     `and the corner gives the photograph its room back -> ${geom.TRI} legs, a fifth off `
+     + 'the 440 it started at');
+  ok(near(clearTop, geom.CORNER_CLEAR, 2) && near(clearRight, geom.CORNER_CLEAR, 3),
+     `with one clearance all round: ${clearTop} top, ${clearRight} right, `
+     + `${clearDiag.toFixed(1)} off the diagonal`);
   ok(near((logo.x1 - logo.x0 + 1) / (logo.y1 - logo.y0 + 1), 400 / 362, 0.06),
      `drawn at the artwork's own proportions -> ${((logo.x1 - logo.x0 + 1) / (logo.y1 - logo.y0 + 1)).toFixed(3)} `
      + `against ${(400 / 362).toFixed(3)}`);
@@ -155,9 +164,16 @@ const near = (a, b, t) => Math.abs(a - b) <= t;
      `the template copy sets at the panel's 90px in three lines, as the mockup does `
      + `-> ${base.size}px, ${base.lines.length} lines`);
   const heights = base.boxes.map((b) => Math.round(b.h));
-  ok(heights.every((h) => h === heights[0]) && near(heights[0], 94, 1),
-     `every line's box is the same height, from the face's metrics rather than that line's `
-     + `own ink -> ${heights.join(', ')}`);
+  const wantH = await page.evaluate(() => {
+    const l = window.__food.layout();
+    const g = document.getElementById('canvas').getContext('2d');
+    g.font = `${l.st.weight} ${l.size}px ${l.st.family}`;
+    const m = g.measureText('Hdfklbtgjpqy');
+    return Math.round(m.actualBoundingBoxAscent + m.actualBoundingBoxDescent + 2 * l.padY);
+  });
+  ok(heights.every((h) => h === heights[0]) && near(heights[0], wantH, 1),
+     `every line's box is the same height, and it is the FACE's whole ink band plus the `
+     + `padding rather than one line's own ink -> ${heights.join(', ')} against ${wantH}`);
   const gaps = base.boxes.slice(1).map((b, i) => Math.round(b.y - (base.boxes[i].y + base.boxes[i].h)));
   ok(gaps.every((g) => g === gaps[0]) && near(gaps[0], 14, 1),
      `and the white gap between them is identical -> ${gaps.join(', ')}`);
@@ -187,6 +203,79 @@ const near = (a, b, t) => Math.abs(a - b) <= t;
   ok(padding.every((p) => p.ink && p.ink.left >= 16 && p.ink.right >= 16),
      `and no line's ink comes closer to an edge than the padding allows -> `
      + padding.map((p) => `${Math.round(p.ink.left)}/${Math.round(p.ink.right)}`).join(', '));
+
+  // ---- every line's ink is centred in its own box
+  // The band a line inks varies by 24px at this size -- an all-caps line inks
+  // 62 where one with a descender inks 86 -- so one baseline cannot sit them
+  // all evenly. Each box centres the line that is in it.
+  const centring = async (text) => {
+    await set('setHeadline', text);
+    return page.evaluate(() => {
+      const l = window.__food.layout();
+      const g = document.getElementById('canvas').getContext('2d');
+      g.font = `${l.st.weight} ${l.size}px ${l.st.family}`;
+      return l.boxes.map((b, i) => {
+        const m = g.measureText(l.lines[i]);
+        return { line: l.lines[i],
+                 above: b.textBaseline - m.actualBoundingBoxAscent - b.y,
+                 below: (b.y + b.h) - (b.textBaseline + m.actualBoundingBoxDescent) };
+      });
+    });
+  };
+  for (const [what, copy] of [
+    ['title case', 'Making Your Own Pumpkin Spice Latte Is Anything But Basic'],
+    ['all caps beside lowercase', 'ALL CAPS LINE and then lowercase typography'],
+    ['no descenders at all', 'Oat Loaf At Tea Time'],
+    ['accented capitals', 'Caf\u00e9 Ni\u00e7oise Jalape\u00f1o Pumpkin'],
+  ]) {
+    const rows = await centring(copy);
+    const worst = Math.max(...rows.map((r) => Math.abs(r.above - r.below)));
+    ok(worst <= 1 && rows.every((r) => r.above > 1),
+       `${what}: the ink is centred in every box, and clear of both edges -> `
+       + rows.map((r) => `${r.above.toFixed(1)}/${r.below.toFixed(1)}`).join(', '));
+  }
+  await set('setHeadline', 'Making Your Own Pumpkin Spice Latte Is Anything But Basic');
+
+  // ---- the caret still lands on the glyphs the canvas drew
+  // Centring each line in its own box moves that line's baseline by up to
+  // half the spread of the bands -- 12px at this size, between an all-caps
+  // line and one with descenders -- while the overlay keeps a single line
+  // height. The ink is 86 in a 112 line box, so the caret stays over the
+  // glyphs; this is what says so.
+  await set('setHeadline', 'ALL CAPS LINE and then lowercase typography');
+  const caret = await page.evaluate(() => {
+    const c = document.getElementById('canvas');
+    const rect = c.getBoundingClientRect();
+    const k = rect.width / 1200;
+    const g = c.getContext('2d');
+    const l = window.__food.layout();
+    const out = [];
+    l.boxes.forEach((b, i) => {
+      const y0 = Math.round(b.y), y1 = Math.round(b.y + b.h);
+      const d = g.getImageData(0, y0, 1200, y1 - y0).data;
+      let x = -1;
+      for (let px = 0; px < 1200 && x < 0; px++) {
+        for (let py = 0; py < y1 - y0; py++) {
+          const o = (py * 1200 + px) * 4;
+          if (d[o] < 120 && d[o + 1] < 125 && d[o + 2] < 130) { x = px; break; }
+        }
+      }
+      if (x < 0) return;
+      const r = document.caretRangeFromPoint(rect.left + (x + 5) * k,
+                                             rect.top + (b.textBaseline - l.size * 0.3) * k);
+      const el = document.getElementById('edHeadline');
+      if (!r || !el.contains(r.startContainer)) { out.push({ i, got: null }); return; }
+      const want = l.lines[i].trim().charAt(0);
+      const got = (r.startContainer.data || '').slice(r.startOffset, r.startOffset + 1);
+      out.push({ i, want, got, ok: want === got || r.startOffset <= 1 });
+    });
+    return out;
+  });
+  ok(caret.length === 2 && caret.every((c) => c && c.ok),
+     `clicking the first glyph of each line still picks that line's first character, with `
+     + `an all-caps line above a lowercase one -> `
+     + caret.map((c) => `${c.i}:${JSON.stringify(c.got)}`).join(' '));
+  await set('setHeadline', 'Making Your Own Pumpkin Spice Latte Is Anything But Basic');
 
   // ---- alignment moves the boxes with the text
   await set('setAlign', 'left', 'bottom');
@@ -298,6 +387,33 @@ const near = (a, b, t) => Math.abs(a - b) <= t;
   const below = await L();
   ok(below.arrow && below.arrow.cy > below.boxes[below.boxes.length - 1].y,
      'the arrow sits below the headline when it is set to');
+
+  // Flush with the WHITE RECTANGLE's own edge, not with the text inside it,
+  // and the same distance under it however the headline is set.
+  const flush = {};
+  for (const h of ['left', 'center', 'right']) {
+    await set('setAlign', h, 'bottom');
+    const l = await L();
+    const last = l.boxes[l.boxes.length - 1];
+    flush[h] = {
+      left: l.arrow.x - last.x,
+      right: (last.x + last.w) - (l.arrow.x + l.arrow.w),
+      centre: (l.arrow.x + l.arrow.w / 2) - (last.x + last.w / 2),
+      gap: l.arrow.cy - l.arrow.h / 2 - (last.y + last.h),
+    };
+  }
+  ok(near(flush.left.left, 0, 0.6),
+     `left-aligned, the arrow's tail is flush with the box's left edge -> `
+     + `${flush.left.left.toFixed(1)}px off`);
+  ok(near(flush.right.right, 0, 0.6),
+     `right-aligned, its tip is flush with the box's right edge -> `
+     + `${flush.right.right.toFixed(1)}px off`);
+  ok(near(flush.center.centre, 0, 0.6),
+     `centred, it is centred under the box -> ${flush.center.centre.toFixed(1)}px off`);
+  const gapsA = Object.values(flush).map((f) => Math.round(f.gap));
+  ok(gapsA.every((g) => g === gapsA[0]),
+     `and the gap above it is the same at every alignment -> ${gapsA.join(', ')}`);
+  await set('setAlign', 'center', 'bottom');
   await set('setArrow', { place: 'beside' });
   const beside = await L();
   const last = beside.boxes[beside.boxes.length - 1];

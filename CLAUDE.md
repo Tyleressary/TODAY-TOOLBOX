@@ -643,27 +643,50 @@ so the whole team gets them, rather than in one person's browser.
   that matter are: the headline is **Source Sans 3 Black at 90px** (measured
   — "Pumpkin Spice Latte Is" inks 906px in the mockup and 908 in that face at
   that size), ink is the Charcoal already here (the mock reads 54,58,67), the
-  white boxes are 94 tall with the text inset 21 and 8, the line pitch is 108
-  so the white gap is 14, the stars are 54x49 at a 64 pitch against a 31 cap,
-  the brand coral is **#FF503C** exactly as the logo artwork carries it, an
-  empty star is outlined #CCCCCC, and the arrow is white, ~124 wide, with a
-  soft shadow.
+  text is inset 21 across and the line gap is 14, the stars are 54x49 at a 64
+  pitch against a 31 cap, the brand coral is **#FF503C** exactly as the logo
+  artwork carries it, an empty star is outlined #CCCCCC, and the arrow is
+  white, ~124 wide, with a soft shadow. The box's HEIGHT is not the mockups'
+  94 — see below.
+- A box's height is the FACE's own ink band, never `Hg`. `Hg` measures the
+  cap at 59 and the descender at 19, but real title-case copy inks **67**
+  above the baseline, because the dot on an `i` or a `j` rises above the cap
+  and the ascenders reach 64; accented capitals reach 78. Built from `Hg`,
+  every line sat with NOTHING above it and 8 to 11 below — the ascenders had
+  eaten the top pad and all the slack had fallen to the bottom, which is
+  exactly what the mockups do too (2 above, 7 to 10 below). `faceBand()`
+  measures `Hdfklbtgjpqy` once per size instead (0.744 and 0.211 of it,
+  linear), and the box is that band plus the padding: 98 at 90px.
+- Each line's OWN ink is then centred in its box: the band a line inks varies
+  by 24px at this size — all caps 62, with a descender 86 — so one baseline
+  cannot sit them all evenly. The boxes and the gaps between them do not
+  move, which is the rhythm the eye reads; only the type inside each does.
+  Known cost, measured: the overlay is one contenteditable with a uniform
+  line height, so a per-line baseline drifts the caret vertically by up to
+  12px at 90px between an all-caps line and one with descenders (0 to 2 for
+  ordinary title case). The ink is 86 in a 112 line box, so the caret stays
+  over the glyphs and the horizontal mapping — the one that decides which
+  character a click picks — is untouched. The suite hit-tests it.
 - The padding is on the ADVANCE, never on the ink: `boxW = measureLine(line)
-  + 2 x PAD_X`, and the height comes from the face's metrics rather than each
-  line's own ink. A line with no descender must get the same box as one with,
-  or the rhythm breaks — which is also why the suite checks the box against
-  the measured line rather than against where the ink happens to start (an
-  `M` and an `A` have different side bearings and always will).
+  + 2 x PAD_X`. That is also why the suite checks the box against the
+  measured line rather than against where the ink happens to start — an `M`
+  and an `A` have different side bearings and always will.
 - All of it scales with the headline size, as em factors — PAD_X 0.2333,
-  PAD_Y 0.0889, GAP 0.1556, the rating 0.53 — so shrinking the type keeps the
+  PAD_Y 0.0667, GAP 0.1556, the rating 0.53 — so shrinking the type keeps the
   proportions rather than stranding 21px of padding under 65px type.
+- The arrow is flush with the WHITE RECTANGLE, not with the text inside it:
+  the composition's outer edge is the box. Left puts its tail on the box's
+  left edge, right puts its tip on the right edge, centre centres it under
+  the box, and the gap above it is the same at every alignment.
 - The corner is DERIVED, not placed: `TRI = LOGO_W + LOGO_H + 2 x MARGIN +
-  CLEAR x sqrt(2)`, which is the arithmetic of fitting a box into a 45-degree
-  corner with equal clearance on the top edge, the right edge and the
-  diagonal. The mockups draw a ~350 triangle around a ~180 logo, which puts
-  the lockup's lower-left corner over the diagonal and onto the photograph;
-  440 around 150 is the same device with the clearances it needs. Change the
-  logo's size and the triangle follows.
+  MARGIN x sqrt(2)`, which is the arithmetic of fitting a box into a
+  45-degree corner with the SAME clearance on the top edge, the right edge
+  and the diagonal. `CORNER_MARGIN` is the one tunable and everything
+  follows: at 19 the legs are 351 around a logo that stays exactly 150 wide.
+  It was 440 first, which took too much of the photograph; the mockups' own
+  ~350 triangle holds a ~180 logo whose lower-left corner crosses the
+  diagonal onto the photo, which is the thing the derivation exists to
+  prevent. Change the logo's size, or the margin, and the triangle follows.
 - A stroked star is drawn on a SMALLER path than a filled one, by a measured
   amount: a star's point is 36 degrees wide, so a mitred join there runs out
   to `stroke / (2 sin 18deg)` — 1.62 times the stroke — and the outlined
