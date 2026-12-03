@@ -62,6 +62,18 @@ window.FoodCore = (() => {
   const CORNER_CLEAR = Math.round((TRI - LOGO_W - LOGO_H * LOGO_DIAG_INK)
                                   / (2 + Math.SQRT2));
 
+
+  /* ---------- the swipe arrow ---------- */
+
+  // Measured off both headline mockups: 124 wide at a 90px headline. It is
+  // here rather than in one layout because two cards draw it now -- the
+  // headline card under its copy, and the weekly cover inside its tile.
+  const ARROW_W_EM = 1.378;
+  const ARROW_HEAD_W_EM = 0.5;
+  const ARROW_HEAD_H_EM = 0.578;
+  const ARROW_SHAFT_EM = 0.067;
+  const PAPER = '#ffffff';
+
   /* ---------- the lockup ---------- */
 
   // Loaded once for the page, whichever card draws it. A card registers a
@@ -322,17 +334,123 @@ window.FoodCore = (() => {
       ctx.closePath();
       ctx.fill();
       ctx.restore();
-      if (logoImg.complete && logoImg.naturalWidth) {
-        ctx.drawImage(logoImg, W - CORNER_CLEAR - LOGO_W, CORNER_CLEAR, LOGO_W, LOGO_H);
-      }
+      drawLogo(W - CORNER_CLEAR - LOGO_W, CORNER_CLEAR);
     }
 
+    // The lockup at its established size, wherever a card wants it. One
+    // function, so "the same size as the other Cooking Club cards" is a fact
+    // rather than a number copied into a second place.
+    function drawLogo(x, y) {
+      if (!logoImg.complete || !logoImg.naturalWidth) return false;
+      ctx.drawImage(logoImg, x, y, LOGO_W, LOGO_H);
+      return true;
+    }
+
+    // never re-encoded. It is two numbers on the panel -- whole quarter turns
+    // from the buttons and a small trim from the slider -- and everything else
+    // is arithmetic at draw time, so it costs nothing to undo.
+    function photoAngle(panel) {
+      return ((panel.quarter || 0) * 90 + (panel.fine || 0)) * Math.PI / 180;
+    }
+
+    // Cover, pan limits and the draw, all in one place, because they have to
+    // agree: the whole point is that no corner of the card is ever empty.
+    //
+    // A rotated image covers the card when the UNROTATED image covers the
+    // card turned the other way, so the card is measured along the image's own
+    // axes -- bboxW|cos| + bboxH|sin| across, and the mirror of that down --
+    // and the cover scale is taken from that instead of from the card. At 45
+    // degrees on this 4:5 canvas that is about 1.44x the upright scale, which
+    // is the zoom rotation costs; the slider's own zoom multiplies it.
+    //
+    // The pan is clamped along those same axes and then turned back, rather
+    // than clamped in the card's: the rotated image does not fill its own
+    // bounding box, so a limit measured in card axes would let a corner off
+    // the edge of the photograph.
+    //
+    // At zero rotation every expression below evaluates to the one it
+    // replaced -- cos 0 and sin 0 are exact -- so an upright card is the same
+    // card to the pixel, which the suite's hash checks.
+    function panelImageMetrics(panel, bbox) {
+      const bboxW = bbox.maxX - bbox.minX;
+      const bboxH = bbox.maxY - bbox.minY;
+      const angle = photoAngle(panel);
+      const cosA = Math.cos(angle);
+      const sinA = Math.sin(angle);
+      const c = Math.abs(cosA);
+      const s = Math.abs(sinA);
+      const reqW = bboxW * c + bboxH * s;
+      const reqH = bboxW * s + bboxH * c;
+      const baseScale = Math.max(reqW / panel.img.width, reqH / panel.img.height);
+      const effScale = baseScale * panel.scaleMultiplier;
+      const drawW = panel.img.width * effScale;
+      const drawH = panel.img.height * effScale;
+      const halfExtraW = Math.max(0, (drawW - reqW) / 2);
+      const halfExtraH = Math.max(0, (drawH - reqH) / 2);
+      const dx = panel.panX * bboxW;
+      const dy = panel.panY * bboxH;
+      const u = clamp(-(dx * cosA + dy * sinA), -halfExtraW, halfExtraW);
+      const v = clamp(dx * sinA - dy * cosA, -halfExtraH, halfExtraH);
+      const panXpx = -(u * cosA - v * sinA);
+      const panYpx = -(u * sinA + v * cosA);
+      return { drawW, drawH, panXpx, panYpx, angle };
+    }
+
+    function drawPanelImage(panel, bbox) {
+      const { drawW, drawH, panXpx, panYpx, angle } = panelImageMetrics(panel, bbox);
+      const cx = bbox.minX + (bbox.maxX - bbox.minX) / 2 + panXpx;
+      const cy = bbox.minY + (bbox.maxY - bbox.minY) / 2 + panYpx;
+      if (!angle) {
+        // the upright path, untransformed, exactly as it always was
+        ctx.drawImage(panel.img, cx - drawW / 2, cy - drawH / 2, drawW, drawH);
+        return;
+      }
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(angle);
+      ctx.drawImage(panel.img, -drawW / 2, -drawH / 2, drawW, drawH);
+      ctx.restore();
+    }
+
+    /* ---------- the arrow ---------- */
+
+    // Shaft and head as ONE path, so the soft shadow the mockups carry is cast
+    // by the arrow rather than by each piece over the other.
+    function drawArrow(x, cy, size) {
+      const w = ARROW_W_EM * size;
+      const hw = ARROW_HEAD_W_EM * size;
+      const hh = ARROW_HEAD_H_EM * size;
+      const sh = ARROW_SHAFT_EM * size;
+      ctx.save();
+      ctx.fillStyle = PAPER;
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.35)';
+      ctx.shadowBlur = size * 0.13;
+      ctx.shadowOffsetY = size * 0.04;
+      ctx.beginPath();
+      ctx.moveTo(x, cy - sh / 2);
+      ctx.lineTo(x + w - hw, cy - sh / 2);
+      ctx.lineTo(x + w - hw, cy - hh / 2);
+      ctx.lineTo(x + w, cy);
+      ctx.lineTo(x + w - hw, cy + hh / 2);
+      ctx.lineTo(x + w - hw, cy + sh / 2);
+      ctx.lineTo(x, cy + sh / 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function arrowBox(size) {
+      return { w: ARROW_W_EM * size, h: ARROW_HEAD_H_EM * size };
+    }
     return { setFont, setStyle, measureLine, faceBand, lineInk, metrics,
              baseSpace, wordAdvance, wordSpacingPx,
-             breakOps, sliceLines, breakLongWord, wrap, drawCorner };
+             breakOps, sliceLines, breakLongWord, wrap, drawCorner,
+             photoAngle, panelImageMetrics, drawPanelImage, drawArrow, arrowBox,
+             drawLogo };
   }
 
-  return { W, H, EXPORT_Q, SANS, CORAL, INK, CAP,
+  return { W, H, EXPORT_Q, SANS, CORAL, INK, CAP, PAPER,
+           ARROW_W_EM, ARROW_HEAD_W_EM, ARROW_HEAD_H_EM, ARROW_SHAFT_EM,
            LOGO_RATIO, TRI, LOGO_W, LOGO_H, LOGO_DIAG_INK, CORNER_CLEAR,
            create, onLogoReady, logoReady, hitsCorner, syncScale, saveJPEG, clamp };
 })();

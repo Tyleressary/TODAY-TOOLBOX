@@ -396,3 +396,59 @@
   color: var(--text-dim);
   font-variant-numeric: tabular-nums;
 }
+
+/* ---- the weekly cover's seven photo slots ---- */
+
+.cover-photos {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cover-slot {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 8px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  background: var(--bg);
+}
+
+.cover-slot.has-image { border-color: var(--accent); }
+
+.cover-slot-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cover-slot-name {
+  flex: 0 0 60px;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  color: var(--text-dim);
+}
+
+.cover-file {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 11px;
+}
+
+.cover-file::file-selector-button {
+  font: inherit;
+  font-size: 11px;
+  padding: 2px 7px;
+  margin-right: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+  cursor: pointer;
+}
+
+.cover-clear { flex: 0 0 auto; }
+
+.cover-row { gap: 6px; }
+.cover-row > span { flex: 0 0 34px; }

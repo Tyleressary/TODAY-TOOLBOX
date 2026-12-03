@@ -49,8 +49,8 @@ const ok = (c, m) => { console.log((c ? '  PASS  ' : '  FAIL  ') + m); if (!c) f
 
   const bar = await page.evaluate(() => [...document.querySelectorAll('#styleBar button')]
     .map((b) => b.textContent));
-  ok(bar.join(',') === 'Headline,Recipe',
-     `the style bar offers the two Cooking Club layouts -> ${bar.join(', ')}`);
+  ok(bar.join(',') === 'Headline,Recipe,Weekly Cover',
+     `the style bar offers the three Cooking Club layouts -> ${bar.join(', ')}`);
 
   await run('setStyle', 'recipe');
   s = await C();

@@ -25,7 +25,7 @@
   // The canvas, the brand's colours, the corner and the measuring all come
   // from card-core.js, which the Recipe card draws from too: there is one
   // corner treatment in this template, not one per card.
-  const { W, H, EXPORT_Q, SANS, CORAL, INK, CAP,
+  const { W, H, EXPORT_Q, SANS, CORAL, INK, CAP, PAPER,
           LOGO_RATIO, TRI, LOGO_W, LOGO_H, LOGO_DIAG_INK, CORNER_CLEAR,
           hitsCorner, clamp } = window.FoodCore;
 
@@ -43,7 +43,6 @@
   const BOTTOM_INSET = 120;    // Place: Bottom -- group's bottom edge
   const TOP_MIN = 100;         // nothing is laid out above this
 
-  const PAPER = '#ffffff';
   const EMPTY_STAR = '#cccccc';
 
   // The headline: the brand's non-display face at the mockups' own size.
@@ -76,11 +75,8 @@
   const GROUP_GAP_F = 0.5;     // of the rating size: label | stars | count
   const STAR_STROKE_F = 0.085; // of a star's width
 
-  // The swipe arrow, measured off both mockups: 124 wide at a 90px headline.
-  const ARROW_W_EM = 1.378;
-  const ARROW_HEAD_W_EM = 0.5;
-  const ARROW_HEAD_H_EM = 0.578;
-  const ARROW_SHAFT_EM = 0.067;
+  // Where this card puts the arrow. Its proportions are card-core's, because
+  // the weekly cover draws the same one.
   const ARROW_GAP_EM = 0.267;  // above it, when it sits below the headline
   const ARROW_SIDE_EM = 0.167; // beside the last line's box
 
@@ -117,7 +113,8 @@
   const core = window.FoodCore.create(ctx);
   const { setFont, setStyle, measureLine, faceBand, lineInk, metrics,
           baseSpace, wordAdvance, wordSpacingPx,
-          breakOps, sliceLines, breakLongWord, wrap, drawCorner } = core;
+          breakOps, sliceLines, breakLongWord, wrap, drawCorner,
+          photoAngle, panelImageMetrics, drawPanelImage, drawArrow, arrowBox } = core;
   window.FoodCore.onLogoReady(() => render());
 
   /* ---------- the editable overlay: ported ---------- */
@@ -227,72 +224,6 @@
   }
 
   // Rotation is NON-DESTRUCTIVE: the decoded original is never touched and
-  // never re-encoded. It is two numbers on the panel -- whole quarter turns
-  // from the buttons and a small trim from the slider -- and everything else
-  // is arithmetic at draw time, so it costs nothing to undo.
-  function photoAngle(panel) {
-    return ((panel.quarter || 0) * 90 + (panel.fine || 0)) * Math.PI / 180;
-  }
-
-  // Cover, pan limits and the draw, all in one place, because they have to
-  // agree: the whole point is that no corner of the card is ever empty.
-  //
-  // A rotated image covers the card when the UNROTATED image covers the
-  // card turned the other way, so the card is measured along the image's own
-  // axes -- bboxW|cos| + bboxH|sin| across, and the mirror of that down --
-  // and the cover scale is taken from that instead of from the card. At 45
-  // degrees on this 4:5 canvas that is about 1.44x the upright scale, which
-  // is the zoom rotation costs; the slider's own zoom multiplies it.
-  //
-  // The pan is clamped along those same axes and then turned back, rather
-  // than clamped in the card's: the rotated image does not fill its own
-  // bounding box, so a limit measured in card axes would let a corner off
-  // the edge of the photograph.
-  //
-  // At zero rotation every expression below evaluates to the one it
-  // replaced -- cos 0 and sin 0 are exact -- so an upright card is the same
-  // card to the pixel, which the suite's hash checks.
-  function panelImageMetrics(panel, bbox) {
-    const bboxW = bbox.maxX - bbox.minX;
-    const bboxH = bbox.maxY - bbox.minY;
-    const angle = photoAngle(panel);
-    const cosA = Math.cos(angle);
-    const sinA = Math.sin(angle);
-    const c = Math.abs(cosA);
-    const s = Math.abs(sinA);
-    const reqW = bboxW * c + bboxH * s;
-    const reqH = bboxW * s + bboxH * c;
-    const baseScale = Math.max(reqW / panel.img.width, reqH / panel.img.height);
-    const effScale = baseScale * panel.scaleMultiplier;
-    const drawW = panel.img.width * effScale;
-    const drawH = panel.img.height * effScale;
-    const halfExtraW = Math.max(0, (drawW - reqW) / 2);
-    const halfExtraH = Math.max(0, (drawH - reqH) / 2);
-    const dx = panel.panX * bboxW;
-    const dy = panel.panY * bboxH;
-    const u = clamp(-(dx * cosA + dy * sinA), -halfExtraW, halfExtraW);
-    const v = clamp(dx * sinA - dy * cosA, -halfExtraH, halfExtraH);
-    const panXpx = -(u * cosA - v * sinA);
-    const panYpx = -(u * sinA + v * cosA);
-    return { drawW, drawH, panXpx, panYpx, angle };
-  }
-
-  function drawPanelImage(panel, bbox) {
-    const { drawW, drawH, panXpx, panYpx, angle } = panelImageMetrics(panel, bbox);
-    const cx = bbox.minX + (bbox.maxX - bbox.minX) / 2 + panXpx;
-    const cy = bbox.minY + (bbox.maxY - bbox.minY) / 2 + panYpx;
-    if (!angle) {
-      // the upright path, untransformed, exactly as it always was
-      ctx.drawImage(panel.img, cx - drawW / 2, cy - drawH / 2, drawW, drawH);
-      return;
-    }
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.rotate(angle);
-    ctx.drawImage(panel.img, -drawW / 2, -drawH / 2, drawW, drawH);
-    ctx.restore();
-  }
-
   function buildUploadSlot() {
     uploadRow.innerHTML = '';
     const slot = document.createElement('div');
@@ -487,37 +418,6 @@
     starPath(cx, gy, r);
     ctx.fill();
     ctx.restore();
-  }
-
-  /* ---------- the arrow ---------- */
-
-  // Shaft and head as ONE path, so the soft shadow the mockups carry is cast
-  // by the arrow rather than by each piece over the other.
-  function drawArrow(x, cy, size) {
-    const w = ARROW_W_EM * size;
-    const hw = ARROW_HEAD_W_EM * size;
-    const hh = ARROW_HEAD_H_EM * size;
-    const sh = ARROW_SHAFT_EM * size;
-    ctx.save();
-    ctx.fillStyle = PAPER;
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.35)';
-    ctx.shadowBlur = size * 0.13;
-    ctx.shadowOffsetY = size * 0.04;
-    ctx.beginPath();
-    ctx.moveTo(x, cy - sh / 2);
-    ctx.lineTo(x + w - hw, cy - sh / 2);
-    ctx.lineTo(x + w - hw, cy - hh / 2);
-    ctx.lineTo(x + w, cy);
-    ctx.lineTo(x + w - hw, cy + hh / 2);
-    ctx.lineTo(x + w - hw, cy + sh / 2);
-    ctx.lineTo(x, cy + sh / 2);
-    ctx.closePath();
-    ctx.fill();
-    ctx.restore();
-  }
-
-  function arrowBox(size) {
-    return { w: ARROW_W_EM * size, h: ARROW_HEAD_H_EM * size };
   }
 
   /* ---------- layout ---------- */
@@ -718,10 +618,10 @@
     // the panel, so its card must not carry an invisible text box that
     // outlines itself under the pointer and takes a caret on a click.
     const layer = stage.querySelector('.edit-layer');
-    if (layer) layer.hidden = cardStyle === 'recipe';
+    if (layer) layer.hidden = cardStyle !== 'headline';
 
-    if (cardStyle === 'recipe') {
-      window.RecipeCard.render();
+    if (cardStyle === 'recipe' || cardStyle === 'cover') {
+      (cardStyle === 'recipe' ? window.RecipeCard : window.CoverCard).render();
       syncScale();
       fireRendered();
       return;
@@ -900,14 +800,27 @@
   }
 
   canvas.addEventListener('pointerdown', (e) => {
-    if (!photo || !photo.img) return;
     const { x, y } = clientToCanvas(e.clientX, e.clientY);
+    // On a cover the photograph under the pointer is one of seven, so that
+    // layout owns the hit test and the pan; the headline card has one.
+    if (cardStyle === 'cover') {
+      if (!window.CoverCard.beginDrag(x, y)) return;
+      dragState = { cover: true };
+      canvas.setPointerCapture(e.pointerId);
+      return;
+    }
+    if (cardStyle !== 'headline' || !photo || !photo.img) return;
     dragState = { startX: x, startY: y, startPanX: photo.panX, startPanY: photo.panY };
     canvas.setPointerCapture(e.pointerId);
   });
   canvas.addEventListener('pointermove', (e) => {
-    if (!dragState || !photo) return;
+    if (!dragState) return;
     const { x, y } = clientToCanvas(e.clientX, e.clientY);
+    if (dragState.cover) {
+      if (window.CoverCard.dragTo(x, y)) render();
+      return;
+    }
+    if (!photo) return;
     photo.panX = (dragState.startPanX * W + (x - dragState.startX)) / W;
     photo.panY = (dragState.startPanY * H + (y - dragState.startY)) / H;
     render();
@@ -917,6 +830,7 @@
       try { canvas.releasePointerCapture(e.pointerId); } catch (err) { /* noop */ }
     }
     dragState = null;
+    window.CoverCard.endDrag();
   }
   canvas.addEventListener('pointerup', endDrag);
   canvas.addEventListener('pointercancel', endDrag);
@@ -1000,18 +914,21 @@
                        panX: photo.panX, panY: photo.panY,
                        quarter: photo.quarter || 0, fine: photo.fine || 0 } : null,
       recipe: window.RecipeCard.getState(),
+      cover: window.CoverCard.getState(),
     };
   }
 
   function setState(st) {
     if (!st) return;
-    cardStyle = st.cardStyle === 'recipe' ? 'recipe' : 'headline';
+    cardStyle = (st.cardStyle === 'recipe' || st.cardStyle === 'cover')
+      ? st.cardStyle : 'headline';
     el.textContent = st.headline || '';
     Object.assign(align, st.align || {});
     Object.assign(rating, st.rating || {});
     Object.assign(arrow, st.arrow || {});
     photo = st.photo ? { ...st.photo } : null;
     window.RecipeCard.setState(st.recipe);
+    window.CoverCard.setState(st.cover);
     syncAlignBars();
     ratingRange.value = String(rating.value);
     ratingToggle.checked = rating.show;
@@ -1033,8 +950,10 @@
   function blankDoc(style) {
     const base = START || getState();
     return { ...JSON.parse(JSON.stringify({ ...base, photo: null })),
-             photo: null, cardStyle: style === 'recipe' ? 'recipe' : 'headline',
-             recipe: window.RecipeCard.blank() };
+             photo: null,
+             cardStyle: (style === 'recipe' || style === 'cover') ? style : 'headline',
+             recipe: window.RecipeCard.blank(),
+             cover: window.CoverCard.blank() };
   }
 
   // "The user started working on it", flattened to one comparison.
@@ -1046,11 +965,12 @@
                   st.photo.scaleMultiplier, st.photo.panX, st.photo.panY,
                   st.photo.quarter, st.photo.fine] : null,
       window.RecipeCard.signature(st.recipe),
+      window.CoverCard.signature(st.cover),
     ]);
   }
 
   function setCardStyle(key) {
-    cardStyle = key === 'recipe' ? 'recipe' : 'headline';
+    cardStyle = (key === 'recipe' || key === 'cover') ? key : 'headline';
     render();
   }
 
@@ -1064,7 +984,12 @@
     setCardStyle,
     cardStyle: () => cardStyle,
     recipe: window.RecipeCard,
-    layout: () => (cardStyle === 'recipe' ? window.RecipeCard.layout() : chooseLayout()),
+    cover: window.CoverCard,
+    layout: () => {
+      if (cardStyle === 'recipe') return window.RecipeCard.layout();
+      if (cardStyle === 'cover') return window.CoverCard.layout();
+      return chooseLayout();
+    },
     headlineLayout: chooseLayout,
     geom: { W, H, SAFE, BOTTOM_INSET, TOP_MIN, TRI, LOGO_W, LOGO_H, LOGO_DIAG_INK,
             CORNER_CLEAR, PAD_X_EM, PAD_Y_EM, GAP_EM, RATE_EM, HEAD, CORAL, INK, EMPTY_STAR },
@@ -1116,6 +1041,8 @@
 
   window.RecipeCard.mount({ ctx, core, canvas, render,
                             rendered: () => fireRendered() });
+  window.CoverCard.mount({ ctx, core, canvas, render,
+                           rendered: () => fireRendered() });
 
   buildUploadSlot();
   syncRatingOut();

@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="../../assets/toolbox.css?v=13">
 <link rel="stylesheet" href="../../assets/proofread.css?v=2">
 <link rel="stylesheet" href="../../assets/carousel.css?v=1">
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
   <header class="page-shell">
@@ -141,6 +141,32 @@
             </div>
           </div>
 
+
+          <!-- The weekly cover is a grid the template owns: seven photos,
+               a headline, a date and the arrow. No type or spacing
+               controls -- the layout decides all of it. -->
+          <div class="tool-panel layout-panel" id="panelCover" data-style="cover" hidden>
+            <div class="control-group">
+              <label class="control-label" for="coverHeadline">Headline</label>
+              <input type="text" id="coverHeadline" class="rx-field" autocomplete="off">
+            </div>
+
+            <div class="control-group">
+              <label class="control-label" for="coverDate">Date</label>
+              <input type="text" id="coverDate" class="rx-field" autocomplete="off">
+            </div>
+
+            <div class="control-group">
+              <span class="control-label">Arrow</span>
+              <label class="check-line"><input type="checkbox" id="coverArrow" checked> Show arrow</label>
+            </div>
+
+            <div class="control-group">
+              <span class="control-label">Photos</span>
+              <div id="coverPhotos" class="cover-photos"></div>
+            </div>
+          </div>
+
         </div>
       </aside>
     </div>
@@ -162,7 +188,8 @@
   <script src="../../assets/proofread-ui.js?v=1"></script>
   <script src="card-core.js?v=1"></script>
   <script src="recipe.js?v=2"></script>
-  <script src="app.js?v=5"></script>
+  <script src="cover.js?v=1"></script>
+  <script src="app.js?v=6"></script>
   <script src="../../assets/carousel.js?v=1"></script>
   <script src="carousel.js?v=1"></script>
 </body>

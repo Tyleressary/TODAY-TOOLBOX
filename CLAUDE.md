@@ -871,6 +871,55 @@ so the whole team gets them, rather than in one person's browser.
   proofreader is wired to contenteditable overlays and is not on this card.
   `1/2` typed into a quantity is set as ½ and `1 1/2` as 1½ -- the same
   measurement in the glyph the design uses, and the field stays editable.
+## The Weekly Cover card
+
+- THE GRID IS CALCULATED, NOT PLACED, and `cover.js` derives every edge from
+  two numbers. `MARGIN = GUTTER = 30`, so the outer inset is one gutter and
+  the whole composition reads as a single grid:
+  `COL = (1200 - 2x30 - 2x30)/3 = 360` and `ROW = (1500 - 2x30 - 2x30)/3 = 460`.
+  Across: `30 + 360 + 30 + 360 + 30 + 360 + 30 = 1200`. Down:
+  `30 + 460 + 30 + 460 + 30 + 460 + 30 = 1500`. Every photo tile is
+  **360x460** and the headline tile is **750x460** — two columns and the
+  gutter between them, one row tall. All four numbers are integers, which is
+  the point: the tiles come out of `colX()` and `rowY()` rather than being
+  positioned one at a time, so nothing can drift between rows. The suite
+  proves it off the CANVAS, scanning rows and columns for the runs the tiles
+  make, not off the layout object.
+- The supplied mockup is a rough one and is NOT followed on its geometry: it
+  has no outer margin (its tiles run off the canvas), three different row
+  heights, a headline tile wider than two columns, and a logo touching the
+  headline under it. What IS taken from it is the composition, its
+  empty-tile grey (189,189,189) and the order inside the tile: lockup,
+  headline, date, arrow.
+- The lockup is `card-core.js`'s `drawLogo()` at `LOGO_W`/`LOGO_H`, the same
+  180x163 the corner treatment draws, because "the same size as the other
+  Cooking Club cards" should be a fact rather than a number copied into a
+  second place. It is what makes the tile tight: 163 of the 460 row.
+- The headline is BALANCED, not greedy. Greedy wrapping puts "What To Cook
+  Next" on one line and "Week" alone under it; the breaks are chosen instead
+  by a small DP over the words — the same number of lines greedy would use,
+  minimising the sum of squared slack — which gives "What To Cook" / "Next
+  Week", the break the mockup itself makes. The other layouts keep greedy
+  wrapping, because their copy is typed on a caret-mapped overlay and this
+  is entered in a panel.
+- Leading is 0.95 for display type at this size (the mockup's own is 0.89),
+  and the sweep steps the headline 90 down to the Social floor of 65 and no
+  further. One and two line headlines always fit; a third line needs the
+  arrow hidden, which the warning says in those words. Past that the
+  headline loses WHOLE LINES and reports how many -- clipping through the
+  middle of a row of letters looks like a bug, where a missing line with a
+  warning reads as a decision, which is the answer the Text card already
+  gives.
+- The headline is clipped to its OWN AREA rather than to the tile, so an
+  over-long one can never reach the lockup above it or the date below. The
+  brief asks for no overlap; this is what guarantees it in the one case the
+  warning is about.
+- Seven photo panels, each the headline card's panel: `{ img,
+  scaleMultiplier, panX, panY, quarter, fine }`, drawn by card-core's
+  `drawPanelImage` with its own tile as the bbox, so cover, zoom, rotation
+  and the pan limits are the same proven arithmetic. A drag on the card pans
+  the tile UNDER THE POINTER -- `panelAt()` owns the hit test, and the pan is
+  a fraction of the tile rather than of the canvas.
 - The lockups live in `assets/food/`: `source/` holds the three supplied
   PNGs untouched — coral #FF503C, white, and black #231F20, all 3854x3484
   RGBA — and `build-logos.py` pre-sizes each to 400 wide for drawing. Same

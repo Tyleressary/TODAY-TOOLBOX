@@ -231,6 +231,26 @@ canvas and the same corner, in the brand's cream.
 - **One or two columns**, chosen by the user, with an 80px gutter and the
   columns balanced by rendered height rather than by count.
 
+#### Cooking Club Weekly Cover
+
+A third card style: a 3x3 grid of seven photographs around a coral headline
+tile.
+
+- **The grid is arithmetic, not placement.** One margin and one gutter, both
+  30, give `COL = (1200 − 60 − 60) / 3 = 360` and
+  `ROW = (1500 − 60 − 60) / 3 = 460`. Every photo tile is **360 × 460** and
+  the headline tile is **750 × 460** — two columns plus the gutter, one row
+  tall. Both sums land exactly on the canvas, so no rounding can accumulate,
+  and the suite measures the tiles off the rendered pixels to prove it.
+- **Seven independent photographs**, each with upload, zoom, drag to
+  reposition, 90° rotation with a fine trim, and clear. Each fills its tile
+  at any angle; editing one never touches another.
+- **The headline tile** carries the real lockup at the size the other
+  Cooking Club cards use, an editable headline, an editable date and the
+  shared arrow, which can be hidden. The headline's line breaks are balanced
+  rather than greedy, so no word is left alone on a line, and the type steps
+  down to the Social floor of 65 before the card warns.
+
 #### Social Card (`/social-templates/social-card/`)
 
 Recreates the Figma social card frame as a reusable template: drop in an image,

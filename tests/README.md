@@ -21,6 +21,7 @@ node tests/card-text.js
 node tests/food-card.js
 node tests/food-recipe.js
 node tests/cooking-club.js
+node tests/cover-card.js
 ```
 
 Each script prints a `PASS` or `FAIL` line per check, ends with
@@ -77,6 +78,15 @@ BASE=http://localhost:9000 node tests/card-delete.js
   return to the standard size, the overflow continuing onto a new card, two
   columns balanced by height with a clear gutter, and the export matching
   the preview.
+- **`cover-card.js`** — the Weekly Cover: the grid measured off the rendered
+  canvas rather than off the layout (three columns of 360, three rows of
+  460, 30px gutters and margins, the headline tile spanning exactly two
+  columns), the lockup at the size the other cards draw it, seven
+  photographs filling their tiles at any orientation and edited
+  independently, an empty tile and a cleared one, balanced headline breaks,
+  the 65px floor with whole lines dropped and counted, the arrow buying a
+  third line, dates of three lengths staying inside the tile, nothing in the
+  stack overlapping, and the export at 1200x1500 matching the preview.
 - **`cooking-club.js`** — the workspace: it opens on a provisional card and
   commits on the first edit as the Builder does, Headline and Recipe cards
   live in one project each keeping its own content, duplicate inserts an
