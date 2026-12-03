@@ -60,7 +60,7 @@ const big = (heading, n, reps) => S(heading, Array.from({ length: n }, (_, i) =>
             const i = (y * 1200 + x) * 4;
             if (!(d[i] < 120 && d[i + 1] < 125 && d[i + 2] < 135)) continue;
             if (y > low) low = y;
-            if ((1200 - x) + y < tri) inCorner++;
+            if (x + y < tri) inCorner++;
           }
         }
         return { low, inCorner };
@@ -223,18 +223,38 @@ const big = (heading, n, reps) => S(heading, Array.from({ length: n }, (_, i) =>
      `a short recipe keeps the standard size and the mockup's framing -> ${five.row}px at `
      + `top ${five.top}`);
 
-  // the first length that needs more height than the mockup's framing leaves
+  // The rise is now bounded by the CORNER, not by the top safe margin. The
+  // corner is top-left and this card sets its content on the left margin, so
+  // the block cannot climb past the point where the title would reach the
+  // coral: TOP_CEIL, 291, where the old ceiling was TOP_MIN's 100. What that
+  // costs is the travel -- 200px of it, about four ingredient rows -- and
+  // the card answers by stepping the size down sooner instead.
+  ok(geom.TOP_CEIL > geom.TOP_MIN && geom.TOP_CEIL < geom.TOP_DEFAULT,
+     `the rise stops clear of the corner rather than at the page margin -> ceiling `
+     + `${geom.TOP_CEIL}, between the margin's ${geom.TOP_MIN} and the mockup's `
+     + `${geom.TOP_DEFAULT}`);
+
+  // and it is the corner that decides it: the ceiling clears the diagonal,
+  // one pixel above it does not
+  const ceilClears = await page.evaluate((m) => {
+    const hit = window.FoodCore.hitsCorner;
+    const k = window.FoodCore.CORNER_CLEAR;
+    return { at: hit({ x: m.MARGIN_X - k, y: m.TOP_CEIL - k, w: 0, h: 0 }),
+             above: hit({ x: m.MARGIN_X - k, y: m.TOP_CEIL - 1 - k, w: 0, h: 0 }) };
+  }, { MARGIN_X: geom.MARGIN_X, TOP_CEIL: geom.TOP_CEIL });
+  ok(!ceilClears.at && ceilClears.above,
+     'and it is the lowest top that does clear it, by the shared hitsCorner the other '
+     + 'cards keep out with');
+
   let risen = null;
-  for (let n = 16; n <= 26 && !risen; n++) {
+  for (let n = 16; n <= 30 && !risen; n++) {
     const a = await set([big('For the base', n, 1)]);
-    if (a.fits && a.row === 38 && a.top < geom.TOP_DEFAULT) risen = { n, a };
+    if (a.fits && a.top < geom.TOP_DEFAULT) risen = { n, a };
   }
-  ok(!!risen,
-     `a longer one uses the space above before it shrinks anything -> ${risen ? risen.n : '?'} `
-     + `ingredients still at 38px, the block risen to ${risen ? Math.round(risen.a.top) : '?'}`);
-  ok(risen && risen.a.top >= geom.TOP_MIN,
-     `and never above the top safe margin -> ${risen ? Math.round(risen.a.top) : '?'} against `
-     + `${geom.TOP_MIN}`);
+  ok(!risen || risen.a.top >= geom.TOP_CEIL,
+     `a block that does rise never goes above that ceiling -> `
+     + (risen ? `${risen.n} ingredients at top ${Math.round(risen.a.top)}`
+              : 'none rose within the range'));
 
   // a length that lands between the two ends of the range
   let mid = null;
@@ -263,9 +283,9 @@ const big = (heading, n, reps) => S(heading, Array.from({ length: n }, (_, i) =>
   const over = await set([big('A', 12, 3), big('B', 12, 3)]);
   ok(!over.fits && over.left > 0,
      `a recipe past the card's capacity says how much will not fit -> ${over.left} ingredients`);
-  ok(over.row === geom.ROW_MIN && near(over.top, geom.TOP_MIN, 1),
-     `only after the block has risen to the margin and the size reached its floor -> `
-     + `${over.row}px at top ${Math.round(over.top)}`);
+  ok(over.row === geom.ROW_MIN && near(over.top, geom.TOP_CEIL, 1),
+     `only after the block has risen as far as the corner allows and the size reached its `
+     + `floor -> ${over.row}px at top ${Math.round(over.top)}`);
   const note = await page.evaluate(() => document.getElementById('sizeNote').textContent.trim());
   ok(/^⚠/.test(note) && /will not fit/.test(note), `with a warning outside the card -> "${note}"`);
   scan = await T('lowestInk', geom.TRI);

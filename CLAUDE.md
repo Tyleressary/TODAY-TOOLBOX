@@ -678,25 +678,42 @@ so the whole team gets them, rather than in one person's browser.
   the composition's outer edge is the box. Left puts its tail on the box's
   left edge, right puts its tip on the right edge, centre centres it under
   the box, and the gap above it is the same at every alignment.
+- The corner is TOP-LEFT. It was top-right until the lockup was asked to sit
+  top-left on every template; the triangle and the lockup moved together, as
+  one device, because the logo is the corner's content and a lockup placed
+  alone would have left an empty coral shape behind it. `drawCorner()` is the
+  one place it is drawn and therefore the one place that decides the
+  lockup's distance from the top and from the left — the same
+  `CORNER_CLEAR` on both, on every card that draws a corner, which is what
+  "positioned consistently" means here. Mirroring it cost the headline card's
+  recorded hash and nothing else: see the hash note below.
 - The corner is 351 legs and the clearance is what gets DERIVED, which is the
   inverse of how it started. The triangle used to follow the logo —
   `TRI = LOGO_W + LOGO_H + 2 x MARGIN + MARGIN x sqrt(2)`, the arithmetic of
   fitting a box into a 45-degree corner with the SAME clearance on the top
-  edge, the right edge and the diagonal, which gave 351 around a 150 logo at
+  edge, the side edge and the diagonal, which gave 351 around a 150 logo at
   a margin of 19 (and 440 before that, which took too much of the
   photograph). The corner is now a fixed dimension and the logo is 180, so
   the same equation is solved for the clearance instead.
 - The logo's clearance is measured to the ARTWORK, never to its bounding box,
   and that is the whole reason a 180 lockup fits a corner sized for a 150
-  one. The binding corner is the lower-left, and in this lockup it is EMPTY:
-  the rainbow, the three centred lines and the cutlery all sit away from it.
-  Over the asset's inked pixels `max(v - ratio x u)` is **0.6215** where the
-  bounding box's own corner would be 1.0 — in the 45-degree direction the ink
-  reaches 62% of the way down the box. `LOGO_DIAG_INK` is that number,
+  one. The binding corner of the LOGO's box is whichever one faces the
+  diagonal, so moving the triangle to the top-left swapped it from the
+  lower-left to the lower-RIGHT. Either is EMPTY in this lockup — the
+  rainbow, the three centred lines and the cutlery sit away from both — but
+  not equally, and the number was RE-MEASURED rather than assumed: over the
+  asset's inked pixels `max(v - ratio x u)` reaches 0.6215 toward the
+  lower-left and **0.6354** toward the lower-right, where the bounding box's
+  own corner would be 1.0 — in the 45-degree direction the ink reaches 64%
+  of the way down the box. `LOGO_DIAG_INK` is that number,
   `build-logos.py` prints it for each lockup so it can be rechecked if the
   artwork is resupplied, and
   `CORNER_CLEAR = (TRI - LOGO_W - LOGO_H x LOGO_DIAG_INK) / (2 + sqrt(2))`
-  is 20 at 180 wide. Placed by the bounding box the same logo would have
+  is 20 at 180 wide — and 20 on EITHER side, because the two reaches differ
+  by too little to move a rounded pixel (19.75 against 20.41), which is why
+  mirroring the corner needed no change to the lockup's size and the
+  measured clearance still reads 20 top, 20 left, 19.8 off the diagonal.
+  Placed by the bounding box the same logo would have
   2.4px of air; placed by its ink it has 20, which is MORE than the 150
   lockup had. Measured off the rendered canvas: 20 top, 20 right, 20.5 off
   the diagonal. The mockups agree rather than disagree — re-measured,
@@ -717,8 +734,14 @@ so the whole team gets them, rather than in one person's browser.
 - `Place` is Bottom or Centre and nothing else. A top-placed group would run
   into the corner, and the mockups show exactly two compositions — centred,
   and lower-left. The layout proves it rather than trusting it: a box is
-  inside the corner when `(W - x) + y < TRI`, and a layout where any box is
-  counts as overflow, so the fitting sweep moves away from it.
+  inside the corner when `x + y < TRI` — the box's TOP-LEFT corner is the one
+  that reaches the diagonal first now — and a layout where any box is counts
+  as overflow, so the fitting sweep moves away from it. `hitsCorner()` is the
+  single predicate every card keeps out with, which is why moving the corner
+  carried the headline card's sweep with it and needed no change in `app.js`
+  at all. What flipped is WHICH compositions are legal: a left-aligned
+  headline high on the card is the one that must now move, where a
+  right-aligned one was before.
 - The headline card's photograph ROTATES, and the rotation is two numbers on
   the panel -- `quarter` turns from the buttons and `fine` degrees from the
   slider, +/-15 -- never a change to the upload. Nothing is re-encoded, so
@@ -736,7 +759,7 @@ so the whole team gets them, rather than in one person's browser.
 - At zero rotation every one of those expressions evaluates to the one it
   replaced -- `cos 0` and `sin 0` are exact, so there is no ulp to drift --
   and `drawPanelImage()` keeps the untransformed call for that case. That is
-  what leaves an upright card identical, hash `3020349958` included.
+  what leaves an upright card identical, hash `3769329051` included.
 - Rotation is the CARD's, not the page's: it rides in `getState()` and in
   `signature()`, so it survives switching cards in the workspace, lands in
   the thumbnail and the export, and a turn commits a provisional card the way
@@ -752,9 +775,17 @@ so the whole team gets them, rather than in one person's browser.
   quality-1 export; `FoodCore.create(ctx)` binds the measuring to one canvas
   and the geometry sits on `FoodCore` itself. It knows nothing about either
   layout, which is the line: boxes, stars, arrows and ingredient rows belong
-  to a card. The headline card's default canvas hashes **3020349958** and
-  `tests/food-card.js` asserts it — that number was recorded before the
-  extraction and is what says the move cost the headline card nothing.
+  to a card. The headline card's default canvas hashes **3769329051** and
+  `tests/food-card.js` asserts it.
+- That hash was **3020349958** while the corner was top-right, and it had
+  held since before `card-core.js` was extracted out of `app.js`. Moving the
+  corner to the top-left is a deliberate design change, so the number was
+  re-recorded with it in the same commit — the file and the test must agree,
+  and which is right matters more than making the test pass. The
+  COMPOSITION did not move: the default card is centre-aligned and placed
+  Bottom, nowhere near the corner, so only the triangle's own pixels changed
+  sides. Any later change meant to preserve the design must leave
+  `3769329051` byte-identical.
 
 ## The Cooking Club workspace
 
@@ -789,7 +820,7 @@ so the whole team gets them, rather than in one person's browser.
   `blankDoc()` is built from a snapshot of the start-up document, so the
   workspace never enumerates the fields it copies -- that list is exactly
   what goes stale when a field is added. The headline card's canvas still
-  hashes `3020349958` inside the workspace, which is what says the merge did
+  hashes `3769329051` inside the workspace, which is what says the merge did
   not move it.
 - `recipe.html` is a redirect. The Recipe card is a style of the workspace,
   not a page, because a project holds Headline and Recipe cards together.
@@ -858,11 +889,28 @@ so the whole team gets them, rather than in one person's browser.
   position" means.
 - Fitting is TWO MOVES in order, and the spacing never compresses. First the
   block RISES -- the content uses the height the card already has, by exactly
-  as much as it needs, down to the 100px top safe margin the other Social
-  templates use. Only then does the ingredient size step down, ONE PIXEL at a
-  time, to a floor of 30, and it climbs straight back when content is
-  removed. The title and the headings never move: the hierarchy is not what
-  gives.
+  as much as it needs. Only then does the ingredient size step down, ONE
+  PIXEL at a time, to a floor of 30, and it climbs straight back when content
+  is removed. The title and the headings never move: the hierarchy is not
+  what gives.
+- The rise stops at the CORNER, not at the page's top margin, and that is the
+  price of putting the corner where this card starts its copy. The corner is
+  top-left and the recipe sets its title and its quantities on the 100px left
+  margin, so a block that climbed to the old `TOP_MIN` of 100 would print the
+  title on the coral. `TOP_CEIL` is the lowest ink top that clears the
+  diagonal, found with the SAME `hitsCorner()` every other card keeps out
+  with rather than written out as arithmetic again, testing the title's box
+  grown by `CORNER_CLEAR` on both axes -- which gives the copy the same air
+  off the diagonal that the lockup itself keeps, k on each axis being
+  k x sqrt(2) perpendicular. It comes to **291**.
+  The default card is untouched, because its title ink top is 300 and already
+  clears. What it costs is the TRAVEL, which was 300 down to 100 and is now
+  300 down to 291, and the card answers by stepping the size down sooner.
+  Measured, one column of plain rows: 20 ingredients still set at 38px as
+  before, 22 now at 35 where they were 38 at top 254, 24 at 31 where they
+  were 38 at top 164, and the overflow onto a second card begins at 26 where
+  it began past 30. About four rows of capacity, given up to keep the title
+  off the coral.
 - Past the floor the card warns and the overflow CONTINUES ONTO A NEW CARD
   through the workspace -- `spill()` takes the rows that do not fit off this
   card and the adapter adds a Recipe card beside it holding them. There is no
@@ -910,6 +958,14 @@ so the whole team gets them, rather than in one person's browser.
   180x163 the corner treatment draws, because "the same size as the other
   Cooking Club cards" should be a fact rather than a number copied into a
   second place. It is what makes the tile tight: 163 of the 460 row.
+- The Cover keeps that lockup CENTRED IN ITS TILE and did not follow the
+  corner to the top-left, which was asked for in those terms. This card has
+  no corner treatment: the coral tile is its branding block, the mockup
+  composes it lockup-headline-date-arrow down the middle, and a lockup
+  pushed into the tile's top-left would break that stack to match a device
+  this card does not have. The SIZE is the thing that had to be consistent,
+  and it already is -- one `drawLogo()`, one pair of numbers, asserted by
+  `tests/cover-card.js` against `LOGO_W`.
 - The headline is BALANCED, not greedy. Greedy wrapping puts "What To Cook
   Next" on one line and "Week" alone under it; the breaks are chosen instead
   by a small DP over the words — the same number of lines greedy would use,

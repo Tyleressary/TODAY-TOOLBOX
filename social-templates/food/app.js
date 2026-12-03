@@ -1024,7 +1024,7 @@
       return chooseLayout();
     },
     headlineLayout: chooseLayout,
-    geom: { W, H, SAFE, BOTTOM_INSET, TOP_MIN, TRI, LOGO_W, LOGO_H, LOGO_DIAG_INK,
+    geom: { W, H, SAFE, BOTTOM_INSET, TOP_MIN, TRI, LOGO_W, LOGO_H, LOGO_RATIO, LOGO_DIAG_INK,
             CORNER_CLEAR, PAD_X_EM, PAD_Y_EM, GAP_EM, RATE_EM, HEAD, CORAL, INK, EMPTY_STAR },
     align: () => ({ ...align }),
     setAlign: (h, v) => { if (h) align.h = h; if (v) align.v = v; render(); },

@@ -29,7 +29,7 @@ window.FoodCore = (() => {
   const INK = '#363b43';       // Charcoal, already the toolbox's; mock reads 54,58,67
 
   // The corner. The triangle is a right isosceles one flush to the top and
-  // right edges, and it is a FIXED dimension: the size that was approved.
+  // LEFT edges, and it is a FIXED dimension: the size that was approved.
   // The logo's clearance is what gets derived from it, which is the inverse
   // of how this started -- then the logo was fixed at 150 and the triangle
   // followed it:
@@ -38,27 +38,35 @@ window.FoodCore = (() => {
   //
   // The clearance is measured to the ARTWORK, not to its bounding box, and
   // that is what lets the lockup be 20% bigger inside the same corner. The
-  // binding corner is the lower-left one, and in this lockup it is EMPTY:
+  // binding corner of the LOGO's box is whichever one faces the diagonal,
+  // so moving the triangle from the top-right to the top-left swaps it from
+  // the lower-left to the lower-RIGHT. Either one is empty in this lockup --
   // the rainbow, the three centred lines of type and the cutlery all sit
-  // away from it. Measured over the asset's inked pixels,
-  // max(v - ratio x u) is 0.6215 where the bounding box would be 1.0 -- in
-  // the 45-degree direction the ink reaches only 62% of the way down the
-  // box. Placed by the box a 180 logo would have 2.4px of air; placed by
-  // its ink it has 20, which is MORE than the 150 one had. The supplied
-  // mockups agree: example 1 is a ~347 triangle around a logo whose ink is
-  // 180x165, clearing 23 top, 21 right and 14 off the diagonal.
+  // away from both -- but not equally, and the number is re-measured rather
+  // than assumed: over the asset's inked pixels max(v - ratio x u) reaches
+  // 0.6215 toward the lower-left and 0.6354 toward the lower-right, where
+  // the bounding box would be 1.0. So in the 45-degree direction the ink
+  // reaches only 64% of the way down the box. Placed by the box a 180 logo
+  // would have 2.4px of air; placed by its ink it has 20, which is MORE
+  // than the 150 one had, and the mirrored corner holds the same 20. The
+  // supplied mockups agree: example 1 is a ~347 triangle around a logo
+  // whose ink is 180x165, clearing 23, 21 and 14 off the diagonal.
   const LOGO_RATIO = 400 / 362;      // the pre-sized asset's own proportions
   const TRI = 351;
   const LOGO_W = 180;
   const LOGO_H = Math.round(LOGO_W / LOGO_RATIO);
   // Measured off assets/food/cooking-club-*.png, which build-logos.py prints
   // so it can be rechecked if the artwork is ever resupplied. Lower means a
-  // deader corner and so more room for the lockup.
-  const LOGO_DIAG_INK = 0.6215;
-  // One clearance, the same off the top edge, the right edge and the
+  // deader corner and so more room for the lockup. This is the lower-RIGHT
+  // reach, the one a top-left triangle binds on; all three lockups read
+  // 0.6354 there against 0.6215 toward the lower-left.
+  const LOGO_DIAG_INK = 0.6354;
+  // One clearance, the same off the top edge, the left edge and the
   // diagonal, so the lockup sits optically centred in the corner. Solve
   //   TRI = LOGO_W + k + LOGO_H x DIAG_INK + k + k x sqrt(2)
-  // for k. 20 at 180 wide; the whole pixel is what the drawn position wants.
+  // for k. 20 at 180 wide -- and 20 on either side, because the two reaches
+  // differ by too little to move a rounded pixel (19.7 against 20.4), which
+  // is why mirroring the corner needed no change to the lockup's size.
   const CORNER_CLEAR = Math.round((TRI - LOGO_W - LOGO_H * LOGO_DIAG_INK)
                                   / (2 + Math.SQRT2));
 
@@ -89,10 +97,11 @@ window.FoodCore = (() => {
   const logoReady = () => logoImg.complete && !!logoImg.naturalWidth;
 
   // Does a box cross the corner's diagonal? A point is inside the triangle
-  // when (W - x) + y < TRI, and the box's top-right corner is the one that
-  // reaches it first.
+  // when x + y < TRI, and the box's top-LEFT corner is the one that reaches
+  // it first. Every card's keep-out reads this one predicate, which is why
+  // moving the corner carried the headline card's fitting sweep with it.
   function hitsCorner(b) {
-    return (W - (b.x + b.w)) + b.y < TRI;
+    return b.x + b.y < TRI;
   }
 
   /* ---------- the page around the canvas ---------- */
@@ -321,20 +330,23 @@ window.FoodCore = (() => {
 
     /* ---------- the corner ---------- */
 
-    // A right isosceles triangle flush to the top and right edges, with the
+    // A right isosceles triangle flush to the top and left edges, with the
     // lockup inside it. Nothing here is positioned by hand: the logo's box
     // comes off the two edges and the triangle's size comes off the logo.
+    // This is the ONE place the corner is drawn, so it is the one place that
+    // decides the lockup's distance from the top and from the left -- the
+    // same CORNER_CLEAR on both, on every card that draws a corner.
     function drawCorner() {
       ctx.save();
       ctx.fillStyle = CORAL;
       ctx.beginPath();
-      ctx.moveTo(W - TRI, 0);
-      ctx.lineTo(W, 0);
-      ctx.lineTo(W, TRI);
+      ctx.moveTo(TRI, 0);
+      ctx.lineTo(0, 0);
+      ctx.lineTo(0, TRI);
       ctx.closePath();
       ctx.fill();
       ctx.restore();
-      drawLogo(W - CORNER_CLEAR - LOGO_W, CORNER_CLEAR);
+      drawLogo(CORNER_CLEAR, CORNER_CLEAR);
     }
 
     // The lockup at its established size, wherever a card wants it. One

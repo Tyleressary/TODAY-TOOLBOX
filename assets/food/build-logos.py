@@ -13,10 +13,12 @@
 #
 # It also prints the number the card's corner is placed by. The lockup sits in
 # a 45-degree corner, so what decides its clearance from the diagonal is how
-# far its INK reaches toward the lower-left -- max(v - ratio x u) over the
-# inked pixels, against 1.0 for the bounding box's own corner. That corner is
-# empty in these lockups, and app.js's LOGO_DIAG_INK is this number. Recheck
-# it here if the artwork is ever resupplied.
+# far its INK reaches toward whichever of its own bottom corners FACES that
+# diagonal -- max(v - ratio x u) over the inked pixels, against 1.0 for the
+# bounding box's own corner. A top-right triangle binds on the lockup's
+# lower-left; the top-LEFT triangle the cards draw now binds on its
+# lower-RIGHT, so both are printed and card-core.js's LOGO_DIAG_INK is the
+# right-hand one. Recheck here if the artwork is ever resupplied.
 #
 # Sources in assets/food/source/ are the supplied files, untouched: original
 # colours, transparency and proportions. They are the brand assets; these are
@@ -62,7 +64,10 @@ for name in sorted(os.listdir(SRC)):
     sw, sh = small.size
     ratio = sw / sh
     alpha = small.getchannel('A').load()
-    reach = max((y / sh) - ratio * (x / sw)
-                for y in range(sh) for x in range(sw) if alpha[x, y] > 24)
+    ink = [(x, y) for y in range(sh) for x in range(sw) if alpha[x, y] > 24]
+    left = max((y / sh) - ratio * (x / sw) for x, y in ink)
+    right = max((y / sh) - ratio * ((sw - 1 - x) / sw) for x, y in ink)
     print('wrote', name, small.size, 'from', im.size, 'ratio', round(ratio, 4),
-          '-- diagonal ink reach', round(reach, 4), '(bounding box 1.0)')
+          '-- diagonal ink reach, lower-left', round(left, 4),
+          '/ lower-right', round(right, 4), '(bounding box 1.0; the cards'
+          ' draw a top-left corner, so the RIGHT one binds)')

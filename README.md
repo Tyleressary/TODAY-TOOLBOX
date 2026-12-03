@@ -143,18 +143,27 @@ and the photo panel with its pan and zoom.
   edge when left-aligned, tip on the right edge when right-aligned, centred
   under the box when centred, with the same gap above it every time.
 - **The corner is fixed and the clearance is derived.** The triangle is a 45°
-  right isosceles flush to the top and right edges with 351px legs, and the
+  right isosceles flush to the top and **left** edges with 351px legs, and the
   180px lockup inside it is placed by
   `CORNER_CLEAR = (TRI − LOGO_W − LOGO_H × LOGO_DIAG_INK) / (2 + √2)` — the
   arithmetic of fitting a lockup into a corner with the same clearance from
   both edges and the diagonal, solved for the clearance rather than for the
   triangle. (It ran the other way first, which is where 351 came from: a 150
   logo at a 19px margin.) The clearance is measured to the **artwork**, not
-  to its bounding box: the lockup's lower-left box corner is empty, so its
-  ink reaches only 0.6215 of the way down in the 45° direction against the
-  box's 1.0, and that is what lets the logo be 20% bigger inside the same
-  corner — 20px of air on all three sides, where the bounding box would allow
-  2.4. `build-logos.py` prints the number for each lockup.
+  to its bounding box: whichever of the lockup's bottom corners faces the
+  diagonal is empty, so its ink reaches only 0.6354 of the way down in the
+  45° direction against the box's 1.0, and that is what lets the logo be 20%
+  bigger inside the same corner — 20px of air on all three sides, where the
+  bounding box would allow 2.4. `build-logos.py` prints the number for each
+  lockup, for both bottom corners, since a top-left triangle binds on the
+  right-hand one and a top-right triangle on the left.
+- **One lockup, one size, one spacing.** Every Cooking Club card draws the
+  mark through a single `drawLogo()` at 180 × 163, its height derived from
+  the artwork's own ratio so it can never be stretched, and the two cards
+  with a corner get it at the same 20px from the top and from the left
+  because one function places it. The Cover card is the deliberate
+  exception: its lockup is centred in the coral headline tile, which is that
+  card's branding block, at the same size.
 - **The rating is drawn, not typed.** Five geometric star paths — a font would
   render differently wherever the tool is opened, and a glyph cannot be half
   filled — in the brand coral `#FF503C`, with an empty star outlined in
@@ -225,9 +234,12 @@ canvas and the same corner, in the brand's cream.
   reader can see and never after the last; a recipe with no headings is one
   continuous list.
 - **Fitting is two moves.** The block rises to use the height the card
-  already has, down to the 100px top safe margin; only then does the
-  ingredient size step down a pixel at a time to its 30px floor, and it
-  climbs back when content is removed. The title and headings never shrink.
+  already has, stopping where the title would reach the corner rather than
+  at the page margin; only then does the ingredient size step down a pixel
+  at a time to its 30px floor, and it climbs back when content is removed.
+  The title and headings never shrink. (The corner is top-left and this card
+  sets its copy on the left margin, so the two meet: the rise gives up about
+  four rows of capacity to keep the title off the coral.)
   Past the floor the card warns and the overflow continues onto a new Recipe
   card in the carousel.
 - **One or two columns**, chosen by the user, with an 80px gutter and the

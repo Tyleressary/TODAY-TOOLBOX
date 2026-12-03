@@ -96,37 +96,42 @@ const near = (a, b, t) => Math.abs(a - b) <= t;
 
   const geom = await page.evaluate(() => window.__food.geom);
 
-  // ---- the default card's pixels, which the shared module must not move
-  // Recorded before card-core.js was extracted out of app.js. The corner,
-  // the measuring and the wrap now live in a file the Recipe card uses too,
-  // so this is what says that move cost the headline card nothing.
+  // ---- the default card's pixels
+  // 3020349958 was this number while the corner was top-RIGHT, and it held
+  // from before card-core.js was extracted out of app.js. Moving the corner
+  // to the top-left is a deliberate design change, so the number was
+  // re-recorded with it: 3769329051. The COMPOSITION did not move -- the
+  // default card is centre-aligned and placed Bottom, nowhere near the
+  // corner -- only the triangle's own pixels changed sides.
   const hash = await T('hash');
-  ok(hash === 3020349958,
-     `the default headline card is pixel-for-pixel what it was -> ${hash} against 3020349958`);
+  ok(hash === 3769329051,
+     `the default headline card is pixel-for-pixel what it was -> ${hash} against 3769329051`);
 
 
-  // ---- the corner: 45 degrees, flush to both edges
+  // ---- the corner: 45 degrees, flush to the top and LEFT edges
   const corner = await page.evaluate(() => {
     const coral = (p) => window.T.is(p, '#ff503c', 20);
+    // the last coral pixel walking OUT from the left edge along a row
     const edgeAt = (y) => {
-      for (let x = 600; x < 1200; x++) if (coral(window.T.px(x, y))) return x;
-      return null;
+      let last = null;
+      for (let x = 0; x < 600; x++) if (coral(window.T.px(x, y))) last = x;
+      return last;
     };
-    const rightAt = (y) => coral(window.T.px(1199, y));
+    const leftAt = (y) => coral(window.T.px(0, y));
     let last = 0;
-    for (let y = 0; y < 900; y++) if (rightAt(y)) last = y;
+    for (let y = 0; y < 900; y++) if (leftAt(y)) last = y;
     return { top: edgeAt(0), at100: edgeAt(100), at200: edgeAt(200), at300: edgeAt(300),
-             lastRow: last, topRight: coral(window.T.px(1199, 0)), topLeftOfTri: edgeAt(1) };
+             lastRow: last, topLeft: coral(window.T.px(0, 0)) };
   });
-  ok(near(corner.top, 1200 - geom.TRI, 2) && near(corner.lastRow, geom.TRI, 2) && corner.topRight,
-     `the corner is flush to the top and right edges -> starts at x ${corner.top} on the top `
-     + `edge (expected ${1200 - geom.TRI}) and reaches y ${corner.lastRow} on the right`);
-  // The hypotenuse runs from (W - TRI, 0) down to (W, TRI), so a point on it
-  // has x - y constant: that constant IS the 45 degrees.
+  ok(near(corner.top, geom.TRI, 2) && near(corner.lastRow, geom.TRI, 2) && corner.topLeft,
+     `the corner is flush to the top and left edges -> reaches x ${corner.top} on the top `
+     + `edge (expected ${geom.TRI}) and y ${corner.lastRow} down the left`);
+  // The hypotenuse runs from (TRI, 0) down to (0, TRI), so a point on it has
+  // x + y constant: that constant IS the 45 degrees.
   const slopes = [[0, corner.top], [100, corner.at100], [200, corner.at200], [300, corner.at300]]
-    .map(([y, x]) => x - y);
+    .map(([y, x]) => x + y);
   ok(slopes.every((s) => near(s, slopes[0], 2)),
-     `and its diagonal is a straight 45 degrees: x - y holds at ${slopes.join(', ')} `
+     `and its diagonal is a straight 45 degrees: x + y holds at ${slopes.join(', ')} `
      + `down the edge`);
 
   // ---- the logo sits evenly inside it
@@ -135,32 +140,33 @@ const near = (a, b, t) => Math.abs(a - b) <= t;
   // by hunting white: the artwork's outer ink is partly transparent, so a
   // white threshold loses 3px off the soft right edge and reads the lockup
   // narrower than it is drawn; and the clearance that matters is to the INK,
-  // because the lockup's lower-left BOX corner is empty and the diagonal
-  // passes under it. `reach` is the lowest-leftmost ink in the 45-degree
-  // sense, which is the pixel nearest the diagonal.
+  // because the lockup's lower-RIGHT box corner -- the one a top-left
+  // triangle binds on -- is empty and the diagonal passes under it. `reach`
+  // is the lowest-rightmost ink in the 45-degree sense, the pixel nearest
+  // the diagonal.
   const logo = await page.evaluate((TRI) => {
     const CORAL = [255, 80, 60];
     const painted = (q) => Math.abs(q[0] - CORAL[0]) + Math.abs(q[1] - CORAL[1])
                          + Math.abs(q[2] - CORAL[2]) > 8;
     let x0 = 1200, x1 = -1, y0 = 1500, y1 = -1, reach = -1;
     for (let y = 0; y < TRI - 2; y++) {
-      for (let x = 1200 - TRI + 2; x < 1200; x++) {
-        if ((1200 - x) + y >= TRI - 2) continue;      // inside the coral only
+      for (let x = 0; x < TRI - 2; x++) {
+        if (x + y >= TRI - 2) continue;               // inside the coral only
         if (painted(window.T.px(x, y))) {
           if (x < x0) x0 = x; if (x > x1) x1 = x;
           if (y < y0) y0 = y; if (y > y1) y1 = y;
-          if ((1200 - x) + y > reach) reach = (1200 - x) + y;
+          if (x + y > reach) reach = x + y;
         }
       }
     }
     return { x0, x1, y0, y1, reach };
   }, geom.TRI);
   const clearTop = logo.y0;
-  const clearRight = 1200 - logo.x1 - 1;
+  const clearLeft = logo.x0;
   const clearDiag = (geom.TRI - logo.reach) / Math.SQRT2;
-  ok(near(clearTop, geom.CORNER_CLEAR, 1) && near(clearRight, geom.CORNER_CLEAR, 1),
-     `the lockup clears the top and right edges by the same margin -> ${clearTop} and `
-     + `${clearRight} against ${geom.CORNER_CLEAR}`);
+  ok(near(clearTop, geom.CORNER_CLEAR, 1) && near(clearLeft, geom.CORNER_CLEAR, 1),
+     `the lockup clears the top and left edges by the same margin -> ${clearTop} and `
+     + `${clearLeft} against ${geom.CORNER_CLEAR}`);
   ok(clearDiag > 0 && near(clearDiag, geom.CORNER_CLEAR, 2),
      `and no pixel of it reaches the diagonal, by as much again -> the nearest ink is `
      + `${clearDiag.toFixed(1)} off it, against ${geom.CORNER_CLEAR}`);
@@ -170,9 +176,23 @@ const near = (a, b, t) => Math.abs(a - b) <= t;
   ok(near(geom.TRI, 351, 2),
      `and the corner did NOT grow with it -> ${geom.TRI} legs, the size it was at a `
      + '150 lockup');
-  ok(near(clearTop, clearRight, 2) && near(clearTop, clearDiag, 2),
-     `with one clearance all round: ${clearTop} top, ${clearRight} right, `
+  ok(near(clearTop, clearLeft, 2) && near(clearTop, clearDiag, 2),
+     `with one clearance all round: ${clearTop} top, ${clearLeft} left, `
      + `${clearDiag.toFixed(1)} off the diagonal`);
+
+  // ---- one size, one scale, on every card that draws it
+  // The brief asks for the lockup at identical dimensions everywhere. It is
+  // drawn in exactly one place, card-core's drawLogo(), so what has to hold
+  // is that the drawn box IS the asset's proportion -- nothing stretched to
+  // fit a corner.
+  const drawnH = logo.y1 - logo.y0 + 1;
+  const drawnW = logo.x1 - logo.x0 + 1;
+  ok(geom.LOGO_W === 180 && geom.LOGO_H === Math.round(180 / geom.LOGO_RATIO),
+     `the lockup's box is 180x${geom.LOGO_H}, its height derived from the artwork's own `
+     + `ratio rather than chosen -> ${geom.LOGO_RATIO.toFixed(4)}`);
+  ok(Math.abs(drawnW / drawnH - geom.LOGO_RATIO) < 0.05,
+     `and it is drawn at that proportion, not stretched -> ink ${drawnW}x${drawnH}, `
+     + `${(drawnW / drawnH).toFixed(3)} against ${geom.LOGO_RATIO.toFixed(3)}`);
   ok(near((logo.x1 - logo.x0 + 1) / (logo.y1 - logo.y0 + 1), 400 / 362, 0.06),
      `drawn at the artwork's own proportions -> ${((logo.x1 - logo.x0 + 1) / (logo.y1 - logo.y0 + 1)).toFixed(3)} `
      + `against ${(400 / 362).toFixed(3)}`);
