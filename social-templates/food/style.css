@@ -397,7 +397,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* ---- the weekly cover's seven photo slots ---- */
+/* ---- the cover's seven photo slots ---- */
 
 .cover-photos {
   width: 100%;
@@ -418,6 +418,14 @@
 
 .cover-slot.has-image { border-color: var(--accent); }
 
+/* The same affordance the headline card's upload slot already uses, so a
+   drop target looks like one wherever it is in the toolbox. */
+.cover-slot.drag-over {
+  border-color: var(--accent);
+  border-style: dashed;
+  background: var(--bg-elevated);
+}
+
 .cover-slot-head {
   display: flex;
   align-items: center;
@@ -431,21 +439,65 @@
   color: var(--text-dim);
 }
 
+/* The preview. Empty it is a dashed frame of the tile's own proportion, so
+   the row reads as seven places for a photograph before any are filled. */
+.cover-thumb-frame {
+  flex: 0 0 auto;
+  width: 44px;
+  height: 56px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+  overflow: hidden;
+  display: block;
+  cursor: pointer;
+}
+
+.cover-thumb-frame.has-image {
+  border-style: solid;
+  border-color: var(--accent);
+}
+
+.cover-thumb {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* The input still opens the picker and still carries the id; the label is
+   what is seen and clicked. */
 .cover-file {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.cover-pick {
   flex: 1 1 auto;
   min-width: 0;
   font-size: 11px;
-}
-
-.cover-file::file-selector-button {
-  font: inherit;
-  font-size: 11px;
-  padding: 2px 7px;
-  margin-right: 6px;
+  font-weight: 700;
+  text-align: center;
+  padding: 3px 8px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--bg-elevated);
+  color: var(--text);
   cursor: pointer;
+}
+
+.cover-pick:hover { border-color: var(--accent); }
+
+.cover-file:focus-visible + .cover-pick {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }
 
 .cover-clear { flex: 0 0 auto; }

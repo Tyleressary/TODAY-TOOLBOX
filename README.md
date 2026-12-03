@@ -233,7 +233,7 @@ canvas and the same corner, in the brand's cream.
 - **One or two columns**, chosen by the user, with an 80px gutter and the
   columns balanced by rendered height rather than by count.
 
-#### Cooking Club Weekly Cover
+#### Cooking Club Cover
 
 A third card style: a 3x3 grid of seven photographs around a coral headline
 tile.
@@ -247,6 +247,12 @@ tile.
 - **Seven independent photographs**, each with upload, zoom, drag to
   reposition, 90° rotation with a fine trim, and clear. Each fills its tile
   at any angle; editing one never touches another.
+- **Drop a photo where it goes.** A file can be dropped on a slot in the
+  panel or straight onto its tile on the card, and while it is over the card
+  the tile it would land in is washed and outlined — the useful thing to say
+  about a cover being which of the seven. Any photograph can be replaced at
+  any time, and each slot previews the one it holds at the tile's own
+  proportion, so the panel reads at a glance.
 - **The headline tile** carries the real lockup at the size the other
   Cooking Club cards use, an editable headline, an editable date and the
   shared arrow, which can be hidden. The headline's line breaks are balanced

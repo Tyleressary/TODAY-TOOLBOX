@@ -886,7 +886,7 @@ so the whole team gets them, rather than in one person's browser.
   proofreader is wired to contenteditable overlays and is not on this card.
   `1/2` typed into a quantity is set as ½ and `1 1/2` as 1½ -- the same
   measurement in the glyph the design uses, and the field stays editable.
-## The Weekly Cover card
+## The Cover card
 
 - THE GRID IS CALCULATED, NOT PLACED, and `cover.js` derives every edge from
   two numbers. `MARGIN = GUTTER = 30`, so the outer inset is one gutter and
@@ -933,8 +933,42 @@ so the whole team gets them, rather than in one person's browser.
   scaleMultiplier, panX, panY, quarter, fine }`, drawn by card-core's
   `drawPanelImage` with its own tile as the bbox, so cover, zoom, rotation
   and the pan limits are the same proven arithmetic. A drag on the card pans
-  the tile UNDER THE POINTER -- `panelAt()` owns the hit test, and the pan is
-  a fraction of the tile rather than of the canvas.
+  the tile UNDER THE POINTER, and the pan is a fraction of the tile rather
+  than of the canvas.
+- `tileAt()` is the ONE piece of geometry that answers "which tile is this
+  point in", and both the pan hit test and the file drop read it:
+  `panelAt()` is `tileAt()` plus "and that tile holds a photograph", which is
+  the only difference between them — a drop may land on an empty tile, a pan
+  may not. Written out twice they would eventually disagree about where a
+  tile is.
+- A photograph can be DROPPED, on its slot in the panel or straight onto its
+  tile on the card, and the feedback for the second is PER TILE: a wash and a
+  dashed edge on the one tile the file would land in, because the useful
+  thing to say about a cover is WHICH of the seven. The headline card tints
+  the whole canvas instead, which is right for a card with one photograph,
+  and it is drawn in a branch `render()` returns before for a cover — so this
+  is a second piece of drawing rather than a shared one. It is transient
+  editing feedback, cleared on drop and on leave, and the suite checks it is
+  gone afterwards.
+- Every style calls `preventDefault()` on `dragover` AND on `drop`, whether
+  it wants the file or not. Without it the browser handles the drop itself
+  and navigates the page to the image, taking the workspace and every
+  unsaved card with it. A recipe card has no photograph, so it takes no file
+  — it used to take one into the headline layout's hidden photo, which was
+  invisible and silent.
+- A slot's preview is a small CANVAS drawn from the decoded photograph, not
+  an `<img>` pointing at its source: `loadInto()` revokes the object URL as
+  soon as the image has decoded, so a second element asking the browser for
+  that URL would come back empty. Drawing the decoded bitmap needs no URL,
+  and works the same for `setPhoto()`'s data URLs. The frame is the tile's
+  own 360:460, and clicking it is the same as clicking the button beside it.
+- The file input stays in the DOM, keeping its `#coverFileN` id, but it is
+  visually hidden and a `<label>` is what is seen and clicked — native, and
+  reachable from the keyboard. The label's words are the affordance: **Add
+  photo** on an empty slot, **Replace** on a full one, because a photograph
+  can be changed at any time. The input is cleared on every `change`, or
+  choosing the SAME file again fires nothing at all, which is exactly the
+  "replace it with that one after all" case.
 - The lockups live in `assets/food/`: `source/` holds the three supplied
   PNGs untouched — coral #FF503C, white, and black #231F20, all 3854x3484
   RGBA — and `build-logos.py` pre-sizes each to 400 wide for drawing. Same

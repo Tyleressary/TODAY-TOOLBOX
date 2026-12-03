@@ -80,7 +80,7 @@ BASE=http://localhost:9000 node tests/card-delete.js
   return to the standard size, the overflow continuing onto a new card, two
   columns balanced by height with a clear gutter, and the export matching
   the preview.
-- **`cover-card.js`** — the Weekly Cover: the grid measured off the rendered
+- **`cover-card.js`** — the Cover: the grid measured off the rendered
   canvas rather than off the layout (three columns of 360, three rows of
   460, 30px gutters and margins, the headline tile spanning exactly two
   columns), the lockup at the size the other cards draw it, seven
@@ -88,7 +88,11 @@ BASE=http://localhost:9000 node tests/card-delete.js
   independently, an empty tile and a cleared one, balanced headline breaks,
   the 65px floor with whole lines dropped and counted, the arrow buying a
   third line, dates of three lengths staying inside the tile, nothing in the
-  stack overlapping, and the export at 1200x1500 matching the preview.
+  stack overlapping, a file dropped on a slot and on the card reaching the
+  tile under the pointer and no other (with `tileAt()` checked at every
+  tile's four corners), the slot preview showing the pixels its tile shows,
+  the hover wash appearing and clearing, and the export at 1200x1500
+  matching the preview.
 - **`cooking-club.js`** — the workspace: it opens on a provisional card and
   commits on the first edit as the Builder does, Headline and Recipe cards
   live in one project each keeping its own content, duplicate inserts an

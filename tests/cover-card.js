@@ -1,4 +1,4 @@
-// The Cooking Club Weekly Cover: the grid, the seven photo tiles, the
+// The Cooking Club Cover: the grid, the seven photo tiles, the
 // headline tile's composition, and the export.
 //
 // The grid is checked ON THE CANVAS rather than in the layout object, by
@@ -340,6 +340,170 @@ const near = (a, b, t) => Math.abs(a - b) <= t;
   ok(stack.logoBottom <= stack.areaTop && stack.areaBottom <= stack.dateBaseline
      && stack.dateBaseline <= stack.arrowTop + 40 && stack.arrowTop < stack.tileBottom,
      'the lockup, the headline, the date and the arrow stack without overlapping');
+
+  /* ---- a photograph arrives: dropped, and previewed in its slot ---- */
+
+  // Playwright cannot drop an operating-system file onto an element, so the
+  // file and the DataTransfer are built in the page and dispatched as real
+  // drag events -- which is what the handlers see either way.
+  await page.evaluate(() => {
+    for (let i = 0; i < 7; i++) window.__food.cover.clearPhoto(i);
+    window.T.file = (url, name) => {
+      const b = atob(url.split(',')[1]);
+      const u = new Uint8Array(b.length);
+      for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
+      return new File([u], name, { type: 'image/png' });
+    };
+    window.T.carry = (url, name) => {
+      const dt = new DataTransfer();
+      dt.items.add(window.T.file(url, name));
+      return dt;
+    };
+    window.T.dropOnSlot = (i, url) => {
+      const slot = document.querySelectorAll('.cover-slot')[i];
+      const dt = window.T.carry(url, `slot${i}.png`);
+      const ev = (k) => new DragEvent(k, { bubbles: true, cancelable: true, dataTransfer: dt });
+      slot.dispatchEvent(ev('dragover'));
+      const lit = slot.classList.contains('drag-over');
+      slot.dispatchEvent(ev('drop'));
+      return { lit, cleared: !slot.classList.contains('drag-over') };
+    };
+    window.T.cardEvent = (kind, x, y, url) => {
+      const c = document.getElementById('canvas');
+      const r = c.getBoundingClientRect();
+      const dt = window.T.carry(url || window.T.solid(9, 60, 60), 'card.png');
+      c.dispatchEvent(new DragEvent(kind, {
+        bubbles: true, cancelable: true, dataTransfer: dt,
+        clientX: r.left + x * r.width / 1200, clientY: r.top + y * r.height / 1500,
+      }));
+    };
+  });
+  await page.waitForTimeout(300);
+
+  const empty = await page.evaluate(() => ({
+    slots: document.querySelectorAll('.cover-slot').length,
+    held: window.__food.cover.photos().filter(Boolean).length,
+    picks: [...document.querySelectorAll('.cover-pick')].map((b) => b.textContent),
+    framed: document.querySelectorAll('.cover-thumb-frame.has-image').length,
+    inputs: document.querySelectorAll('.cover-file').length,
+  }));
+  ok(empty.slots === 7 && empty.held === 0 && empty.framed === 0 && empty.inputs === 7
+     && empty.picks.every((t) => t === 'Add photo'),
+     `an empty cover offers seven slots, each saying how to fill it -> `
+     + `${empty.slots} slots, "${empty.picks[0]}", ${empty.framed} previews`);
+
+  // tileAt is the geometry the drop and the pan hit-test share, so it is
+  // checked at every tile's four corners rather than at its middle.
+  const hit = await page.evaluate(() => {
+    const g = window.__food.cover.geom;
+    const at = window.__food.cover.tileAt;
+    const t = g.tiles();
+    const h = g.headTile();
+    return {
+      corners: t.map((q, i) => [[q.x, q.y], [q.x + q.w - 1, q.y], [q.x, q.y + q.h - 1],
+                                [q.x + q.w - 1, q.y + q.h - 1]]
+        .every(([x, y]) => at(x, y) === i)),
+      head: at(h.x + 40, h.y + h.h / 2),
+      margin: at(5, 5),
+    };
+  });
+  ok(hit.corners.every(Boolean) && hit.head === -1 && hit.margin === -1,
+     `every tile owns its own four corners, and the headline tile and the margin own `
+     + `none -> ${hit.corners.filter(Boolean).length}/7, head ${hit.head}, margin ${hit.margin}`);
+
+  const slotDrop = await page.evaluate(async () => {
+    const r = window.T.dropOnSlot(2, window.T.solid(3, 900, 1200));
+    await new Promise((res) => setTimeout(res, 600));
+    return { ...r, held: window.__food.cover.photos().map((q) => !!q) };
+  });
+  ok(slotDrop.lit && slotDrop.cleared && slotDrop.held.join(',') === 'false,false,true,false,false,false,false',
+     `a file dropped on slot 3 lights that slot and fills that photograph, and only `
+     + `that one -> ${slotDrop.held.map((q, i) => (q ? i + 1 : null)).filter(Boolean).join('+') || 'none'}`);
+
+  // The preview is drawn from the decoded photograph rather than from its
+  // source URL, which loadInto() revokes: the check is that it shows the
+  // same pixels the tile on the card does.
+  const preview = await page.evaluate(() => {
+    const slot = document.querySelectorAll('.cover-slot')[2];
+    const cv = slot.querySelector('.cover-thumb');
+    const d = cv.getContext('2d').getImageData(Math.round(cv.width / 2),
+                                               Math.round(cv.height / 2), 1, 1).data;
+    const t = window.__food.cover.geom.tiles()[2];
+    const e = document.getElementById('canvas').getContext('2d')
+      .getImageData(Math.round(t.x + t.w / 2), Math.round(t.y + t.h / 2), 1, 1).data;
+    return {
+      thumb: [d[0], d[1], d[2], d[3]], tile: [e[0], e[1], e[2]],
+      ratio: +(cv.width / cv.height).toFixed(3),
+      tileRatio: +(t.w / t.h).toFixed(3),
+      pick: slot.querySelector('.cover-pick').textContent,
+      framed: slot.querySelector('.cover-thumb-frame').classList.contains('has-image'),
+    };
+  });
+  ok(preview.thumb[3] === 255
+     && [0, 1, 2].every((i) => Math.abs(preview.thumb[i] - preview.tile[i]) <= 4)
+     && Math.abs(preview.ratio - preview.tileRatio) <= 0.01,
+     `the slot previews the photograph it holds, at the tile's own proportion -> thumb `
+     + `rgb(${preview.thumb.slice(0, 3)}) against tile rgb(${preview.tile}), ${preview.ratio}`);
+  ok(preview.framed && preview.pick === 'Replace',
+     `and says it can be swapped at any time -> the button reads "${preview.pick}"`);
+
+  // dropping on the CARD fills the tile under the pointer
+  const cardDrop = await page.evaluate(async () => {
+    const t = window.__food.cover.geom.tiles()[4];
+    window.T.cardEvent('dragover', t.x + t.w / 2, t.y + t.h / 2);
+    const g = document.getElementById('canvas').getContext('2d');
+    const lit = g.getImageData(Math.round(t.x + t.w / 2), Math.round(t.y + t.h / 2), 1, 1).data;
+    const other = window.__food.cover.geom.tiles()[5];
+    const cold = g.getImageData(Math.round(other.x + other.w / 2),
+                                Math.round(other.y + other.h / 2), 1, 1).data;
+    window.T.cardEvent('drop', t.x + t.w / 2, t.y + t.h / 2, window.T.solid(5, 900, 1200));
+    await new Promise((res) => setTimeout(res, 600));
+    return { lit: [lit[0], lit[1], lit[2]], cold: [cold[0], cold[1], cold[2]],
+             held: window.__food.cover.photos().map((q) => !!q) };
+  });
+  ok(cardDrop.held.join(',') === 'false,false,true,false,true,false,false',
+     `a file dropped on the card goes to the tile under the pointer -> photographs `
+     + `${cardDrop.held.map((q, i) => (q ? i + 1 : null)).filter(Boolean).join(' and ')}`);
+  ok(cardDrop.lit[2] - cardDrop.lit[0] > 20 && Math.abs(cardDrop.cold[2] - cardDrop.cold[0]) <= 6,
+     `and the card says WHICH tile while the file is over it, that one only -> `
+     + `rgb(${cardDrop.lit}) against its neighbour's rgb(${cardDrop.cold})`);
+
+  // the headline tile is not a photo tile, so a drop there changes nothing
+  const headDrop = await page.evaluate(async () => {
+    const h = window.__food.cover.geom.headTile();
+    window.T.cardEvent('drop', h.x + 40, h.y + h.h / 2, window.T.solid(6, 900, 1200));
+    await new Promise((res) => setTimeout(res, 600));
+    return window.__food.cover.photos().filter(Boolean).length;
+  });
+  ok(headDrop === 2, `a drop on the headline tile is ignored -> still ${headDrop} photographs`);
+
+  // The tint and its dashed edge are transient and must not be left on the
+  // card. Measured on an EMPTY tile, where the grey is known and the only
+  // thing that can colour it is the tint.
+  const transient = await page.evaluate(async () => {
+    const t = window.__food.cover.geom.tiles()[0];
+    const g = document.getElementById('canvas').getContext('2d');
+    const mid = [Math.round(t.x + t.w / 2), Math.round(t.y + t.h / 2)];
+    // inside the first dash of the stroke, which starts at the path's own corner
+    const edge = [Math.round(t.x + 12), Math.round(t.y + 3)];
+    const at = (q) => { const d = g.getImageData(q[0], q[1], 1, 1).data; return [d[0], d[1], d[2]]; };
+    window.T.cardEvent('dragover', mid[0], mid[1]);
+    await new Promise((res) => setTimeout(res, 200));
+    const onMid = at(mid), onEdge = at(edge);
+    window.T.cardEvent('dragleave', mid[0], mid[1]);
+    await new Promise((res) => setTimeout(res, 250));
+    return { onMid, onEdge, offMid: at(mid), offEdge: at(edge) };
+  });
+  const grey = (p) => p.every((v) => Math.abs(v - 189) <= 4);
+  ok(transient.onMid[2] - transient.onMid[0] > 20 && transient.onEdge[2] - transient.onEdge[0] > 30,
+     `an empty tile under a file shows the wash and its dashed edge -> `
+     + `rgb(${transient.onMid}) and rgb(${transient.onEdge})`);
+  ok(grey(transient.offMid) && grey(transient.offEdge),
+     `and both are gone the moment the file leaves -> back to rgb(${transient.offMid})`);
+
+  const bar = await page.evaluate(() => [...document.querySelectorAll('#styleBar button')]
+    .map((b) => b.textContent).join(','));
+  ok(bar === 'Headline,Recipe,Cover', `the style is called Cover in the bar -> ${bar}`);
 
   /* ---- the card in the workspace, and the export ---- */
 

@@ -1,4 +1,4 @@
-/* TODAY Cooking Club — the Weekly Cover layout.
+/* TODAY Cooking Club — the Cover layout.
  *
  * A third layout of the Cooking Club engine: app.js owns the canvas, the
  * card's state envelope and the render dispatch, and calls in here when the
@@ -92,6 +92,11 @@ window.CoverCard = (() => {
   };
   let lastLayout = null;
   let drag = null;
+  // Which tile a dragged file is hovering, -1 for none. A cover shows
+  // this per TILE rather than over the whole canvas, because the
+  // photograph about to land is one of seven and the only useful thing
+  // the feedback can say is which.
+  let dropTarget = -1;
 
   /* ---------- layout ---------- */
 
@@ -246,6 +251,21 @@ window.CoverCard = (() => {
       ctx.restore();
     });
 
+    // The tile a file is about to land in. Transient editing feedback, like
+    // the headline card's own tint, and it is drawn here rather than in the
+    // shared path because render() returns before that one for a cover.
+    if (dropTarget >= 0 && dropTarget < l.tiles.length) {
+      const t = l.tiles[dropTarget];
+      ctx.save();
+      ctx.fillStyle = 'rgba(31, 111, 235, 0.22)';
+      ctx.fillRect(t.x, t.y, t.w, t.h);
+      ctx.strokeStyle = 'rgba(31, 111, 235, 0.95)';
+      ctx.lineWidth = 6;
+      ctx.setLineDash([18, 12]);
+      ctx.strokeRect(t.x + 3, t.y + 3, t.w - 6, t.h - 6);
+      ctx.restore();
+    }
+
     ctx.save();
     ctx.fillStyle = CORAL;
     ctx.fillRect(l.tile.x, l.tile.y, l.tile.w, l.tile.h);
@@ -302,15 +322,42 @@ window.CoverCard = (() => {
 
   /* ---------- the photographs ---------- */
 
-  // Which tile is under a point on the card, for dragging a photo about.
-  function panelAt(x, y) {
+  // Which tile is under a point on the card: pure geometry, -1 for none (the
+  // headline tile included -- it is not a photo tile). The pan hit-test and
+  // the file drop both read THIS, so they cannot disagree about where a tile
+  // is.
+  function tileAt(x, y) {
     const t = tiles();
     for (let i = 0; i < t.length; i++) {
-      if (x >= t[i].x && x <= t[i].x + t[i].w && y >= t[i].y && y <= t[i].y + t[i].h) {
-        return model.photos[i] ? { panel: model.photos[i], rect: t[i], index: i } : null;
-      }
+      if (x >= t[i].x && x <= t[i].x + t[i].w && y >= t[i].y && y <= t[i].y + t[i].h) return i;
     }
-    return null;
+    return -1;
+  }
+
+  // The same point, for dragging a photo about: only a tile that HOLDS one.
+  function panelAt(x, y) {
+    const i = tileAt(x, y);
+    if (i < 0 || !model.photos[i]) return null;
+    return { panel: model.photos[i], rect: tiles()[i], index: i };
+  }
+
+  // Hovering a tile with a file over it. Returns whether anything changed, so
+  // a dragover -- which fires continuously -- only costs a render when the
+  // pointer crosses from one tile to another.
+  function setDropTarget(i) {
+    const n = (i === null || i === undefined || i < 0) ? -1 : i;
+    if (n === dropTarget) return false;
+    dropTarget = n;
+    return true;
+  }
+
+  // A file dropped on the card goes to the tile under the pointer, and
+  // nowhere if that is the headline tile or the margin.
+  function dropAt(x, y, file) {
+    const i = tileAt(x, y);
+    if (i < 0) return false;
+    loadInto(i, file);
+    return true;
   }
 
   function beginDrag(x, y) {
@@ -368,6 +415,25 @@ window.CoverCard = (() => {
     return b;
   }
 
+  // The preview is a small CANVAS drawn from the decoded photograph, not an
+  // <img> pointing at its source: loadInto() revokes the object URL as soon
+  // as the image has decoded, so a second element asking the browser to
+  // fetch that URL again would come back empty. Drawing the decoded bitmap
+  // needs no URL at all, and works the same for setPhoto()'s data URLs.
+  const THUMB_W = 44;
+  const THUMB_H = Math.round(THUMB_W * ROW / COL);   // the tile's own 360:460
+
+  function paintThumb(cv, img) {
+    const g = cv.getContext('2d');
+    g.clearRect(0, 0, cv.width, cv.height);
+    const iw = img.naturalWidth || img.width;
+    const ih = img.naturalHeight || img.height;
+    if (!iw || !ih) return;
+    const sc = Math.max(cv.width / iw, cv.height / ih);
+    const w = iw * sc, h = ih * sc;
+    g.drawImage(img, (cv.width - w) / 2, (cv.height - h) / 2, w, h);
+  }
+
   const ARC = (d) => '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">'
     + `<path d="${d}" fill="none" stroke="currentColor" stroke-width="1.5"`
     + ' stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -389,6 +455,24 @@ window.CoverCard = (() => {
     name.textContent = `Photo ${i + 1}`;
     head.appendChild(name);
 
+    // The preview doubles as the button: clicking the frame picks a photo,
+    // which is the gesture the thumbnail already invites.
+    const thumb = document.createElement('canvas');
+    thumb.className = 'cover-thumb';
+    thumb.width = THUMB_W * 2;
+    thumb.height = THUMB_H * 2;
+    thumb.setAttribute('aria-hidden', 'true');
+    if (on) paintThumb(thumb, panel.img);
+    const frame = document.createElement('label');
+    frame.className = 'cover-thumb-frame' + (on ? ' has-image' : '');
+    frame.htmlFor = `coverFile${i + 1}`;
+    frame.appendChild(thumb);
+    head.appendChild(frame);
+
+    // The native input stays -- it is what opens the picker, it is reachable
+    // from the keyboard through its label, and it keeps its id -- but the
+    // visible control is the label, whose words are what say a photo can be
+    // swapped at any time.
     const file = document.createElement('input');
     file.type = 'file';
     file.accept = 'image/*';
@@ -397,16 +481,40 @@ window.CoverCard = (() => {
     file.setAttribute('aria-label', `Photo ${i + 1} image`);
     file.addEventListener('change', (e) => {
       const f = e.target.files && e.target.files[0];
+      // Clear the input, or choosing the SAME file again fires no change at
+      // all -- which is exactly the "replace it with that one after all"
+      // case this is here to serve.
+      e.target.value = '';
       if (f) loadInto(i, f);
     });
     head.appendChild(file);
 
-    head.appendChild(iconBtn('rot-btn cover-clear', '&#10005;', `Clear photo ${i + 1}`, () => {
+    const pick = document.createElement('label');
+    pick.className = 'cover-pick';
+    pick.htmlFor = `coverFile${i + 1}`;
+    pick.textContent = on ? 'Replace' : 'Add photo';
+    pick.title = on ? `Replace photo ${i + 1}` : `Choose or drop photo ${i + 1}`;
+    head.appendChild(pick);
+
+    head.appendChild(iconBtn('rot-btn cover-clear', '&#10005;', `Remove photo ${i + 1}`, () => {
       model.photos[i] = null;
       buildEditor();
       host.render();
     }, !on));
     slot.appendChild(head);
+
+    // The slot is a drop zone in its own right, wired exactly as the headline
+    // card's upload slot is, so a file can go either to the panel or to the
+    // tile on the card.
+    slot.addEventListener('dragover', (e) => {
+      e.preventDefault(); e.dataTransfer.dropEffect = 'copy';
+      slot.classList.add('drag-over');
+    });
+    slot.addEventListener('dragleave', () => slot.classList.remove('drag-over'));
+    slot.addEventListener('drop', (e) => {
+      e.preventDefault(); slot.classList.remove('drag-over');
+      loadInto(i, e.dataTransfer.files && e.dataTransfer.files[0]);
+    });
 
     const row = document.createElement('div');
     row.className = 'zoom-row cover-row';
@@ -566,7 +674,8 @@ window.CoverCard = (() => {
   return {
     mount, render, layout: () => lastLayout || layout(),
     getState, setState, blank, signature,
-    panelAt, beginDrag, dragTo, endDrag,
+    panelAt, tileAt, beginDrag, dragTo, endDrag,
+    setDropTarget, dropAt,
     setHeadline: (t) => { model.headline = t; syncControls(); host.render(); },
     setDate: (t) => { model.date = t; syncControls(); host.render(); },
     setArrow: (on) => { model.arrow = !!on; syncControls(); host.render(); },

@@ -834,14 +834,47 @@
   }
   canvas.addEventListener('pointerup', endDrag);
   canvas.addEventListener('pointercancel', endDrag);
+  // A file dropped on the card. Every style calls preventDefault on BOTH
+  // events whether it wants the file or not: without it the browser handles
+  // the drop itself and navigates the page to the image, taking the
+  // workspace and every unsaved card with it.
+  //
+  // Where the file goes is the card's own business. A cover has seven
+  // photographs, so the tile under the pointer takes it and the feedback
+  // says which tile; the headline card has one and tints the whole canvas; a
+  // recipe card has none and takes no file -- it used to take one into the
+  // headline layout's hidden photo, which was invisible and silent.
   canvas.addEventListener('dragover', (e) => {
-    e.preventDefault(); e.dataTransfer.dropEffect = 'copy';
+    e.preventDefault();
+    if (cardStyle === 'recipe') { e.dataTransfer.dropEffect = 'none'; return; }
+    e.dataTransfer.dropEffect = 'copy';
+    if (cardStyle === 'cover') {
+      const { x, y } = clientToCanvas(e.clientX, e.clientY);
+      if (window.CoverCard.setDropTarget(window.CoverCard.tileAt(x, y))) render();
+      return;
+    }
     if (!fileDragOver) { fileDragOver = true; render(); }
   });
-  canvas.addEventListener('dragleave', () => { if (fileDragOver) { fileDragOver = false; render(); } });
+  canvas.addEventListener('dragleave', () => {
+    if (cardStyle === 'cover') {
+      if (window.CoverCard.setDropTarget(-1)) render();
+      return;
+    }
+    if (fileDragOver) { fileDragOver = false; render(); }
+  });
   canvas.addEventListener('drop', (e) => {
-    e.preventDefault(); fileDragOver = false;
-    loadFile(e.dataTransfer.files && e.dataTransfer.files[0]);
+    e.preventDefault();
+    const file = e.dataTransfer.files && e.dataTransfer.files[0];
+    if (cardStyle === 'recipe') return;
+    if (cardStyle === 'cover') {
+      const { x, y } = clientToCanvas(e.clientX, e.clientY);
+      window.CoverCard.setDropTarget(-1);
+      window.CoverCard.dropAt(x, y, file);
+      render();
+      return;
+    }
+    fileDragOver = false;
+    loadFile(file);
     render();
   });
 

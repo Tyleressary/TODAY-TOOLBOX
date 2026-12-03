@@ -19,7 +19,7 @@
   const STYLES = [
     { key: 'headline', name: 'Headline', ready: true },
     { key: 'recipe', name: 'Recipe', ready: true },
-    { key: 'cover', name: 'Weekly Cover', ready: true },
+    { key: 'cover', name: 'Cover', ready: true },
   ];
 
   // The engine already flattens its own state, both layouts in one place:
@@ -62,7 +62,7 @@
   const HINTS = {
     headline: 'Click the headline on the card to edit it. Drag the card to move the photo.',
     recipe: 'Enter the recipe in the panel; the card updates as you type.',
-    cover: 'Upload the seven photos in the panel. Drag any tile to reposition its photo.',
+    cover: 'Drop a photo on a tile or add it in the panel. Drag a tile to reposition its photo.',
   };
   if (hint) {
     const sync = () => { hint.textContent = HINTS[card.cardStyle()] || HINTS.headline; };
