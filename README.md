@@ -210,11 +210,13 @@ canvas and the same corner, in the brand's cream.
 - **No design controls.** The title, the ingredients and one column or two.
   The background, the type sizes, the spacing and the dividers are the
   template's decisions.
-- **Fractions are built, not borrowed**, because the self-hosted face carries
-  ½ ¼ ¾ but not ⅓ ⅔ ⅛ ⅜ ⅝ ⅞. A standalone fraction is set large, so ½ reads
-  as the equal of 1; a fraction inside a mixed number is set small beside a
-  full-size integer. Both put the numerator's cap on a digit's cap, so every
-  quantity inks the same band.
+- **Two forms of fraction.** A standalone one is set on the line at full
+  size — `1/2`, `3/4`, `2/3` — so its numerals are the same type, weight and
+  baseline as a whole number; a stacked ½ cannot be, however it is drawn. A
+  fraction inside a mixed number stays stacked, smaller and raised as a
+  superscript beside its full-size integer. The mixed form is built from the
+  face's own digits and fraction slash, because the self-hosted subset
+  carries ½ ¼ ¾ but not ⅓ ⅔ ⅛ ⅜ ⅝ ⅞.
 - **A derived measurement column**, the widest quantity on the card plus a
   gutter, so every description — and every wrapped line — starts at the same
   x.

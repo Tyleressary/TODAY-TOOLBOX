@@ -71,8 +71,10 @@ BASE=http://localhost:9000 node tests/card-delete.js
 - **`food-recipe.js`** — the Cooking Club Recipe card: the mockup's
   composition read off the canvas, every description starting at one x with
   wrapped lines following it, bold quantities proven by the ink of the same
-  glyph set both ways, the two sizes of built fraction (a standalone one as
-  tall as a whole number, the one inside a mixed number compact), the rules
+  glyph set both ways, the two forms of fraction (a standalone one whose
+  first numeral inks the same height as a whole number's on the same
+  baseline, and the superscript inside a mixed number, smaller and clear of
+  the baseline), the rules
   between sections and never after the last, the controls the template now
   owns being absent, the rise-then-shrink fitting in single pixels and its
   return to the standard size, the overflow continuing onto a new card, two

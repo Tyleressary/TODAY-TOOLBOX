@@ -822,15 +822,30 @@ so the whole team gets them, rather than in one person's browser.
   fall back to another font and export off-brand type -- the thing
   self-hosting exists to prevent. So a fraction is BUILT from the face's own
   digits and U+2044.
-- There are TWO sizes of built fraction, and the distinction is the brief's:
-  a STANDALONE fraction is a quantity in its own right and is set at
-  `FRAC_ALONE` 0.72, so `½` reads as the equal of `1`; a fraction in a MIXED
-  number is a modifier on the integer beside it and is set at `FRAC_MIXED`
-  0.58. Measured: the standalone is 32.5px wide against a digit's 20.1, and
-  the one inside `1½` is 26.9. Both put the numerator's cap on the FULL
-  digit's cap -- the rise is `capAsc(size) - capAsc(small)`, measured rather
-  than taken as a fraction of the size -- so every quantity inks the same
-  24-25px band whatever it holds.
+- There are TWO FORMS of fraction, and the distinction is the brief's. A
+  STANDALONE fraction is set ON THE LINE AT FULL SIZE -- `1/2`, `3/4`, `2/3`
+  -- so its numerals are the same type, the same weight and the same baseline
+  as a whole number beside it: measured, its first numeral inks 24px against
+  a digit's 24px, with both feet 1px above the baseline. A fraction in a
+  MIXED number is a modifier on the integer beside it and stays stacked, at
+  `SUP` 0.55 of the row, RAISED by `capAsc(size) - capAsc(size x SUP)` so its
+  top meets the full cap and its foot sits 12px clear of the baseline -- a
+  superscript, which is the word the brief uses.
+- A stacked fraction CANNOT carry numerals the size of a whole number, and
+  that is why the standalone form changed rather than being enlarged. The
+  stacked `½` this card drew before was pixel-identical to the face's own
+  designed glyph -- width 30, ink 26..0 against a digit's 25..0 -- and its
+  numerals were still 27px where a whole number is 38. There was nothing to
+  fix in it; the form itself was the problem.
+- Only the MIXED form is composed now, so the missing-glyph note still
+  governs it: `⅔` is built from digits and U+2044 because the subset has no
+  glyph for it. The standalone form has no such hazard at all -- `⅓` draws as
+  `1/3` out of digits and an ordinary slash, which the subset certainly
+  carries.
+- A standalone fraction is about 53px wide against a digit's 20, so the
+  DERIVED measurement column grows with it and the descriptions shift right
+  about 11px on a card that holds one. That follows from the number
+  formatting; it is not a spacing change.
 - The quantity column is DERIVED once per card from the widest quantity on
   it, plus a 0.5em gutter, floored at 1.1em, so every description starts at
   the same x and a wrapped line starts there too.

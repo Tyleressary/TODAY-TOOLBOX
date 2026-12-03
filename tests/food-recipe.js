@@ -1,5 +1,5 @@
 // The Cooking Club Recipe card: the measured composition, the ingredient
-// columns, the two sizes of fraction, the dividers, the rise-then-shrink
+// columns, the two forms of fraction, the dividers, the rise-then-shrink
 // fitting, two columns, and continuing an overflow onto a new card.
 //
 // Read off the RENDERED CANVAS wherever it can be. A layout object agreeing
@@ -139,30 +139,57 @@ const big = (heading, n, reps) => S(heading, Array.from({ length: n }, (_, i) =>
      `quantities are bold and descriptions are not, with the same glyph in both -> `
      + `"1" inks ${qBox.w}px as a quantity against ${tBox.w}px as a description`);
 
-  /* ---- two sizes of fraction, which is the brief's own distinction ---- */
+  /* ---- the two forms of fraction, which is the brief's own distinction ---- */
 
   const fr = await set([S('', [['1', 'one'], ['½', 'half'], ['⅔', 'two thirds'],
                                ['1½', 'one and a half']])]);
-  const inks = [];
-  for (const ln of fr.lines.filter((x) => x.kind === 'row')) {
-    inks.push(await T('box', geom.MARGIN_X - 4, ln.baseline - 36, ln.x - 6, ln.baseline + 6));
-  }
-  const [whole, half, thirds, mixedInk] = inks;
-  ok(near(half.h, whole.h, 2) && near(thirds.h, whole.h, 2),
-     `a standalone fraction stands as tall as a whole number -> 1 inks ${whole.h}px, `
-     + `½ ${half.h}px and ⅔ ${thirds.h}px`);
-  ok(near(mixedInk.h, whole.h, 2),
-     `and a mixed number keeps one cap height across both parts -> ${mixedInk.h}px`);
+  const rows4 = fr.lines.filter((x) => x.kind === 'row');
+  // the FIRST NUMERAL of each quantity, which is what has to match a whole
+  // number: the glyph as a whole is not the test, because a stacked fraction
+  // can match a digit's overall height while its numerals are two thirds the
+  // size -- which is exactly what this change was about.
+  // tight to one row: the pitch here is about 45px, so a taller window
+  // reaches into the quantity above or below and measures two as one
+  // tight to one row AND to the first numeral's own advance (20px at this
+  // size): the row pitch is about 45px, so a taller window reaches into the
+  // quantity above, and a wider one catches the slash, which overshoots the
+  // cap and dips below the baseline the way slashes do.
+  const numeral = async (ln) => {
+    const b = await T('box', geom.MARGIN_X - 3, ln.baseline - 30,
+                      geom.MARGIN_X + 18, ln.baseline + 8);
+    // every measurement relative to THIS row's baseline, never the canvas
+    return b && { h: b.h, foot: Math.round(ln.baseline) - b.y1, top: Math.round(ln.baseline) - b.y0 };
+  };
+  const [whole, half, thirds, mixedRow] = [await numeral(rows4[0]), await numeral(rows4[1]),
+                                           await numeral(rows4[2]), await numeral(rows4[3])];
+  ok(near(half.h, whole.h, 1) && near(thirds.h, whole.h, 1),
+     `a standalone fraction is set at the whole numbers' own size -> its first numeral inks `
+     + `${half.h}px and ${thirds.h}px against a digit's ${whole.h}px`);
+  ok(near(half.foot, whole.foot, 1) && near(thirds.foot, whole.foot, 1),
+     `and on the same baseline -> all three feet ${whole.foot}px above it`);
+  ok(near(mixedRow.h, whole.h, 1),
+     `a mixed number keeps its whole number full size -> ${mixedRow.h}px`);
+
+  // the fraction of a mixed number: smaller, and RAISED off the baseline
+  const supBox = await T('box', geom.MARGIN_X + 24, rows4[3].baseline - 30,
+                         rows4[3].x - 6, rows4[3].baseline + 8);
+  const sup = supBox && { h: supBox.h,
+                          foot: Math.round(rows4[3].baseline) - supBox.y1 };
+  ok(sup && sup.h < whole.h * 0.8,
+     `only the fraction beside it is smaller -> ${sup.h}px against ${whole.h}px`);
+  ok(sup && sup.foot >= 4,
+     `and it is a superscript: its foot sits ${sup.foot}px clear of the baseline the whole `
+     + `number stands on, where the whole number's is ${whole.foot}px`);
+
   const widths = await page.evaluate(() => {
     const q = (s) => window.__food.recipe.qtyWidth(s, 38);
-    return { one: q('1'), half: q('½'), mixed: q('1½') };
+    return { one: q('1'), half: q('½'), third: q('⅔'), mixed: q('1½') };
   });
-  ok(widths.mixed - widths.one < widths.half - 3,
-     `the fraction in a mixed number is the compact one, the standalone is not -> `
-     + `${(widths.mixed - widths.one).toFixed(1)}px inside 1½ against ${widths.half.toFixed(1)}px alone`);
-  ok(widths.half > widths.one * 1.4,
-     `which is what makes ½ read as a quantity rather than as a footnote -> ${widths.half.toFixed(1)}px `
-     + `against a digit's ${widths.one.toFixed(1)}`);
+  ok(widths.half > widths.one * 2.4 && near(widths.half, widths.third, 2),
+     `set on the line it takes a line's room -> ½ is ${widths.half.toFixed(1)}px against a `
+     + `digit's ${widths.one.toFixed(1)}, and ⅔ matches it at ${widths.third.toFixed(1)}`);
+  ok(widths.mixed - widths.one < widths.half * 0.6,
+     `while the superscript inside 1½ stays compact -> ${(widths.mixed - widths.one).toFixed(1)}px`);
 
   /* ---- dividers, with no control over them ---- */
 

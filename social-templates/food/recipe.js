@@ -95,8 +95,25 @@ window.RecipeCard = (() => {
   // it, so it is set small, the way ¾ is drawn in a face that has it.
   const VULGAR = { '¼': [1, 4], '½': [1, 2], '¾': [3, 4], '⅓': [1, 3], '⅔': [2, 3],
                    '⅛': [1, 8], '⅜': [3, 8], '⅝': [5, 8], '⅞': [7, 8] };
-  const FRAC_ALONE = 0.72;
-  const FRAC_MIXED = 0.58;
+  // A STANDALONE fraction is set on the line at full size -- 1/2, 3/4, 2/3 --
+  // so its numerals are the same type, the same weight and the same baseline
+  // as a whole number beside it. A stacked fraction cannot do that: measured,
+  // the stacked ½ this card used to draw is pixel-identical to the face's own
+  // designed glyph (width 30, ink 26..0 against a digit's 25..0), and its
+  // numerals are 27px where a whole number is 38. Set on the line they are 38
+  // exactly, which is what makes the quantity column read as one size.
+  // Nothing is composed in this form, so it has no missing-glyph hazard at
+  // all: ⅓ draws as 1/3 out of digits the subset certainly carries.
+  const BAR = '/';
+
+  // A MIXED number keeps its integer full size and sets only the fraction
+  // small and RAISED -- 1½, 2¼. That form is still stacked and still built
+  // from the face's own digits and U+2044, which is what keeps ⅔ working
+  // where the subset has no glyph for it. 0.55 of the row size, lifted by the
+  // difference of the two cap heights so its top meets the full cap and its
+  // foot stays clear of the baseline: measured, 1½ then inks 25..1 above the
+  // baseline, which is a digit's own band.
+  const SUP = 0.55;
   const SLASH = '⁄';
 
   function qtyStyle(size) { return { ...ROW, weight: QTY_WEIGHT, size }; }
@@ -131,17 +148,27 @@ window.RecipeCard = (() => {
   // The rise is MEASURED, not taken as a fraction of the size: the numerator
   // sits so that its cap reaches the cap of a full-size digit, which is what
   // makes a standalone fraction exactly as tall as the `1` beside it.
-  function fracParts(piece, size) {
+  // The superscript's geometry, all of it measured rather than taken as a
+  // fraction of the size: `lift` raises the whole little fraction until its
+  // cap meets the full digit's, and `rise` is the numerator's own step above
+  // the denominator inside it.
+  function supParts(size) {
     const st = qtyStyle(size);
-    const small = (piece.mixed ? FRAC_MIXED : FRAC_ALONE) * size;
+    const base = SUP * size;
+    const small = 0.72 * base;
     const capFull = core.lineInk('1', st, size).asc;
+    const capBase = core.lineInk('1', st, base).asc;
     const capSmall = core.lineInk('1', st, small).asc;
-    return { st, small, rise: capFull - capSmall };
+    return { st, base, small, rise: capBase - capSmall, lift: capFull - capBase };
   }
 
   function fracWidth(piece, size) {
-    const { st, small } = fracParts(piece, size);
-    return M(piece.n, st, small) + M(SLASH, st, size) + M(piece.d, st, small);
+    const st = qtyStyle(size);
+    if (!piece.mixed) {
+      return M(piece.n, st, size) + M(BAR, st, size) + M(piece.d, st, size);
+    }
+    const { base, small } = supParts(size);
+    return M(piece.n, st, small) + M(SLASH, st, base) + M(piece.d, st, small);
   }
 
   function qtyWidth(qty, size) {
@@ -164,15 +191,24 @@ window.RecipeCard = (() => {
         cx += M(p.v, st, size);
         continue;
       }
-      const { small, rise } = fracParts(p, size);
+      if (!p.mixed) {
+        // on the line, at the row's own size
+        for (const part of [p.n, BAR, p.d]) {
+          core.setStyle(st, size);
+          ctx.fillText(part, cx, baseline);
+          cx += M(part, st, size);
+        }
+        continue;
+      }
+      const { base, small, rise, lift } = supParts(size);
       core.setStyle(st, small);
-      ctx.fillText(p.n, cx, baseline - rise);
+      ctx.fillText(p.n, cx, baseline - lift - rise);
       cx += M(p.n, st, small);
-      core.setStyle(st, size);
-      ctx.fillText(SLASH, cx, baseline);
-      cx += M(SLASH, st, size);
+      core.setStyle(st, base);
+      ctx.fillText(SLASH, cx, baseline - lift);
+      cx += M(SLASH, st, base);
       core.setStyle(st, small);
-      ctx.fillText(p.d, cx, baseline);
+      ctx.fillText(p.d, cx, baseline - lift);
       cx += M(p.d, st, small);
     }
     return cx - x;
@@ -710,6 +746,6 @@ window.RecipeCard = (() => {
     qtyWidth,
     geom: { W, H, MARGIN_X, MEASURE, TOP_DEFAULT, TOP_MIN, FLOOR, GUTTER, RULE_H,
             CREAM, TITLE, HEADING, ROW, ROW_MIN, QTY_WEIGHT, QTY_GUTTER_EM,
-            QTY_MIN_EM, BULLET_EM, FRAC_ALONE, FRAC_MIXED, INK, TRI: window.FoodCore.TRI },
+            QTY_MIN_EM, BULLET_EM, SUP, INK, TRI: window.FoodCore.TRI },
   };
 })();
