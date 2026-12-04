@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="../../assets/toolbox.css?v=13">
   <link rel="stylesheet" href="../../assets/proofread.css?v=2">
   <link rel="stylesheet" href="../../assets/carousel.css?v=1">
-  <link rel="stylesheet" href="style.css?v=40">
+  <link rel="stylesheet" href="style.css?v=41">
 </head>
 <body>
   <header class="page-shell">
@@ -207,6 +207,52 @@
         <span class="control-label" id="eyebrowInkLabel">Eyebrow</span>
         <div class="ink-row" id="eyebrowRow" role="group" aria-labelledby="eyebrowInkLabel"></div>
       </div>
+      <!-- The supporting image: one contained photograph per card, in a band
+           the type is laid out around. Collapsed to its one button until
+           there is an image, so the toolbar does not grow for a card that
+           has none. -->
+      <div class="control-group ctl-support" id="imageGroup">
+        <div class="image-rows" role="group" aria-labelledby="imageLabel">
+          <div class="image-row">
+            <span class="control-label" id="imageLabel">Image</span>
+            <label class="btn-mini" for="imageFile" id="imagePick">Add image</label>
+            <input type="file" id="imageFile" accept="image/*" class="sr-field">
+            <button type="button" class="btn-mini" id="imageRemove" title="Remove the image" hidden>&#10005;</button>
+          </div>
+          <div class="image-only" hidden id="imageOpts">
+            <div class="image-row">
+              <div class="seg" id="imageShape" role="group" aria-label="Image shape">
+                <button type="button" data-v="rect">Rect</button>
+                <button type="button" data-v="square">Square</button>
+                <button type="button" data-v="circle">Circle</button>
+              </div>
+            </div>
+            <div class="image-row">
+              <div class="seg" id="imageBand" role="group" aria-label="Image placement">
+                <button type="button" data-v="top">Top</button>
+                <button type="button" data-v="bottom">Bottom</button>
+              </div>
+              <div class="seg" id="imageAlign" role="group" aria-label="Image alignment">
+                <button type="button" data-v="left">L</button>
+                <button type="button" data-v="centre">C</button>
+                <button type="button" data-v="right">R</button>
+              </div>
+            </div>
+            <div class="image-row">
+              <div class="seg" id="imageMove" role="group" aria-label="What a drag on the image moves">
+                <button type="button" data-v="frame" title="Drag the card to move the frame">Frame</button>
+                <button type="button" data-v="photo" title="Drag the card to reposition the photo inside">Photo</button>
+              </div>
+            </div>
+            <div class="image-row">
+              <label class="slider-label" for="imageSize">Size</label>
+              <input type="range" id="imageSize" min="240" max="900" step="1">
+              <label class="slider-label" for="imageZoom">Zoom</label>
+              <input type="range" id="imageZoom" min="1" max="3" step="0.01">
+            </div>
+          </div>
+        </div>
+      </div>
       <div class="control-group ctl-bubbles bubble-group">
         <span class="control-label" id="bubbleLabel">Bubbles</span>
         <div class="bubble-row" id="bubbleRow" role="group" aria-labelledby="bubbleLabel"></div>
@@ -256,7 +302,7 @@
   <script src="../../assets/smart-punctuation.js?v=19"></script>
   <script src="../../assets/proofreader.js?v=1"></script>
   <script src="../../assets/proofread-ui.js?v=1"></script>
-  <script src="app.js?v=43"></script>
+  <script src="app.js?v=44"></script>
   <script src="../../assets/carousel.js?v=1"></script>
   <script src="carousel.js?v=7"></script>
 </body>

@@ -259,6 +259,23 @@ canvas and the same corner, in the brand's cream.
 - **One or two columns**, chosen by the user, with an 80px gutter and the
   columns balanced by rendered height rather than by count.
 
+#### Supporting images (all three Carousel card types)
+
+- **A photograph contained in a band**, not a full-bleed backdrop: top or
+  bottom, left/centre/right, as a rectangle, a square or a circle. The type
+  is then set in the space the band leaves, which is how the reference cards
+  are composed.
+- **They cannot overlap.** The copy is laid out in an area the frame is
+  excluded from, so protecting the headline, the body, the quote, the source,
+  the caption and the lockup is a property of the geometry rather than a
+  collision test. Dragging moves the frame across its band and is clamped
+  inside the card's margins.
+- **Nothing is stretched.** A rectangular frame takes the photograph's own
+  aspect; a square or circular one crops to fill. Zoom and reposition use the
+  same cover arithmetic as every other photo in the toolbox, and the export
+  is the preview at full quality.
+- **Copy that no longer fits is reported**, never cut silently.
+
 #### Cooking Club Cover
 
 A third card style: a 3x3 grid of seven photographs around a coral headline

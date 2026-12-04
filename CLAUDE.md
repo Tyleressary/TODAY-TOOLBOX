@@ -621,6 +621,64 @@ so the whole team gets them, rather than in one person's browser.
   `.card-tools .control-group[hidden] { display: none; }`: `.control-group`
   sets `display: flex`, and an author rule outranks the UA's `[hidden]`,
   which is why `.tool-panel[hidden]` carries the same line.
+- The SUPPORTING IMAGE is a photograph contained in a BAND of the card, with
+  the type set in what is left, and it is a different thing from both the
+  full-bleed background photo and the bubbles. Every number comes off the six
+  supplied reference cards, which are 1200x1500 and so measured in canvas
+  pixels directly: landscape top 817x613 at y57; portrait top 610x725 at y64;
+  square top 830x839 at y81; landscape bottom 1008x703 at y776 with margins
+  L96 R96; circle bottom-right 430 across. Two of those decide the geometry.
+  The widest contained photo is 1008, which is the card's own 1000px content
+  box to within measurement error, so the frame reuses `BOX_W` / `BOX_LEFT`
+  rather than inventing a grid; and the circle is 430 against the bubble's
+  433, so a circle here IS a bubble at the same size and is drawn the same
+  way. The side margins differ between references only because each photo
+  keeps its own aspect and is centred. One consistent inset was asked for, so
+  the card's existing 100 is used on every side; the references' own top
+  margin runs 57..81, recorded as what they measured rather than what ships.
+- THE BAND IS THE WHOLE INTEGRATION, and it is three functions:
+  `imageBand()`, `contentTop()` and `contentFloor()`. The type is laid out in
+  an area that EXCLUDES the band, so the image and the copy cannot overlap --
+  it is a property of the geometry rather than a collision test that could be
+  defeated, which is what the bubbles need and this does not. Each layout
+  already bounded its type between a top and a bottom (the headline card's
+  `placeLimit()`, the text card's `TEXT_TOP` and `logoGuard()`, the quote
+  card's stack built up from the lockup), so each needed two lines: the
+  readers go where those numbers were. `stackAnchor()` is the same idea for
+  the two bottom-anchored stacks -- the lockup, or the image when one holds
+  the bottom band.
+  With no image both readers are the IDENTITY, which is what leaves
+  `a14fcf56d18e9ea3` / `dadee5dc637029f2` byte-identical and must stay true.
+- The frame's `y` is NOT stored: the band decides it, a top frame sitting on
+  the top margin and a bottom one against the lockup. That is what keeps the
+  geometry from being circular, since the type's area is derived from the
+  frame and the frame must then not be derived from the type. Only `x` is
+  free, which is also why dragging moves the frame across and never down.
+- A rectangular frame takes the PHOTOGRAPH's own aspect, which is what the
+  references do -- their three top photos are 1.33, 0.84 and 1.00, each its
+  own picture's shape -- and square and circle lock 1:1. The picture inside
+  is drawn by `drawPanelImage(panel, bbox)` with the frame as the bbox, the
+  same call the background photo, every bubble and every cover tile make, so
+  the cover-fit, the zoom and the pan clamp are the proven ones and nothing
+  can be stretched. A circle's white ring is a disc UNDER the photo, never a
+  stroke over it, for the reason the bubbles record.
+- `reportSize()` warns on `l.hidden` as well as on `l.overflow`. The sweep can
+  shrink the body until the ink that REMAINS ends inside the guard while a
+  line has still been dropped, so overflow alone reported nothing and the
+  copy was cut silently. That case was always reachable by loading a long
+  card; the supporting image, which shortens the area, is what made it
+  common.
+- Listicle and Meme carry no supporting image because they carry no layout:
+  `carousel.js` has them `ready: false, phase: 'Phase 3'` and `setState`
+  accepts only headline, quote and text. The feature is built on the band
+  readers rather than on any one layout, so a third style inherits it.
+- The fourteenth control group costs ONE window size. At 1366x768 the column
+  was 494px of content in 506 of room -- twelve pixels of slack -- so any new
+  group overflows it; the image group was cut to a single collapsed row (43px
+  against 68) and every other size still shows everything at once, while that
+  one scrolls inside itself, which the workspace's layout rules already
+  allow. `tests/card-invariants.js` states exactly that rather than pretending
+  nothing changed.
 - The template a new card starts from lives in the engine — `blankDoc(style)`,
   built from a snapshot of the start-up document — not in the workspace. The
   workspace used to enumerate the fields it copied, which is exactly the list

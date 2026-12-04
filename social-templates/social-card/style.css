@@ -302,6 +302,26 @@
 .card-tools .ctl-show     { order: 11; grid-column: 1 / span 12; }
 .card-tools .ctl-eyebrow  { order: 12; grid-column: span 12; }
 .card-tools .ctl-bubbles  { order: 13; grid-column: 1 / -1; }
+/* The supporting image: last, across the full width, because it opens to
+   four rows once a photograph is in it and collapses to one when not. */
+.card-tools .ctl-support  { order: 14; grid-column: 1 / -1; }
+.image-rows { display: flex; flex-direction: column; gap: 6px; width: 100%; }
+.image-row { display: flex; align-items: center; gap: 8px; }
+.image-only { display: flex; flex-direction: column; gap: 6px; }
+.image-only[hidden] { display: none; }
+.image-row input[type=range] { flex: 1 1 auto; min-width: 0; }
+.sr-field {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); border: 0;
+}
+.btn-mini {
+  font: inherit; font-size: var(--text-xs); font-weight: 700;
+  padding: 5px 10px; border: 1px solid var(--border);
+  border-radius: var(--radius-sm); background: var(--bg-elevated);
+  color: var(--text); cursor: pointer; white-space: nowrap;
+}
+.btn-mini:hover { border-color: var(--accent); }
+#imageFile:focus-visible + #imagePick { outline: 2px solid var(--accent); }
 .card-tools .ctl-quote-show { order: 11; grid-column: 1 / -1; }
 /* The text card's Show sits beside Align, on the row Align starts: that
    card has few enough controls that a row of its own would be a gap. */
