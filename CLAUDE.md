@@ -388,8 +388,10 @@ so the whole team gets them, rather than in one person's browser.
   Every group is now in source order the way the grid lays it out, so tabbing
   follows the eye: Font moved into the shared panel when the text card gained
   a font choice, which is what removed the one group that was out of
-  sequence. Keep it that way when adding a row. The suite counts the groups
-  in panels that are not hidden, which is thirteen on a headline card.
+  sequence. Keep it that way when adding a row -- the supporting image is
+  the one exception, and it says why where it is declared. The suite counts
+  the groups in panels that are not hidden, which is fourteen on a headline
+  card.
 - A style button never converts the selected card. A quote card and a
   headline card do not hold the same copy, so converting in place would
   either throw work away or leave fields the new layout cannot show. With a
@@ -616,8 +618,10 @@ so the whole team gets them, rather than in one person's browser.
 - A text card shows only the shared controls that belong to it. Each shared
   group may name the styles it appears on with `data-styles`; no attribute
   means all of them. A text card therefore has Logo, Font, Align — Align IS
-  the centred/left layout selector — the shared Emphasis buttons and its own
-  Show, and no image, scrim, strength, height, text colour or place. The hidden groups need
+  the centred/left layout selector — the shared Emphasis buttons, the
+  supporting image and its own Show, and no BACKGROUND photo (`ctl-image`,
+  which is the full-bleed one), scrim, strength, height, text colour or
+  place. The hidden groups need
   `.card-tools .control-group[hidden] { display: none; }`: `.control-group`
   sets `display: flex`, and an author rule outranks the UA's `[hidden]`,
   which is why `.tool-panel[hidden]` carries the same line.
@@ -636,6 +640,18 @@ so the whole team gets them, rather than in one person's browser.
   A HEADLINE card's layout still reads nothing about the image, which is
   what keeps `a14fcf56d18e9ea3` / `dadee5dc637029f2` byte-identical; only
   `layoutText` takes a band, and only when a text card holds a photograph.
+- The supporting image's control is SHARED and names no `data-styles`,
+  because the picture belongs to the card rather than to one of its styles
+  and all three working styles take one. It shipped inside the headline
+  panel, where `assets/carousel.js` hides the whole panel for any other
+  style -- so the engine supported a quote and a text card's photograph
+  while nothing on screen could add one. The suite missed it because every
+  image check drove `setSupportImage()` directly; there is now one that
+  goes through the file input itself, on each style in turn.
+  It is also the ONE group whose source position is not its grid position:
+  `order: 14` lays it out last, below the headline panel's three, so on a
+  headline card the tab order reaches it before them. That is the price of
+  appending a row to the reference's six rather than renumbering them.
 - THE TYPE MOVES AND THE PICTURE ANSWERS, and that is a RESCUE rather than a
   rule of its own: `rescueImage(l)` sits beside `rescueBubbles(l)` in
   `render()`, under the same `rescuing` guard, and it was the whole of the

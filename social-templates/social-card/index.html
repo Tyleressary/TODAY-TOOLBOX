@@ -192,23 +192,13 @@
           <button type="button" data-v="center">Center</button>
         </div>
       </div>
-          </div>
-          <div class="tool-panel layout-panel" id="panelHeadline" data-style="headline">
-      <!-- The headline card's own: Show|Eyebrow, then Bubbles across both
-           columns. Nothing here appears on a quote or a text card. -->
-      <div class="control-group ctl-show">
-        <span class="control-label">Show</span>
-        <div class="toggle-row">
-          <label><input type="checkbox" id="eyebrowToggle" checked> Eyebrow</label>
-          <label><input type="checkbox" id="dekToggle" checked> Dek</label>
-        </div>
-      </div>
-      <div class="control-group ctl-eyebrow">
-        <span class="control-label" id="eyebrowInkLabel">Eyebrow</span>
-        <div class="ink-row" id="eyebrowRow" role="group" aria-labelledby="eyebrowInkLabel"></div>
-      </div>
-      <!-- The supporting image. Four controls: the rest is done on the
-           card itself, the way a bubble is. -->
+      <!-- The supporting image. SHARED, with no data-styles: it belongs to
+           the card rather than to one of its styles, and all three working
+           styles take one. In the headline panel it was reachable on a
+           headline card and nowhere else. Four controls -- the rest is done
+           on the card itself, the way a bubble is. Laid out last by its
+           order, so it is the one group whose source position is not its
+           grid position: it was appended to the reference's six rows. -->
       <div class="control-group ctl-support" id="imageGroup">
         <div class="image-rows" role="group" aria-labelledby="imageLabel">
           <div class="image-row">
@@ -231,6 +221,21 @@
             </div>
           </div>
         </div>
+      </div>
+          </div>
+          <div class="tool-panel layout-panel" id="panelHeadline" data-style="headline">
+      <!-- The headline card's own: Show|Eyebrow, then Bubbles across both
+           columns. Nothing here appears on a quote or a text card. -->
+      <div class="control-group ctl-show">
+        <span class="control-label">Show</span>
+        <div class="toggle-row">
+          <label><input type="checkbox" id="eyebrowToggle" checked> Eyebrow</label>
+          <label><input type="checkbox" id="dekToggle" checked> Dek</label>
+        </div>
+      </div>
+      <div class="control-group ctl-eyebrow">
+        <span class="control-label" id="eyebrowInkLabel">Eyebrow</span>
+        <div class="ink-row" id="eyebrowRow" role="group" aria-labelledby="eyebrowInkLabel"></div>
       </div>
       <div class="control-group ctl-bubbles bubble-group">
         <span class="control-label" id="bubbleLabel">Bubbles</span>

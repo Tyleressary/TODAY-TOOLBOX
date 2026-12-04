@@ -124,6 +124,10 @@ BASE=http://localhost:9000 node tests/card-delete.js
   handing the picture back to the boundary it was on — the copy length where
   one boundary fits and another does not being *found* by stepping the frame
   rather than hard-coded. And the export matching the preview.
+  *The control itself*: on each of the three styles the Image group is on
+  screen with a non-zero box, and a photograph chosen through its own file
+  input — not through the engine's setter, which is what every other check
+  here uses — lands on the card and opens the shape and zoom controls.
 - **`cooking-club.js`** — the workspace: it opens on a provisional card and
   commits on the first edit as the Builder does, Headline and Recipe cards
   live in one project each keeping its own content, duplicate inserts an

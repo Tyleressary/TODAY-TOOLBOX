@@ -14,6 +14,10 @@ const URL = `${BASE}/social-templates/social-card/index.html`;
 let fails = 0;
 const ok = (c, m) => { console.log((c ? '  PASS  ' : '  FAIL  ') + m); if (!c) fails++; };
 const near = (a, b, t) => Math.abs(a - b) <= t;
+// An 8x6 PNG, for the one check that goes through the real file input
+// rather than the engine's own setter.
+const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAGCAIAAABxZ0isAAAAEUlEQVR4nGPQqAjAihgGUgIAKNktAZ5Aedw'
+          + 'AAAAASUVORK5CYII=';
 // The words of a warning, without the glyph the icon span carries.
 const words = (s) => String(s).replace(/^\u26a0\s*/, '').trim();
 // The one message the brief specifies, verbatim.
@@ -693,6 +697,43 @@ const TOO_LONG = 'The content is too long to accommodate an image. '
     return worst;
   });
   ok(exported <= 6, `the exported JPG is the preview -> worst sample ${exported} levels apart`);
+
+  /* ---- the control a PERSON uses, on every style that has one ---- */
+
+  // The gap that let a headline-only control ship: every check above drives
+  // the engine directly, so none of them ever asked whether the Image group
+  // is on screen or whether its file input does anything. This one clicks
+  // nothing but the real input, on each working style in turn.
+  const reachable = [];
+  for (const style of ['headline', 'quote', 'text']) {
+    await setStyle(style);
+    await page.evaluate(() => window.__card.clearSupportImage());
+    const box = await page.evaluate(() => {
+      const g = document.getElementById('imageGroup');
+      const r = g.getBoundingClientRect();
+      return { shown: !!g.offsetParent, w: Math.round(r.width), h: Math.round(r.height),
+               label: document.getElementById('imagePick').textContent.trim() };
+    });
+    await page.setInputFiles('#imageFile', {
+      name: 'support.png', mimeType: 'image/png', buffer: Buffer.from(PNG, 'base64') });
+    await page.waitForTimeout(600);
+    reachable.push({ style, box, ...await page.evaluate(() => ({
+      took: !!window.__card.supportState(),
+      drawn: !!window.__card.supportFrame(),
+      held: window.__card.supportHeld() || window.__card.supportHomeless(),
+      label: document.getElementById('imagePick').textContent.trim(),
+      opts: !document.getElementById('imageOpts').hidden,
+    })) });
+  }
+  ok(reachable.every((r) => r.box.shown && r.box.w > 0 && r.box.h > 0
+                         && r.box.label === 'Add image'),
+     `the Image control is on screen on every style -> `
+     + reachable.map((r) => `${r.style} ${r.box.w}x${r.box.h}`).join(', '));
+  ok(reachable.every((r) => r.took && (r.drawn || r.held)),
+     `and a photograph chosen through its own file input lands on the card -> `
+     + reachable.map((r) => `${r.style} ${r.drawn ? 'placed' : 'held'}`).join(', '));
+  ok(reachable.every((r) => r.label === 'Replace' && r.opts),
+     'with the shape and zoom controls open and the button offering to replace it');
 
   ok(errs.length === 0, 'no js errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
 

@@ -261,6 +261,9 @@ canvas and the same corner, in the brand's cream.
 
 #### Supporting images (all three Carousel card types)
 
+- **One Image control, on every card type**, in the shared half of the
+  toolbar with Logo and Align — *Add image*, the three shapes, Zoom and a
+  remove button, and nothing else.
 - **Placed by hand, like a bubble.** Click the photograph to select it, drag
   it anywhere there is room, resize it from the corners, Shift-drag to move
   the picture inside its frame. No positioning buttons.
