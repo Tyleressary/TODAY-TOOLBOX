@@ -322,6 +322,34 @@
 }
 .btn-mini:hover { border-color: var(--accent); }
 #imageFile:focus-visible + #imagePick { outline: 2px solid var(--accent); }
+
+/* The frame on the overlay, in the same SVG layer as the bubbles and with
+   the same vocabulary: an outline when selected, dashed while a drag is
+   blocked, and four corner handles that only show once it is selected. */
+/* The same trap the bubbles document: .bubble-layer is pointer-events:none,
+   so a child has to re-enable it, and both must stand down while the colour
+   dropper is armed. */
+.image-hit { cursor: move; }
+.image-hit-rect, .image-handle { pointer-events: all; }
+.card-stage.is-picking .image-hit,
+.card-stage.is-picking .image-hit-rect,
+.card-stage.is-picking .image-handle { pointer-events: none; }
+.image-hit-rect { fill: transparent; stroke: none; }
+.image-hit.is-sel .image-hit-rect,
+.image-hit.is-adj .image-hit-rect {
+  stroke: var(--accent); stroke-width: 3; vector-effect: non-scaling-stroke;
+}
+.image-hit.is-adj { cursor: grab; }
+.image-hit.is-blocked .image-hit-rect { stroke: #cc0e00; stroke-dasharray: 14 10; }
+.image-handle { fill: transparent; stroke: none; }
+.image-hit.is-sel .image-handle {
+  fill: #fff; stroke: var(--accent); stroke-width: 3;
+  vector-effect: non-scaling-stroke;
+}
+.image-hit.is-sel .image-handle.is-nw,
+.image-hit.is-sel .image-handle.is-se { cursor: nwse-resize; }
+.image-hit.is-sel .image-handle.is-ne,
+.image-hit.is-sel .image-handle.is-sw { cursor: nesw-resize; }
 .card-tools .ctl-quote-show { order: 11; grid-column: 1 / -1; }
 /* The text card's Show sits beside Align, on the row Align starts: that
    card has few enough controls that a row of its own would be a gap. */

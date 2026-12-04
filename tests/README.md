@@ -101,15 +101,17 @@ BASE=http://localhost:9000 node tests/card-delete.js
   both settings measured off the canvas, the caret landing either side of a
   break, the break surviving a round trip through the carousel and reaching
   the exported JPG, and Enter refusing to make an empty line.
-- **`card-image.js`** — the Carousel Builder's supporting image: the frame
-  inside the card's own 100px inset and centred by default, no type ink
-  inside the frame on any of the three layouts at either band (scanned off
-  the rendered canvas, not compared between layout objects), a bottom frame
-  stopping clear of the lockup, a drag far past either edge still inside the
-  margins, a rectangle taking the photograph's aspect and a square cropping
-  rather than squashing it, a circle clipped to its disc, each card keeping
-  its own through a switch in the rail, copy the image squeezes out being
-  warned about, and the exported JPG carrying it.
+- **`card-image.js`** — the supporting image as direct manipulation: the
+  three aspects held exactly through a cycle of shape changes and the area
+  kept across them, a drag into the type reported blocked and pushed to the
+  nearest legal spot, a drag past every edge still inside the margins, the
+  image moved both above and below centred copy, a click selecting it and a
+  click away finishing, four corner handles that resize without distorting,
+  Shift-panning the photo without moving the frame, `elementFromPoint` over
+  the frame landing on its own node (so it can never be stuck behind the
+  type), the lockup never covered, a photo held with a warning when a Text
+  card has no room and placed by itself when the copy shortens, and the
+  export matching the preview.
 - **`cooking-club.js`** — the workspace: it opens on a provisional card and
   commits on the first edit as the Builder does, Headline and Recipe cards
   live in one project each keeping its own content, duplicate inserts an

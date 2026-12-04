@@ -261,20 +261,20 @@ canvas and the same corner, in the brand's cream.
 
 #### Supporting images (all three Carousel card types)
 
-- **A photograph contained in a band**, not a full-bleed backdrop: top or
-  bottom, left/centre/right, as a rectangle, a square or a circle. The type
-  is then set in the space the band leaves, which is how the reference cards
-  are composed.
-- **They cannot overlap.** The copy is laid out in an area the frame is
-  excluded from, so protecting the headline, the body, the quote, the source,
-  the caption and the lockup is a property of the geometry rather than a
-  collision test. Dragging moves the frame across its band and is clamped
-  inside the card's margins.
-- **Nothing is stretched.** A rectangular frame takes the photograph's own
-  aspect; a square or circular one crops to fill. Zoom and reposition use the
-  same cover arithmetic as every other photo in the toolbox, and the export
+- **Placed by hand, like a bubble.** Click the photograph to select it, drag
+  it anywhere there is room, resize it from the corners, Shift-drag to move
+  the picture inside its frame. No positioning buttons.
+- **Three shapes**: horizontal 4:3, square 1:1, vertical 3:4, starting at
+  70%, 50% and 45% of the card's width. Switching between them keeps the
+  frame's area, so the picture holds its visual weight.
+- **It cannot cover anything.** The frame is held clear of the headline, the
+  body, the quote, the source, the caption and the lockup, and inside the
+  card's margins; a drag into any of them is pushed back to the nearest legal
+  spot. The type never moves to make way.
+- **When there is no room it says so** rather than being placed badly or
+  shrunk, and it drops into place by itself as soon as the copy is shortened.
+- **Nothing is stretched**: the photo crops to fill its frame, and the export
   is the preview at full quality.
-- **Copy that no longer fits is reported**, never cut silently.
 
 #### Cooking Club Cover
 

@@ -1,15 +1,12 @@
-// The Carousel Builder's supporting image: a photograph contained in a band
-// of the card, with the type set in what is left.
+// The Carousel Builder's supporting image: a photograph placed on the card
+// and moved directly, the way a bubble is.
 //
-// The claim this suite exists to prove is that the image and the copy can
-// never overlap -- not because a collision test pushes them apart, but
-// because the type is laid out in an area the frame is excluded from. So the
-// checks scan the RENDERED CANVAS for type ink inside the frame rather than
-// comparing two layout objects, which would only prove the arithmetic agrees
-// with itself.
+// The two claims worth proving are that it behaves like the bubble -- click
+// to select, drag to move, corners to resize, Shift to pan -- and that the
+// guard rails hold: it never covers the type or the lockup, and it can never
+// be stuck behind the type, because the thing that is clicked is a node in
+// the overlay rather than pixels on the canvas.
 const { chromium } = require('playwright');
-const fs = require('fs');
-const path = require('path');
 
 const BASE = process.env.BASE || 'http://localhost:8000';
 const URL = `${BASE}/social-templates/social-card/index.html`;
@@ -30,31 +27,26 @@ const near = (a, b, t) => Math.abs(a - b) <= t;
   await page.waitForTimeout(500);
 
   const geom = await page.evaluate(() => window.__card.geom);
+  const EDGE = geom.BUBBLE_EDGE, CLEAR = geom.BUBBLE_CLEAR;
 
-  // A photograph of a known shape, built in the page: a flat colour with a
-  // corner mark, so "is this photo stretched" can be answered by measuring
-  // the mark rather than by trusting the frame.
   await page.evaluate(() => {
     window.T = {
       photo: (w, h) => {
         const c = document.createElement('canvas');
         c.width = w; c.height = h;
         const q = c.getContext('2d');
-        // Both tones are deliberately mid-range: neither can be mistaken for
-        // white or charcoal type by the ink scan below.
+        // Mid-tones: neither can be mistaken for white or charcoal type.
         q.fillStyle = '#1d7f3f'; q.fillRect(0, 0, w, h);
         q.fillStyle = '#8fd4a6'; q.fillRect(0, 0, Math.round(w / 4), Math.round(h / 4));
         return c.toDataURL('image/png');
       },
-      put: async (opts, src) => {
+      put: async (shape, w, h) => {
         const img = new Image();
-        await new Promise((r, j) => { img.onload = r; img.onerror = j; img.src = src; });
-        const f = window.__card.setSupportImage(img, opts);
-        await new Promise((r) => setTimeout(r, 250));
+        await new Promise((r, j) => { img.onload = r; img.onerror = j; img.src = window.T.photo(w, h); });
+        const f = window.__card.setSupportImage(img, shape);
+        await new Promise((r) => setTimeout(r, 300));
         return f;
       },
-      // Type ink inside a rect, counted off the rendered canvas. The type is
-      // white or charcoal; the test photograph is neither, so a hit is ink.
       inkIn: (r, inset) => {
         const g = document.getElementById('canvas').getContext('2d');
         const x0 = Math.round(r.x0) + (inset || 0), y0 = Math.round(r.y0) + (inset || 0);
@@ -64,9 +56,7 @@ const near = (a, b, t) => Math.abs(a - b) <= t;
         let n = 0;
         for (let i = 0; i < d.length; i += 4) {
           const R = d[i], G = d[i + 1], B = d[i + 2];
-          const white = R > 235 && G > 235 && B > 235;
-          const charcoal = R < 90 && G < 95 && B < 105;
-          if (white || charcoal) n++;
+          if ((R > 235 && G > 235 && B > 235) || (R < 90 && G < 95 && B < 105)) n++;
         }
         return n;
       },
@@ -75,206 +65,256 @@ const near = (a, b, t) => Math.abs(a - b) <= t;
 
   const setStyle = async (s) => {
     await page.evaluate((s) => window.__carousel.setStyle(s), s);
-    await page.waitForTimeout(350);
+    await page.waitForTimeout(400);
   };
-  const put = (opts, w, h) => page.evaluate(
-    async ({ opts, w, h }) => window.T.put(opts, window.T.photo(w, h)), { opts, w, h });
-  const clear = () => page.evaluate(() => window.__card.clearSupportImage());
+  const put = (shape, w, h) => page.evaluate(
+    ({ shape, w, h }) => window.T.put(shape, w, h), { shape, w, h });
 
-  /* ---- the frame sits in the card's own content box ---- */
+  /* ---- it lands somewhere legal, at the brief's size ---- */
 
   await setStyle('headline');
-  let f = await put({ shape: 'square', band: 'top', h: 700 }, 1000, 1000);
-  ok(f.x0 >= geom.IMAGE_EDGE - 0.5 && f.x1 <= 1200 - geom.IMAGE_EDGE + 0.5
-     && f.y0 >= geom.IMAGE_EDGE - 0.5,
-     `the frame keeps the card's own 100px inset -> x ${f.x0}..${f.x1}, y0 ${f.y0}`);
-  ok(near(f.x0 + f.w / 2, 600, 0.5),
-     `and is centred across the card by default, as every reference is -> centre `
-     + `${f.x0 + f.w / 2}`);
-  ok(f.w === f.h, `a square frame is 1:1 -> ${f.w}x${f.h}`);
+  let f = await put('horizontal', 1200, 900);
+  ok(near(f.w, 840, 1) && near(f.h, 630, 1),
+     `a horizontal frame starts at 70% of the canvas, 4:3 -> ${Math.round(f.w)}x${Math.round(f.h)}`);
+  ok(f.x0 >= EDGE - 0.5 && f.y0 >= EDGE - 0.5
+     && f.x1 <= 1200 - EDGE + 0.5 && f.y1 <= 1500 - EDGE + 0.5,
+     `inside the card's margins -> x ${f.x0}..${f.x1}, y ${f.y0}..${f.y1}`);
 
-  /* ---- the type vacates the band, measured off the canvas ---- */
+  /* ---- the three shapes, and cycling between them ---- */
 
-  // Long copy, so the headline really does want the room the image took.
-  await page.evaluate(() => {
-    const el = document.getElementById('edHeadline');
-    el.textContent = 'A Long Headline That Would Happily Fill This Card If Nothing Stopped It';
-    el.dispatchEvent(new Event('input', { bubbles: true }));
+  const shapes = await page.evaluate(async () => {
+    const out = [];
+    for (const sh of ['horizontal', 'square', 'vertical', 'square', 'horizontal']) {
+      window.__card.setSupportShape(sh);
+      await new Promise((r) => setTimeout(r, 200));
+      const q = window.__card.supportFrame();
+      out.push({ sh, ar: q ? +(q.w / q.h).toFixed(3) : null,
+                 area: q ? Math.round(q.w * q.h / 1000) : null });
+    }
+    return out;
   });
-  await page.waitForTimeout(450);
+  const want = { horizontal: 1.333, square: 1, vertical: 0.75 };
+  ok(shapes.every((x) => x.ar !== null && near(x.ar, want[x.sh], 0.005)),
+     `each shape holds its ratio exactly -> ${shapes.map((x) => `${x.sh} ${x.ar}`).join(', ')}`);
+  ok(shapes.every((x) => x.area !== null),
+     'and cycling through them never leaves the image unplaced');
+  const areas = shapes.map((x) => x.area);
+  ok(Math.max(...areas) / Math.min(...areas) < 1.2,
+     `switching shape keeps the picture's visual weight rather than growing or `
+     + `shrinking it -> areas ${areas.join('k, ')}k`);
+
+  /* ---- the guard rails ---- */
+
+  await page.evaluate(() => window.__card.setSupportShape('horizontal'));
+  await page.waitForTimeout(250);
+
+  const intoText = await page.evaluate(() => window.__card.moveSupport(100, 1150));
+  ok(intoText.blocked,
+     'dragged into the headline, the move is reported blocked rather than allowed');
+  f = await page.evaluate(() => window.__card.supportFrame());
   let ink = await page.evaluate((r) => window.T.inkIn(r, 2), f);
   ok(ink === 0,
-     `no type ink falls inside a top frame on a headline card, scanned off the `
-     + `canvas -> ${ink} pixels`);
+     `and the frame is pushed to the nearest legal spot, with no type ink inside it `
+     + `-> ${ink} pixels at y ${Math.round(f.y0)}`);
 
-  f = await put({ shape: 'rect', band: 'bottom', h: 520 }, 1200, 800);
-  ink = await page.evaluate((r) => window.T.inkIn(r, 2), f);
-  ok(ink === 0,
-     `nor inside a bottom frame, where the whole stack had to move up -> ${ink} pixels`);
-  ok(near(f.y1, 1417 - geom.IMAGE_GAP, 2),
-     `and a bottom frame stops clear of the lockup -> its foot at ${f.y1}, the `
-     + `lockup's top at 1417`);
+  const far = await page.evaluate(() => [
+    window.__card.moveSupport(-5000, -5000),
+    window.__card.moveSupport(5000, 5000),
+  ]);
+  ok(far.every((d) => d.frame.x0 >= EDGE - 0.5 && d.frame.y0 >= EDGE - 0.5
+                   && d.frame.x1 <= 1200 - EDGE + 0.5 && d.frame.y1 <= 1500 - EDGE + 0.5),
+     `dragged far past every edge it stays inside the margins -> `
+     + far.map((d) => `${Math.round(d.frame.x0)},${Math.round(d.frame.y0)}`).join(' and '));
 
-  /* ---- and on the other two layouts ---- */
+  /* ---- above AND below centred text, which is the point ---- */
 
-  for (const style of ['quote', 'text']) {
-    await setStyle(style);
-    for (const band of ['top', 'bottom']) {
-      const fr = await put({ shape: 'rect', band, h: 460 }, 1200, 900);
-      const n = await page.evaluate((r) => window.T.inkIn(r, 2), fr);
-      ok(n === 0, `${style} card, ${band} frame: no type ink inside it -> ${n} pixels`);
+  const bothSides = await page.evaluate(async () => {
+    // Centred copy, which is the case the brief describes: a default headline
+    // card is bottom-anchored with the lockup under it, so there is genuinely
+    // no room below its copy for anything.
+    window.__card.setAlign(null, 'center');
+    window.__card.setSupportShape('square');
+    await new Promise((r) => setTimeout(r, 300));
+    window.__card.resizeSupport('se', -180, -180);
+    const up = window.__card.moveSupport(300, 60);
+    const upY = up.frame.y0;
+    const down = window.__card.moveSupport(300, 1400);
+    const out = { upY, downY: down.frame.y0, upBlocked: up.blocked };
+    window.__card.setAlign(null, 'original');   // back to the default composition
+    await new Promise((r) => setTimeout(r, 300));
+    return out;
+  });
+  ok(!bothSides.upBlocked && bothSides.downY > bothSides.upY + 100,
+     `the image moves above AND below the centred copy -> y ${Math.round(bothSides.upY)} `
+     + `then y ${Math.round(bothSides.downY)}`);
+
+  /* ---- it can never be stuck behind the type ---- */
+
+  const hit = await page.evaluate(() => {
+    const f = window.__card.supportFrame();
+    const canvas = document.getElementById('canvas');
+    const r = canvas.getBoundingClientRect();
+    const cx = r.left + ((f.x0 + f.w / 2) / 1200) * r.width;
+    const cy = r.top + ((f.y0 + f.h / 2) / 1500) * r.height;
+    const el = document.elementFromPoint(cx, cy);
+    return { tag: el ? el.tagName : null,
+             inImage: !!(el && el.closest && el.closest('.image-hit')) };
+  });
+  ok(hit.inImage,
+     `a click in the middle of the frame lands on the image's own node, not on the `
+     + `canvas -> <${hit.tag}>`);
+
+  /* ---- select and deselect ---- */
+
+  const sel = await page.evaluate(async () => {
+    const f = window.__card.supportFrame();
+    const canvas = document.getElementById('canvas');
+    const r = canvas.getBoundingClientRect();
+    const at = (fx, fy) => ({ x: r.left + (fx / 1200) * r.width, y: r.top + (fy / 1500) * r.height });
+    const down = (p, target) => target.dispatchEvent(new PointerEvent('pointerdown',
+      { bubbles: true, clientX: p.x, clientY: p.y, pointerId: 1 }));
+    const up = (p, target) => target.dispatchEvent(new PointerEvent('pointerup',
+      { bubbles: true, clientX: p.x, clientY: p.y, pointerId: 1 }));
+    window.__card.selectSupport(false);
+    await new Promise((q) => setTimeout(q, 100));
+    const node = document.querySelector('.image-hit');
+    const mid = at(f.x0 + f.w / 2, f.y0 + f.h / 2);
+    down(mid, node);
+    up(mid, node);
+    await new Promise((q) => setTimeout(q, 150));
+    const after = window.__card.supportSelected();
+    const cls = document.querySelector('.image-hit').getAttribute('class');
+    const handles = document.querySelectorAll('.image-handle').length;
+    // click away
+    down(at(20, 20), document.body);
+    await new Promise((q) => setTimeout(q, 150));
+    return { after, cls, handles, off: window.__card.supportSelected() };
+  });
+  ok(sel.after && /is-sel/.test(sel.cls),
+     `clicking the image selects it -> class "${sel.cls}"`);
+  ok(sel.handles === 4, `with four corner handles -> ${sel.handles}`);
+  ok(sel.off === false, 'and clicking away finishes editing');
+
+  /* ---- resize keeps the ratio, and is refused into the type ---- */
+
+  const resized = await page.evaluate(async () => {
+    // A fresh frame at its default size, so there is room to shrink into.
+    await window.T.put('square', 900, 900);
+    window.__card.selectSupport(true);
+    const before = window.__card.supportFrame();
+    const out = [];
+    for (const c of ['nw', 'ne', 'se', 'sw']) {
+      const f = window.__card.resizeSupport(c, c === 'nw' || c === 'sw' ? 40 : -40,
+                                            c === 'nw' || c === 'ne' ? 40 : -40);
+      out.push({ c, ar: +(f.w / f.h).toFixed(3), w: Math.round(f.w) });
     }
-    await clear();
-  }
+    return { before: Math.round(before.w), out };
+  });
+  ok(resized.out.every((r) => near(r.ar, 1, 0.005)),
+     `resizing from every corner keeps the square square -> `
+     + `${resized.out.map((r) => `${r.c} ${r.ar}`).join(', ')}`);
+  ok(resized.out.some((r) => r.w !== resized.before),
+     `and the size really changes -> ${resized.before} then ${resized.out.map((r) => r.w).join(', ')}`);
+
+  /* ---- zoom and pan work on the photo, not the frame ---- */
+
+  const panned = await page.evaluate(async () => {
+    const before = window.__card.supportFrame();
+    const p = window.__card.panSupport(60, 40);
+    const after = window.__card.supportFrame();
+    return { moved: before.x0 !== after.x0 || before.y0 !== after.y0, pan: p };
+  });
+  ok(!panned.moved && panned.pan && (panned.pan.panX !== 0 || panned.pan.panY !== 0),
+     `panning moves the photograph inside the frame and not the frame -> `
+     + `pan ${panned.pan.panX.toFixed(3)}, ${panned.pan.panY.toFixed(3)}`);
+
+  /* ---- the photo is cropped, never stretched ---- */
+
+  const aspect = await page.evaluate(async () => {
+    const f = await window.T.put('square', 1200, 600);     // 2:1 in a 1:1 frame
+    const g = document.getElementById('canvas').getContext('2d');
+    const W = Math.round(f.w), H = Math.round(f.h);
+    const d = g.getImageData(Math.round(f.x0), Math.round(f.y0), W, H);
+    const mark = (x, y) => {
+      const i = (y * W + x) * 4;
+      return d.data[i] > 110 && d.data[i] < 180 && d.data[i + 1] > 180
+          && d.data[i + 2] > 130 && d.data[i + 2] < 210;
+    };
+    let mw = 0;
+    for (let x = 0; x < W; x++) if (mark(x, 2)) mw++;
+    return { mw, quarter: Math.round(W / 4) };
+  });
+  ok(aspect.mw < aspect.quarter,
+     `a 2:1 photograph in a 1:1 frame is cropped, not squashed: its corner mark runs `
+     + `off the side -> ${aspect.mw}px of a possible ${aspect.quarter}`);
 
   /* ---- the lockup is never covered ---- */
 
-  await setStyle('headline');
-  f = await put({ shape: 'rect', band: 'bottom', h: 900 }, 1200, 600);
-  const logoClear = await page.evaluate((r) => {
+  const onLogo = await page.evaluate(() => {
+    window.__card.setSupportShape('vertical');
+    window.__card.moveSupport(300, 1500);
     const g = document.getElementById('canvas').getContext('2d');
-    // the lockup's own band, 1417..1451 on this card
     const d = g.getImageData(0, 1417, 1200, 34).data;
     let photo = 0;
     for (let i = 0; i < d.length; i += 4) {
-      // the test photograph's green, which must not reach down here
       if (d[i] < 60 && d[i + 1] > 90 && d[i + 1] < 160 && d[i + 2] < 90) photo++;
     }
-    return { photo, frameFoot: r.y1 };
-  }, f);
-  ok(logoClear.photo === 0,
-     `even at its largest a frame never reaches the lockup -> ${logoClear.photo} photo `
-     + `pixels in the lockup's band, frame foot at ${Math.round(logoClear.frameFoot)}`);
-
-  /* ---- dragging is held inside the safe area ---- */
-
-  const dragged = await page.evaluate(() => {
-    const out = [];
-    for (const dx of [-4000, 4000]) out.push(window.__card.dragSupport(dx));
-    return out;
+    return { photo, y1: Math.round(window.__card.supportFrame().y1) };
   });
-  ok(dragged.every((d) => d.x0 >= geom.IMAGE_EDGE - 0.5 && d.x1 <= 1200 - geom.IMAGE_EDGE + 0.5),
-     `dragged far past either edge, the whole frame stays inside the margins -> `
-     + `${dragged.map((d) => `${Math.round(d.x0)}..${Math.round(d.x1)}`).join(' and ')}`);
+  ok(onLogo.photo === 0,
+     `dragged onto the lockup it stops clear of it -> ${onLogo.photo} photo pixels in the `
+     + `lockup's band, frame foot at ${onLogo.y1}`);
 
-  /* ---- the photograph inside is never stretched ---- */
+  /* ---- quote and text cards keep their own boundaries ---- */
 
-  const aspect = await page.evaluate(async () => {
-    // A rectangular frame keeps the PHOTOGRAPH's own aspect, which is what
-    // the references do -- their three top photos are 1.33, 0.84 and 1.00,
-    // each its own picture's shape. So a 2:1 photograph gets a 2:1 frame and
-    // fills it exactly, and its corner mark -- a quarter of the source in
-    // each direction -- must still measure a quarter in each direction. A
-    // stretch would show up as one of the two being wrong.
-    const f = await window.T.put({ shape: 'rect', band: 'top', h: 400 },
-                                 window.T.photo(1200, 600));
-    const g = document.getElementById('canvas').getContext('2d');
-    const W = Math.round(f.w), H = Math.round(f.h);
-    const d = g.getImageData(Math.round(f.x0), Math.round(f.y0), W, H);
-    const mark = (x, y) => {
-      const i = (y * W + x) * 4;
-      return d.data[i] > 110 && d.data[i] < 180
-          && d.data[i + 1] > 180 && d.data[i + 2] > 130 && d.data[i + 2] < 210;
-    };
-    let mw = 0, mh = 0;
-    for (let x = 0; x < W; x++) if (mark(x, 2)) mw++;
-    for (let y = 0; y < H; y++) if (mark(2, y)) mh++;
-    return { mw, mh, w: W, h: H, ar: +(W / H).toFixed(2) };
+  for (const style of ['quote', 'text']) {
+    await setStyle(style);
+    await page.evaluate(() => window.__card.clearSupportImage());
+    const fr = await put('square', 900, 900);
+    if (fr) {
+      const n = await page.evaluate((r) => window.T.inkIn(r, 2), fr);
+      ok(n === 0, `${style} card: no type ink inside the frame -> ${n} pixels`);
+    } else {
+      ok(await page.evaluate(() => window.__card.supportHomeless()),
+         `${style} card: with no room the image is held rather than placed badly`);
+    }
+  }
+
+  /* ---- held when nothing fits, placed when room appears ---- */
+
+  const held = await page.evaluate(async () => {
+    window.__carousel.setStyle('text');
+    await new Promise((r) => setTimeout(r, 450));
+    await window.T.put('horizontal', 1200, 900);
+    const a = { placed: window.__card.supportPlaced(),
+                note: document.getElementById('sizeNote').textContent.trim() };
+    const st = window.__card.getState();
+    st.text = { ...st.text, body: '<div>One short line of body copy.</div>' };
+    window.__card.setState(st);
+    await new Promise((r) => setTimeout(r, 600));
+    return { a, b: { placed: window.__card.supportPlaced(),
+                     note: document.getElementById('sizeNote').textContent.trim() } };
   });
-  ok(near(aspect.ar, 2, 0.05),
-     `a rectangular frame takes the photograph's own aspect -> ${aspect.w}x${aspect.h}, `
-     + `${aspect.ar}:1 for a 2:1 picture`);
-  ok(near(aspect.mw, aspect.w / 4, 3) && near(aspect.mh, aspect.h / 4, 3),
-     `and the picture is drawn in it unstretched: its corner mark is still a quarter `
-     + `in each direction -> ${aspect.mw}/${Math.round(aspect.w / 4)} across, `
-     + `${aspect.mh}/${Math.round(aspect.h / 4)} down`);
+  ok(held.a.placed === false && /No room/.test(held.a.note),
+     `a Text card with no room holds the photograph and says so -> "${held.a.note}"`);
+  ok(held.b.placed === true && held.b.note === '',
+     'and places it by itself the moment the copy is shortened');
 
-  // and in a frame of a DIFFERENT aspect it is cropped rather than squashed
-  const cropped = await page.evaluate(async () => {
-    const f = await window.T.put({ shape: 'square', band: 'top', h: 600 },
-                                 window.T.photo(1200, 600));
-    const g = document.getElementById('canvas').getContext('2d');
-    const W = Math.round(f.w), H = Math.round(f.h);
-    const d = g.getImageData(Math.round(f.x0), Math.round(f.y0), W, H);
-    const mark = (x, y) => {
-      const i = (y * W + x) * 4;
-      return d.data[i] > 110 && d.data[i] < 180
-          && d.data[i + 1] > 180 && d.data[i + 2] > 130 && d.data[i + 2] < 210;
-    };
-    let mh = 0;
-    for (let y = 0; y < H; y++) if (mark(2, y)) mh++;
-    let mw = 0;
-    for (let x = 0; x < W; x++) if (mark(x, 2)) mw++;
-    return { mw, mh, w: W, h: H };
-  });
-  ok(cropped.w === cropped.h && cropped.mw < cropped.w / 4,
-     `a 2:1 photograph in a 1:1 frame is CROPPED, not squashed: the corner mark runs `
-     + `off the side rather than being squeezed into a quarter -> ${cropped.mw}px of a `
-     + `possible ${Math.round(cropped.w / 4)}`);
-
-  /* ---- shapes ---- */
-
-  const circle = await page.evaluate(async () => {
-    const f = await window.T.put({ shape: 'circle', band: 'bottom', h: 430 },
-                                 window.T.photo(900, 900));
-    const g = document.getElementById('canvas').getContext('2d');
-    const cx = Math.round(f.x0 + f.w / 2), cy = Math.round(f.y0 + f.h / 2);
-    const r = Math.round(f.w / 2);
-    const at = (x, y) => { const d = g.getImageData(x, y, 1, 1).data; return [d[0], d[1], d[2]]; };
-    return { w: f.w, h: f.h, centre: at(cx, cy),
-             // just outside the disc, on its diagonal, must be the card not the photo
-             corner: at(cx + Math.round(r * 0.72), cy + Math.round(r * 0.72)) };
-  });
-  ok(circle.w === circle.h, `a circular frame is 1:1 -> ${circle.w}x${circle.h}`);
-  ok(circle.centre[1] > 90 && circle.centre[0] < 90,
-     `with the photograph inside it -> rgb(${circle.centre})`);
-  ok(!(circle.corner[1] > 90 && circle.corner[0] < 90),
-     `and clipped to the disc, so its corners are not painted -> rgb(${circle.corner})`);
-
-  /* ---- each card keeps its own ---- */
+  /* ---- each card keeps its own, and the export matches ---- */
 
   const perCard = await page.evaluate(async () => {
-    window.__carousel.addCard();
-    await new Promise((r) => setTimeout(r, 400));
     const mine = window.__card.supportState();
     window.__carousel.addCard();
-    await new Promise((r) => setTimeout(r, 400));
+    await new Promise((r) => setTimeout(r, 450));
     const fresh = window.__card.supportState();
     window.__carousel.select(window.__carousel.count() - 2);
-    await new Promise((r) => setTimeout(r, 450));
+    await new Promise((r) => setTimeout(r, 500));
     return { mine: !!mine, fresh: !!fresh, back: !!window.__card.supportState() };
   });
-  ok(perCard.fresh === false,
-     'a new card starts with no supporting image rather than inheriting one');
-  ok(perCard.back === perCard.mine,
-     `and each card keeps its own through a switch in the rail -> `
-     + `${perCard.back ? 'came back' : 'lost'}`);
-
-  /* ---- copy the image squeezes out is reported, never cut silently ---- */
-
-  const squeezed = await page.evaluate(async () => {
-    window.__carousel.setStyle('text');
-    await new Promise((r) => setTimeout(r, 400));
-    const before = document.getElementById('sizeNote').textContent.trim();
-    await window.T.put({ shape: 'circle', band: 'bottom', h: 430, align: 'right' },
-                       window.T.photo(900, 900));
-    const l = window.__card.layout();
-    const after = document.getElementById('sizeNote').textContent.trim();
-    window.__card.clearSupportImage();
-    await new Promise((r) => setTimeout(r, 350));
-    return { before, after, hidden: l.hidden || null,
-             cleared: document.getElementById('sizeNote').textContent.trim() };
-  });
-  ok(squeezed.before === '' && /Shorten text/.test(squeezed.after),
-     `copy the image squeezes out of the card is reported rather than cut silently -> `
-     + `${JSON.stringify(squeezed.hidden)}, note "${squeezed.after}"`);
-  ok(squeezed.cleared === '',
-     'and the warning clears when the image is removed again');
-
-  /* ---- the export is the preview ---- */
+  ok(perCard.fresh === false && perCard.back === perCard.mine,
+     'each card keeps its own image through a switch in the rail');
 
   const exported = await page.evaluate(async () => {
-    await window.T.put({ shape: 'rect', band: 'top', h: 520 }, window.T.photo(1200, 800));
     const url = window.__card.exportURL();
     const img = new Image();
     await new Promise((r) => { img.onload = r; img.src = url; });
@@ -288,9 +328,7 @@ const near = (a, b, t) => Math.abs(a - b) <= t;
     for (let i = 0; i < a.length; i += 4 * 97) worst = Math.max(worst, Math.abs(a[i] - b[i]));
     return worst;
   });
-  ok(exported <= 6,
-     `the exported JPG carries the image, not just the preview -> worst sample `
-     + `${exported} levels apart`);
+  ok(exported <= 6, `the exported JPG is the preview -> worst sample ${exported} levels apart`);
 
   ok(errs.length === 0, 'no js errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
 

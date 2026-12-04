@@ -79,41 +79,6 @@
   // to top, ~74.5 ink to top) corroborates it from the other side.
   const BUBBLE_CLEAR = 40;
 
-  // The SUPPORTING IMAGE: a photograph contained in a band of the card, with
-  // the type set in what is left. Every number is measured off the six
-  // supplied reference cards, which are all 1200x1500 and therefore in
-  // canvas pixels directly:
-  //
-  //   landscape, top     817x613 at y57    margins L192 R191
-  //   portrait, top      610x725 at y64    margins L299 R291
-  //   square, top        830x839 at y81    margins L189 R181
-  //   landscape, bottom 1008x703 at y776   margins L96  R96
-  //   circle, bottom right    430 across   margin  R111
-  //
-  // Two of those decide the geometry. The widest contained photo is 1008,
-  // which is this card's own 1000px content box to within measurement error,
-  // so the frame reuses BOX_W and BOX_LEFT rather than inventing a grid. And
-  // the circular inset is 430 across against the bubble's own 433 -- the two
-  // are the same object at the same size, so a circle here is drawn the way
-  // a bubble is. The side margins differ between references only because
-  // each photo keeps its own aspect and is centred; the one deliberate
-  // margin, on the widest, is 96.
-  //
-  // One consistent inset was asked for, so the card's existing 100 is used on
-  // every side. The references' own top margin runs 57..81, which is tighter;
-  // that is recorded here as what they measured, not as what ships.
-  const IMAGE_EDGE = BOX_LEFT;
-  // Air between the frame and the type. The design's own dek-to-logo air is
-  // ~74.5 ink to top and a bubble is held 40 off any ink; 60 sits between
-  // them, and the references show 70..110 from photo to first baseline.
-  const IMAGE_GAP = 60;
-  const IMAGE_MIN = 240;
-  const IMAGE_MAX_H = 900;
-  // The references run 613..839 tall; the middle of that range.
-  const IMAGE_DEF_H = 675;
-  // A circle's white ring is the bubble's, for the same reason.
-  const IMAGE_RING = 5.5;
-
   // Text composition. The original design is horizontally centred and
   // vertically bottom-anchored to the logo, so the horizontal default IS
   // 'center' -- there is no third horizontal state to have. ('original' is
@@ -505,10 +470,7 @@
   // from the frame and the frame must not then be derived from the type.
   let cardImage = null;
   let imageDrag = null;
-  // Which thing a drag on the frame moves. The frame and the photograph
-  // inside it are independently editable, and this is the choice between
-  // them rather than a modifier key nobody would find.
-  let imageMove = 'frame';
+  let imageSelected = false;
   let selected = -1;      // index of the selected bubble, -1 for none
   let adjusting = false;  // true => a drag pans the photo inside `selected`
   let bubbleDrag = null;
@@ -1047,78 +1009,159 @@
 
   /* ---------- the supporting image ---------- */
 
-  // The frame in canvas pixels, or null. Clamped here rather than at the
-  // controls, so a frame loaded from an older card, or one left too wide by
-  // a shape change, is still legal.
+  // It behaves like a bubble: clicked, dragged and resized on the canvas,
+  // held off the type and the lockup by the same guard rails. The band model
+  // this replaced docked it to an edge and reflowed the copy around it; the
+  // type is fixed now and the IMAGE is what moves, which is why no layout
+  // reads this any more.
+  //
+  // Three aspects, with the starting sizes the brief gives as a fraction of
+  // the 1200 canvas. They are ratios, not fixed sizes: a frame is resized
+  // from its corners and keeps its shape.
+  const IMAGE_SHAPES = {
+    horizontal: { ar: 4 / 3, w: 0.70 * W },     // 840 x 630
+    square: { ar: 1, w: 0.50 * W },             // 600 x 600
+    vertical: { ar: 3 / 4, w: 0.45 * W },       // 540 x 720
+  };
+  const IMAGE_MIN_W = 220;
+  // The insets are the BUBBLE's own, because "behaves like the bubble"
+  // should mean the same numbers: 60 off every card edge so nothing is ever
+  // clipped, and 40 of air between the frame and any ink.
+  const imageEdge = () => BUBBLE_EDGE;
+  const imageClear = () => BUBBLE_CLEAR;
+
   function imageFrame() {
-    if (!cardImage || !cardImage.img) return null;
-    const h = clamp(cardImage.h, IMAGE_MIN, IMAGE_MAX_H);
-    const w = clamp(cardImage.w, IMAGE_MIN, BOX_W);
-    const maxX = Math.max(IMAGE_EDGE, W - IMAGE_EDGE - w);
-    const x = clamp(cardImage.x, IMAGE_EDGE, maxX);
-    const y = cardImage.band === 'top'
-      ? IMAGE_EDGE
-      : logoRect().y0 - IMAGE_GAP - h;
+    if (!cardImage || !cardImage.img || !cardImage.placed) return null;
+    return { x0: cardImage.x, y0: cardImage.y,
+             x1: cardImage.x + cardImage.w, y1: cardImage.y + cardImage.h,
+             w: cardImage.w, h: cardImage.h };
+  }
+
+  // Two rectangles clear of each other, the first inflated by pad. The rect
+  // counterpart of circleClearsRect(), and the only new geometry the move
+  // from a circle to a rectangle needed.
+  function rectsClear(f, r, pad) {
+    return f.x1 <= r.x0 - pad || f.x0 >= r.x1 + pad
+        || f.y1 <= r.y0 - pad || f.y0 >= r.y1 + pad;
+  }
+
+  function frameAt(x, y, w, h) {
     return { x0: x, y0: y, x1: x + w, y1: y + h, w, h };
   }
 
-  // THE BAND. This and the two readers below are the whole integration with
-  // the three layouts: the type is laid out in an area that EXCLUDES the
-  // band, so the image and the copy cannot overlap -- it is a property of the
-  // geometry rather than a collision test that could be defeated. With no
-  // image both readers are the identity, which is what leaves every card
-  // that has none byte-identical.
-  function imageBand() {
-    const f = imageFrame();
-    return f ? { band: cardImage.band, y0: f.y0, y1: f.y1 } : null;
+  // Inside the card's margins. Edges are clamped separately from the keep-out
+  // so a frame pressed against a corner still slides along it.
+  function clampFrame(x, y, w, h) {
+    const e = imageEdge();
+    return { x: clamp(x, e, Math.max(e, W - e - w)),
+             y: clamp(y, e, Math.max(e, H - e - h)) };
   }
 
-  // The highest the type may start.
-  function contentTop(base) {
-    const b = imageBand();
-    return b && b.band === 'top' ? Math.max(base, b.y1 + IMAGE_GAP) : base;
+  function imageLegal(f, ko) {
+    const pad = imageClear();
+    const e = imageEdge();
+    if (f.x0 < e - 0.5 || f.y0 < e - 0.5 || f.x1 > W - e + 0.5 || f.y1 > H - e + 0.5) return false;
+    if (!rectsClear(f, ko.logo, pad)) return false;
+    for (const r of ko.text) if (!rectsClear(f, r, pad)) return false;
+    return true;
   }
 
-  // The lowest ink may reach.
-  function contentFloor(base) {
-    const b = imageBand();
-    return b && b.band === 'bottom' ? Math.min(base, b.y0 - IMAGE_GAP) : base;
+  function imageBlocker(f, ko) {
+    const pad = imageClear();
+    if (!rectsClear(f, ko.logo, pad)) return ko.logo;
+    for (const r of ko.text) if (!rectsClear(f, r, pad)) return r;
+    return null;
   }
 
-  // What the bottom-anchored stacks sit above: the lockup, or the image when
-  // one holds the bottom band. The gap constants are measured to the lockup
-  // and apply unchanged to whichever is higher.
-  function stackAnchor() {
-    return contentFloor(logoRect().y0);
+  // The shortest push that takes the frame out of one inflated rect -- off
+  // each of its four faces, nearest first. The rect form of escapeRect(), and
+  // what makes a blocked drag hug the boundary it is pressed against instead
+  // of jumping to a corner.
+  function escapeFrame(x, y, w, h, rect, pad) {
+    const out = [
+      { x: rect.x0 - pad - w, y },
+      { x: rect.x1 + pad, y },
+      { x, y: rect.y0 - pad - h },
+      { x, y: rect.y1 + pad },
+    ];
+    out.sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y));
+    return out;
+  }
+
+  // Move the frame as close to (x, y) as the guards allow: push it straight
+  // back out of whatever it is touching and repeat, exactly as placeBubble()
+  // does. Returns null when nothing legal is within reach.
+  function placeFrame(x, y, w, h, ko) {
+    let p = clampFrame(x, y, w, h);
+    for (let pass = 0; pass < 12; pass++) {
+      const f = frameAt(p.x, p.y, w, h);
+      const hit = imageBlocker(f, ko);
+      if (!hit) return p;
+      let moved = null;
+      for (const cand of escapeFrame(p.x, p.y, w, h, hit, imageClear())) {
+        const c = clampFrame(cand.x, cand.y, w, h);
+        const cf = frameAt(c.x, c.y, w, h);
+        if (imageBlocker(cf, ko) !== hit) { moved = c; break; }
+      }
+      if (!moved) return null;
+      p = moved;
+    }
+    const f = frameAt(p.x, p.y, w, h);
+    return imageLegal(f, ko) ? p : null;
+  }
+
+  // Somewhere legal for a frame of this size, preferring the room above the
+  // type and then the room below it -- which is where the reference cards put
+  // a photograph. A coarse scan: the frame is large, so a 10px grid is finer
+  // than the eye needs and costs a few hundred tests.
+  function findSpot(w, h, ko) {
+    const e = imageEdge();
+    const best = { above: null, below: null, any: null };
+    const mid = ko.text.length
+      ? ko.text.reduce((a, r) => a + (r.y0 + r.y1) / 2, 0) / ko.text.length
+      : H / 2;
+    for (let y = e; y + h <= H - e; y += 10) {
+      for (let x = e; x + w <= W - e; x += 10) {
+        if (!imageLegal(frameAt(x, y, w, h), ko)) continue;
+        const centred = Math.abs((x + w / 2) - CENTRE_X) < 20;
+        const slot = (y + h / 2) < mid ? 'above' : 'below';
+        if (centred && !best[slot]) best[slot] = { x, y };
+        if (!best.any) best.any = { x, y };
+      }
+    }
+    return best.above || best.below || best.any;
+  }
+
+  function imageKeepOut() {
+    return { logo: logoRect(), text: textBoxes(lastLayout) };
+  }
+
+  // Place a held photograph if there is now room for it. Called on every
+  // render, so a photo that would not fit lands by itself the moment the
+  // copy is shortened.
+  function tryPlace() {
+    if (!cardImage || !cardImage.img || cardImage.placed || !lastLayout) return false;
+    const spot = findSpot(cardImage.w, cardImage.h, imageKeepOut());
+    if (!spot) return false;
+    cardImage.x = spot.x;
+    cardImage.y = spot.y;
+    cardImage.placed = true;
+    syncImageControls();
+    return true;
   }
 
   function drawCardImage() {
     const f = imageFrame();
     if (!f) return;
     ctx.save();
-    if (cardImage.shape === 'circle') {
-      const r = Math.min(f.w, f.h) / 2;
-      const cx = f.x0 + f.w / 2, cy = f.y0 + f.h / 2;
-      // A white disc UNDER the photo, with the photo clipped to the
-      // aperture -- never a stroke over it. Stroking composites the boundary
-      // pixel twice and leaves a grey halo, measured at 61-76 levels below
-      // the background on a dark photograph.
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.arc(cx, cy, r - IMAGE_RING, 0, Math.PI * 2); ctx.clip();
-    } else {
-      ctx.beginPath(); ctx.rect(f.x0, f.y0, f.w, f.h); ctx.clip();
-    }
+    ctx.beginPath();
+    ctx.rect(f.x0, f.y0, f.w, f.h);
+    ctx.clip();
     // The same call the background photo and every bubble make, so the
     // cover-fit, the zoom and the pan clamp are the proven ones and nothing
     // can be stretched: the frame is simply the bbox.
     drawPanelImage(cardImage, { minX: f.x0, maxX: f.x1, minY: f.y0, maxY: f.y1 });
     ctx.restore();
-  }
-
-  function imageHit(x, y) {
-    const f = imageFrame();
-    return !!f && x >= f.x0 && x <= f.x1 && y >= f.y0 && y <= f.y1;
   }
 
   /* ---------- the supporting image's controls ---------- */
@@ -1132,50 +1175,22 @@
     EL_IMG.remove = document.getElementById('imageRemove');
     EL_IMG.opts = document.getElementById('imageOpts');
     EL_IMG.shape = document.getElementById('imageShape');
-    EL_IMG.band = document.getElementById('imageBand');
-    EL_IMG.align = document.getElementById('imageAlign');
-    EL_IMG.move = document.getElementById('imageMove');
-    EL_IMG.size = document.getElementById('imageSize');
     EL_IMG.zoom = document.getElementById('imageZoom');
     return EL_IMG;
   }
 
-  // Where a frame of this width sits for each alignment, and which one the
-  // current x is nearest -- so the buttons show the truth after a drag.
-  function alignX(which, w) {
-    const maxX = Math.max(IMAGE_EDGE, W - IMAGE_EDGE - w);
-    if (which === 'left') return IMAGE_EDGE;
-    if (which === 'right') return maxX;
-    return (W - w) / 2;
-  }
-  function currentAlign() {
-    const f = imageFrame();
-    if (!f) return 'centre';
-    let best = 'centre', d = Infinity;
-    for (const a of ['left', 'centre', 'right']) {
-      const dd = Math.abs(alignX(a, f.w) - f.x0);
-      if (dd < d) { d = dd; best = a; }
-    }
-    return d <= 1 ? best : null;
-  }
-
-  // The frame's width follows the shape: square and circle are 1:1, and a
-  // rectangle keeps the PHOTOGRAPH's own aspect, which is what the
-  // references do -- their three top photos are 1.33, 0.84 and 1.00, each
-  // its own picture's shape. Capped at the content box either way.
-  function fitFrame() {
-    if (!cardImage || !cardImage.img) return;
-    const h = clamp(cardImage.h, IMAGE_MIN, IMAGE_MAX_H);
-    if (cardImage.shape === 'rect') {
-      const img = cardImage.img;
-      const ar = (img.naturalWidth || img.width) / (img.naturalHeight || img.height || 1);
-      let w = h * (ar || 1);
-      if (w > BOX_W) w = BOX_W;
-      cardImage.w = w;
-    } else {
-      cardImage.w = h;
-    }
-    cardImage.h = h;
+  // Re-fit the frame to a shape's aspect ABOUT ITS OWN CENTRE, so the
+  // picture stays where the eye left it when the shape changes. The width is
+  // kept and the height follows, unless that would not fit between the
+  // margins, in which case the height leads instead.
+  function shapeFrame(shape, w) {
+    const spec = IMAGE_SHAPES[shape] || IMAGE_SHAPES.horizontal;
+    const e = imageEdge();
+    let ww = clamp(w || spec.w, IMAGE_MIN_W, W - 2 * e);
+    let hh = ww / spec.ar;
+    const maxH = H - 2 * e;
+    if (hh > maxH) { hh = maxH; ww = hh * spec.ar; }
+    return { w: ww, h: hh };
   }
 
   function syncImageControls() {
@@ -1186,25 +1201,26 @@
     el.remove.hidden = !on;
     el.pick.textContent = on ? 'Replace' : 'Add image';
     if (!on) return;
-    const seg = (group, v) => {
-      for (const b of group.querySelectorAll('button')) {
-        b.classList.toggle('is-on', b.dataset.v === v);
-      }
-    };
-    seg(el.shape, cardImage.shape);
-    seg(el.band, cardImage.band);
-    seg(el.align, currentAlign());
-    seg(el.move, imageMove);
-    el.size.value = String(Math.round(cardImage.h));
+    for (const b of el.shape.querySelectorAll('button')) {
+      b.classList.toggle('is-on', b.dataset.v === cardImage.shape);
+    }
     el.zoom.value = String(cardImage.scaleMultiplier);
   }
 
-  function setCardImage(img) {
-    const h = IMAGE_DEF_H;
-    cardImage = { img, shape: 'rect', band: 'top', x: 0, w: h, h,
-                  scaleMultiplier: 1, panX: 0, panY: 0 };
-    fitFrame();
-    cardImage.x = alignX('centre', cardImage.w);
+  // Held but unplaced: there is a photograph and nowhere legal for it yet.
+  function imageHomeless() {
+    return !!(cardImage && cardImage.img && !cardImage.placed);
+  }
+
+  function setCardImage(img, shape) {
+    const kind = IMAGE_SHAPES[shape] ? shape : 'horizontal';
+    const keepPan = cardImage && cardImage.img
+      ? { scaleMultiplier: cardImage.scaleMultiplier, panX: cardImage.panX, panY: cardImage.panY }
+      : { scaleMultiplier: 1, panX: 0, panY: 0 };
+    const box = shapeFrame(kind, IMAGE_SHAPES[kind].w);
+    cardImage = { img, shape: kind, x: 0, y: 0, w: box.w, h: box.h,
+                  placed: false, ...keepPan };
+    imageSelected = true;
     syncImageControls();
     render();
   }
@@ -1213,9 +1229,54 @@
     if (!file || !file.type || !file.type.startsWith('image/')) return;
     const url = URL.createObjectURL(file);
     const img = new Image();
-    img.onload = () => { setCardImage(img); URL.revokeObjectURL(url); };
+    img.onload = () => {
+      setCardImage(img, cardImage ? cardImage.shape : 'horizontal');
+      URL.revokeObjectURL(url);
+    };
     img.onerror = () => URL.revokeObjectURL(url);
     img.src = url;
+  }
+
+  function setImageShape(shape) {
+    if (!cardImage) return;
+    const spec = IMAGE_SHAPES[shape];
+    if (!spec) return;
+    const cx = cardImage.x + cardImage.w / 2;
+    const cy = cardImage.y + cardImage.h / 2;
+    cardImage.shape = shape;
+    if (!cardImage.placed) {
+      const box = shapeFrame(shape, spec.w);
+      cardImage.w = box.w; cardImage.h = box.h;
+      syncImageControls();
+      render();
+      return;
+    }
+    // Keep the frame's AREA across a shape change, so the picture carries the
+    // same visual weight rather than growing or shrinking as the shapes are
+    // cycled -- keeping the WIDTH turns an 840 landscape into an 840 square,
+    // which is half as big again and usually has nowhere to go.
+    const area = cardImage.w * cardImage.h;
+    const want = Math.sqrt(area * spec.ar);
+    const ko = imageKeepOut();
+    // Try that size, then smaller, rather than giving up at the first miss.
+    for (let k = 0; k <= 12; k++) {
+      const box = shapeFrame(shape, want * (1 - k * 0.06));
+      if (box.w < IMAGE_MIN_W && k) break;
+      const spot = placeFrame(cx - box.w / 2, cy - box.h / 2, box.w, box.h, ko);
+      if (spot) {
+        cardImage.w = box.w; cardImage.h = box.h;
+        cardImage.x = spot.x; cardImage.y = spot.y;
+        syncImageControls();
+        render();
+        return;
+      }
+    }
+    // Nothing of this shape fits: hold it at the shape's own size and say so.
+    const box = shapeFrame(shape, spec.w);
+    cardImage.w = box.w; cardImage.h = box.h;
+    cardImage.placed = false;
+    syncImageControls();
+    render();
   }
 
   function wireImageControls() {
@@ -1229,32 +1290,13 @@
     });
     el.remove.addEventListener('click', () => {
       cardImage = null;
+      imageSelected = false;
       syncImageControls();
       render();
     });
-    const onSeg = (group, fn) => group.addEventListener('click', (e) => {
+    el.shape.addEventListener('click', (e) => {
       const b = e.target.closest('button');
-      if (!b || !cardImage) return;
-      fn(b.dataset.v);
-      syncImageControls();
-      render();
-    });
-    onSeg(el.shape, (v) => {
-      const keep = currentAlign() || 'centre';
-      cardImage.shape = v;
-      fitFrame();
-      cardImage.x = alignX(keep, cardImage.w);
-    });
-    onSeg(el.band, (v) => { cardImage.band = v; });
-    onSeg(el.align, (v) => { cardImage.x = alignX(v, imageFrame().w); });
-    onSeg(el.move, (v) => { imageMove = v; });
-    el.size.addEventListener('input', () => {
-      if (!cardImage) return;
-      const keep = currentAlign() || 'centre';
-      cardImage.h = parseFloat(el.size.value);
-      fitFrame();
-      cardImage.x = alignX(keep, cardImage.w);
-      render();
+      if (b) setImageShape(b.dataset.v);
     });
     el.zoom.addEventListener('input', () => {
       if (!cardImage) return;
@@ -1262,6 +1304,147 @@
       render();
     });
     syncImageControls();
+  }
+
+  /* ---------- the supporting image on the overlay ---------- */
+
+  // The frame is a node in the SAME SVG layer the bubbles use, which is what
+  // makes it clickable wherever it is: hit-testing belongs to the overlay,
+  // not to the order things were painted in, so the image can never be stuck
+  // behind the type.
+  const CORNERS = ['nw', 'ne', 'se', 'sw'];
+  let imgHit = null;
+  let imgHandles = null;
+
+  function makeImageHit() {
+    const g = document.createElementNS(SVGNS, 'g');
+    const r = document.createElementNS(SVGNS, 'rect');
+    r.setAttribute('class', 'image-hit-rect');
+    g.appendChild(r);
+    g.addEventListener('pointerdown', (e) => onImageDown(null, e));
+    g.addEventListener('pointermove', onImageMove);
+    g.addEventListener('pointerup', onImageUp);
+    g.addEventListener('pointercancel', onImageUp);
+    g.addEventListener('dblclick', (e) => { e.preventDefault(); setAdjust(true); render(); });
+    imgHandles = CORNERS.map((c) => {
+      const h = document.createElementNS(SVGNS, 'rect');
+      h.setAttribute('class', 'image-handle is-' + c);
+      h.dataset.corner = c;
+      h.addEventListener('pointerdown', (e) => onImageDown(c, e));
+      h.addEventListener('pointermove', onImageMove);
+      h.addEventListener('pointerup', onImageUp);
+      h.addEventListener('pointercancel', onImageUp);
+      g.appendChild(h);
+      return h;
+    });
+    return g;
+  }
+
+  const HANDLE = 34;        // the hit size of a corner, in canvas pixels
+
+  function syncImageLayer() {
+    const f = imageFrame();
+    if (!f) {
+      if (imgHit) { imgHit.remove(); imgHit = null; imgHandles = null; }
+      return;
+    }
+    if (!imgHit) { imgHit = makeImageHit(); bubbleLayer.appendChild(imgHit); }
+    let cls = 'image-hit';
+    if (imageSelected) cls += adjusting ? ' is-adj' : ' is-sel';
+    if (imageDrag && imageDrag.blocked) cls += ' is-blocked';
+    if (imgHit.getAttribute('class') !== cls) imgHit.setAttribute('class', cls);
+    const r = imgHit.firstChild;
+    r.setAttribute('x', String(f.x0));
+    r.setAttribute('y', String(f.y0));
+    r.setAttribute('width', String(f.w));
+    r.setAttribute('height', String(f.h));
+    imgHandles.forEach((h, i) => {
+      const c = CORNERS[i];
+      const hx = (c === 'nw' || c === 'sw') ? f.x0 : f.x1;
+      const hy = (c === 'nw' || c === 'ne') ? f.y0 : f.y1;
+      h.setAttribute('x', String(hx - HANDLE / 2));
+      h.setAttribute('y', String(hy - HANDLE / 2));
+      h.setAttribute('width', String(HANDLE));
+      h.setAttribute('height', String(HANDLE));
+    });
+  }
+
+  // Resize about the OPPOSITE corner, keeping the shape's aspect: the width
+  // leads and the height follows it, so a diagonal drag cannot distort the
+  // frame. Refused rather than clamped when the result would not be legal,
+  // which is what stops a corner being dragged through the headline.
+  function resizeFrame(corner, dx, dy, ko) {
+    if (!cardImage || !cardImage.placed) return false;
+    const spec = IMAGE_SHAPES[cardImage.shape] || IMAGE_SHAPES.horizontal;
+    const west = corner === 'nw' || corner === 'sw';
+    const north = corner === 'nw' || corner === 'ne';
+    const ax = west ? cardImage.x + cardImage.w : cardImage.x;   // the anchor
+    const ay = north ? cardImage.y + cardImage.h : cardImage.y;
+    const e = imageEdge();
+    let w = clamp(cardImage.w + (west ? -dx : dx), IMAGE_MIN_W, W - 2 * e);
+    let h = w / spec.ar;
+    if (h > H - 2 * e) { h = H - 2 * e; w = h * spec.ar; }
+    const x = west ? ax - w : ax;
+    const y = north ? ay - h : ay;
+    const f = frameAt(x, y, w, h);
+    if (!imageLegal(f, ko)) return false;
+    cardImage.x = x; cardImage.y = y; cardImage.w = w; cardImage.h = h;
+    return true;
+  }
+
+  function onImageDown(corner, e) {
+    if (picking || !cardImage || !cardImage.placed) return;
+    e.preventDefault();
+    e.stopPropagation();
+    select(-1);                       // one selection on the card at a time
+    imageSelected = true;
+    const p = clientToCanvas(e.clientX, e.clientY);
+    imageDrag = {
+      corner, x0: p.x, y0: p.y,
+      fx: cardImage.x, fy: cardImage.y, fw: cardImage.w, fh: cardImage.h,
+      panX0: cardImage.panX, panY0: cardImage.panY,
+      moved: false, blocked: false,
+      // Shift, or the adjust mode a double-click turns on, pans the
+      // photograph inside the frame instead of moving the frame -- the
+      // bubble's own rule, so the two behave the same way.
+      pan: !corner && (adjusting || e.shiftKey),
+      keepout: imageKeepOut(),
+    };
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch (err) { /* noop */ }
+    render();
+  }
+
+  function onImageMove(e) {
+    if (!imageDrag || !cardImage) return;
+    const p = clientToCanvas(e.clientX, e.clientY);
+    const dx = p.x - imageDrag.x0;
+    const dy = p.y - imageDrag.y0;
+    if (!imageDrag.moved && Math.hypot(dx, dy) < 3) return;
+    imageDrag.moved = true;
+    if (imageDrag.pan) {
+      const f = imageFrame();
+      panBy(cardImage, { minX: f.x0, maxX: f.x1, minY: f.y0, maxY: f.y1 },
+            dx, dy, imageDrag.panX0, imageDrag.panY0);
+    } else if (imageDrag.corner) {
+      cardImage.x = imageDrag.fx; cardImage.y = imageDrag.fy;
+      cardImage.w = imageDrag.fw; cardImage.h = imageDrag.fh;
+      const ok = resizeFrame(imageDrag.corner, dx, dy, imageDrag.keepout);
+      imageDrag.blocked = !ok;
+    } else {
+      const spot = placeFrame(imageDrag.fx + dx, imageDrag.fy + dy,
+                              cardImage.w, cardImage.h, imageDrag.keepout);
+      imageDrag.blocked = !spot;
+      if (spot) { cardImage.x = spot.x; cardImage.y = spot.y; }
+    }
+    render();
+  }
+
+  function onImageUp(e) {
+    if (!imageDrag) return;
+    try { e.currentTarget.releasePointerCapture(e.pointerId); } catch (err) { /* noop */ }
+    imageDrag = null;
+    syncImageControls();
+    render();
   }
 
   /* ---------- image bubbles ---------- */
@@ -2144,13 +2327,13 @@
     if (dekLines.length || (shown.dek && !dekText.trim())) {
       const n = dekLines.length
         || placeholderLines(EDIT.dek, DEK, DEK.size).length;
-      const lastDekBaseline = stackAnchor() - GAP_DEK_LOGO;
+      const lastDekBaseline = logoTop - GAP_DEK_LOGO;
       for (let i = n - 1; i >= 0; i--) {
         dekBaselines[i] = lastDekBaseline - (n - 1 - i) * DEK.size * DEK.leading;
       }
       cursor = dekBaselines[0] - hs.gapDek;
     } else {
-      cursor = stackAnchor() - GAP_DEK_LOGO;
+      cursor = logoTop - GAP_DEK_LOGO;
     }
 
     // An empty headline still reserves its placeholder, so there is always
@@ -2319,7 +2502,7 @@
       const probe = ctx.measureText(headLines[0] || 'H');
       const ascent = probe.actualBoundingBoxAscent || headSize * 0.75;
       for (let i = 0; i < headCount; i++) {
-        headBaselines.push(contentTop(TEXT_TOP) + ascent + i * headSize * hs.leading);
+        headBaselines.push(TEXT_TOP + ascent + i * headSize * hs.leading);
       }
     }
 
@@ -2331,7 +2514,7 @@
         y = headBaselines[headBaselines.length - 1] + GAP_HEAD_BODY;
       } else {
         const probe = ctx.measureText(bodyLines[0] || 'H');
-        y = contentTop(TEXT_TOP) + (probe.actualBoundingBoxAscent || bodySize * 0.75);
+        y = TEXT_TOP + (probe.actualBoundingBoxAscent || bodySize * 0.75);
       }
       bodyLines.forEach((ln, i) => {
         if (i) y += bodySize * BODY.leading + (bodyGaps[i] ? PARA_EXTRA : 0);
@@ -2359,7 +2542,7 @@
       if (!b.visible || !b.baselines.length) continue;
       setStyle(b.st, b.size);
       const descent = ctx.measureText('Hg').actualBoundingBoxDescent || b.size * 0.21;
-      const limit = contentFloor(logoGuard());
+      const limit = logoGuard();
       let clip = b.baselines.length;
       for (let i = 0; i < b.baselines.length; i++) {
         if (b.baselines[i] + descent > limit) { clip = i; break; }
@@ -2377,13 +2560,13 @@
     const descent = lastProbe.actualBoundingBoxDescent || bodySize * 0.21;
     const bottomInk = (bodyBaselines[bodyBaselines.length - 1]
                        ?? headBaselines[headBaselines.length - 1]
-                       ?? contentTop(TEXT_TOP)) + descent;
+                       ?? TEXT_TOP) + descent;
 
     return { size: headSize, bodySize, blocks, headLines, bodyLines, bodyFlags, bodyStarts,
              bodyGaps, headBaselines, bodyBaselines, logoTop, logoH, hidden,
-             top: contentTop(TEXT_TOP), rawTop: contentTop(TEXT_TOP), bottomInk,
-             groupH: bottomInk - contentTop(TEXT_TOP), shiftY: 0,
-             over: bottomInk > contentFloor(logoGuard()) };
+             top: TEXT_TOP, rawTop: TEXT_TOP, bottomInk,
+             groupH: bottomInk - TEXT_TOP, shiftY: 0,
+             over: bottomInk > logoGuard() };
   }
 
   // Both at the panel's sizes while the copy fits. Then the BODY steps down,
@@ -2448,7 +2631,7 @@
 
     // Walk upward from the lockup. `cursor` is where the next block's LAST
     // baseline goes.
-    let cursor = stackAnchor() - GAP_QUOTE_LOGO;
+    let cursor = logoTop - GAP_QUOTE_LOGO;
 
     const stack = (lines, show, st, el, gapAbove) => {
       const baselines = [];
@@ -2543,7 +2726,7 @@
   // fit on the card even there warns rather than being shrunk further, which
   // is the call made when this was specified.
   function chooseQuoteLayout() {
-    const limit = contentTop(placeLimit());
+    const limit = placeLimit();
     const settle = (size, greedy) => {
       if (!typeset) return greedy;
       const q = layoutQuote(size, true);
@@ -2581,7 +2764,7 @@
     const hs = headStyle();
     // A style pinned to one size is never resized: copy that will not fit
     // above the centre warns instead, which is the whole point of pinning it.
-    const limit = contentTop(placeLimit());
+    const limit = placeLimit();
     // Polishing keeps the line count, so it cannot move the chosen size; the
     // winner is re-laid once with it on. If the polished block somehow stops
     // fitting, keep the greedy one rather than ship something clipped.
@@ -2786,6 +2969,10 @@
       ctx.drawImage(logoImg, CENTRE_X - LOGO_WIDTH / 2, l.logoTop, LOGO_WIDTH, l.logoH);
     }
 
+    // A photograph held because nothing would fit lands by itself the moment
+    // the copy leaves room for it.
+    if (!rescuing && tryPlace()) { rescuing = true; render(); rescuing = false; return; }
+
     drawDragHighlight();
     syncEditables(l);
     syncBubbleLayer();
@@ -2879,6 +3066,7 @@
   }
 
   function syncBubbleLayer() {
+    syncImageLayer();
     if (guideGroup.parentNode !== bubbleLayer) bubbleLayer.appendChild(guideGroup);
     guideGroup.textContent = '';
     if (bubbleDrag) {
@@ -3025,6 +3213,23 @@
 
   function reportSize(l) {
     sizeNote.removeAttribute('title');
+    // A photograph with nowhere legal to go is the most actionable thing the
+    // card can say, so it leads. It is HELD rather than placed badly or
+    // shrunk to a sixth of its size, and it lands by itself the moment the
+    // copy leaves room -- so the instruction is the whole message.
+    if (imageHomeless()) {
+      sizeNote.className = 'size-note is-warning';
+      sizeNote.textContent = '';
+      const icon = document.createElement('span');
+      icon.className = 'warn-icon';
+      icon.setAttribute('aria-hidden', 'true');
+      icon.textContent = '⚠';
+      sizeNote.appendChild(icon);
+      sizeNote.appendChild(document.createTextNode('No room for the image — shorten the copy.'));
+      sizeNote.title = 'The image is kept and will be placed as soon as there is space for '
+        + 'it clear of the type and the lockup. Shorten the copy, or choose a smaller shape.';
+      return;
+    }
     // `hidden` as well as `overflow`: the sweep can shrink the body until the
     // ink that REMAINS ends inside the guard while a line has still been
     // dropped, so overflow alone reports nothing and the copy would be cut
@@ -3218,6 +3423,14 @@
 
   // A click anywhere that is not a bubble or its controls drops the
   // selection, so the chrome does not linger over a finished card.
+  // Clicking away finishes editing the image, the way it finishes a bubble.
+  document.addEventListener('pointerdown', (e) => {
+    if (!imageSelected || imageDrag) return;
+    if (e.target.closest && (e.target.closest('.image-hit') || e.target.closest('.ctl-support'))) return;
+    imageSelected = false;
+    render();
+  });
+
   document.addEventListener('pointerdown', (e) => {
     if (selected < 0 || bubbleDrag) return;
     if (e.target.closest && (e.target.closest('.bubble-hit') || e.target.closest('.bubble-group'))) return;
@@ -3902,18 +4115,8 @@
       canvas.setPointerCapture(e.pointerId);
       return;
     }
-    const pt = clientToCanvas(e.clientX, e.clientY);
-    // The supporting image takes the pointer first when it is under it: it
-    // is the contained element, so a drag there is about it rather than
-    // about the backdrop behind it.
-    if (imageHit(pt.x, pt.y)) {
-      imageDrag = { startX: pt.x, startY: pt.y, x: cardImage.x,
-                    panX: cardImage.panX, panY: cardImage.panY };
-      canvas.setPointerCapture(e.pointerId);
-      return;
-    }
     if (!photo || !photo.img) return;
-    const { x, y } = pt;
+    const { x, y } = clientToCanvas(e.clientX, e.clientY);
     dragState = { startX: x, startY: y, startPanX: photo.panX, startPanY: photo.panY };
     canvas.setPointerCapture(e.pointerId);
   });
@@ -3921,24 +4124,6 @@
     if (picking) {
       const { x, y } = clientToCanvas(e.clientX, e.clientY);
       showLoupe(e.clientX, e.clientY, x, y);
-      return;
-    }
-    if (imageDrag && cardImage) {
-      const { x, y } = clientToCanvas(e.clientX, e.clientY);
-      const f = imageFrame();
-      if (imageMove === 'photo') {
-        // Pan the photograph inside the frame. The pan is a fraction OF THE
-        // FRAME, so a drag moves the picture by the distance the pointer
-        // travelled whatever size the frame is.
-        cardImage.panX = (imageDrag.panX * f.w + (x - imageDrag.startX)) / f.w;
-        cardImage.panY = (imageDrag.panY * f.h + (y - imageDrag.startY)) / f.h;
-      } else {
-        // Move the frame. Only across: the band decides its height, so there
-        // is no vertical freedom to give, and the clamp inside imageFrame()
-        // is what keeps the whole frame inside the card's margins.
-        cardImage.x = imageDrag.x + (x - imageDrag.startX);
-      }
-      render();
       return;
     }
     if (!dragState || !photo) return;
@@ -3949,18 +4134,10 @@
   });
   canvas.addEventListener('pointerleave', () => { if (picking) hideLoupe(); });
   function endDrag(e) {
-    if ((dragState || imageDrag) && e && e.pointerId !== undefined) {
+    if (dragState && e && e.pointerId !== undefined) {
       try { canvas.releasePointerCapture(e.pointerId); } catch (err) { /* noop */ }
     }
-    if (imageDrag && cardImage) {
-      // Settle the stored x on the clamped one, so the next drag starts from
-      // where the frame actually is rather than from where it was asked to go.
-      const f = imageFrame();
-      if (f) cardImage.x = f.x0;
-      syncImageControls();
-    }
     dragState = null;
-    imageDrag = null;
   }
   canvas.addEventListener('pointerup', (e) => {
     if (picking) {
@@ -4261,8 +4438,8 @@
 
   function imageState() {
     return cardImage
-      ? { ...panelState(cardImage), shape: cardImage.shape, band: cardImage.band,
-          x: cardImage.x, w: cardImage.w, h: cardImage.h }
+      ? { ...panelState(cardImage), shape: cardImage.shape, placed: !!cardImage.placed,
+          x: cardImage.x, y: cardImage.y, w: cardImage.w, h: cardImage.h }
       : null;
   }
 
@@ -4346,7 +4523,18 @@
     photoLayer = null;
     bubbles[0] = st.bubbles[0] ? { ...st.bubbles[0] } : null;
     bubbles[1] = st.bubbles[1] ? { ...st.bubbles[1] } : null;
+    // A card saved under the band model has no y and names a band instead of
+    // one of the three shapes; it comes back unplaced and finds its own spot
+    // on the next render rather than being dropped.
     cardImage = st.image && st.image.img ? { ...st.image } : null;
+    if (cardImage) {
+      if (!IMAGE_SHAPES[cardImage.shape]) cardImage.shape = 'horizontal';
+      if (typeof cardImage.y !== 'number') cardImage.placed = false;
+      const box = shapeFrame(cardImage.shape, cardImage.w);
+      cardImage.w = box.w;
+      cardImage.h = box.h;
+    }
+    imageSelected = false;
     syncImageControls();
     selected = -1;
     adjusting = false;
@@ -4405,35 +4593,44 @@
             GAP_QUOTE_SOURCE, GAP_SOURCE_CAPTION, GAP_QUOTE_LOGO,
             TEXT_TOP, GAP_HEAD_BODY, PARA_EXTRA, TEXT_LOGO_CLEAR, CARD_BG,
             BUBBLE_D, BUBBLE_R, BUBBLE_RING, BUBBLE_EDGE, BUBBLE_CLEAR, BUBBLE_GAP,
-            IMAGE_EDGE, IMAGE_GAP, IMAGE_MIN, IMAGE_MAX_H, IMAGE_DEF_H, IMAGE_RING },
+            IMAGE_MIN_W },
 
     // The supporting image, for the suite and for anything scripted.
-    setSupportImage: (img, opts) => {
-      setCardImage(img);
-      if (opts) {
-        if (opts.shape) cardImage.shape = opts.shape;
-        if (opts.band) cardImage.band = opts.band;
-        if (opts.h) cardImage.h = opts.h;
-        fitFrame();
-        cardImage.x = alignX(opts.align || 'centre', cardImage.w);
-        if (opts.x !== undefined) cardImage.x = opts.x;
-        syncImageControls();
-        render();
-      }
+    setSupportImage: (img, shape) => {
+      setCardImage(img, shape);
       return imageFrame();
     },
+    setSupportShape: setImageShape,
     supportFrame: () => imageFrame(),
-    supportBand: () => imageBand(),
     supportState: () => imageState(),
-    clearSupportImage: () => { cardImage = null; syncImageControls(); render(); },
-    setSupportMove: (m) => { imageMove = m; syncImageControls(); },
-    dragSupport: (dx) => {
-      if (!cardImage) return null;
-      cardImage.x = imageFrame().x0 + dx;
-      const f = imageFrame();
-      cardImage.x = f.x0;
+    supportPlaced: () => !!(cardImage && cardImage.placed),
+    supportHomeless: imageHomeless,
+    supportSelected: () => imageSelected,
+    selectSupport: (on) => { imageSelected = !!on && !!cardImage; render(); },
+    clearSupportImage: () => {
+      cardImage = null; imageSelected = false; syncImageControls(); render();
+    },
+    // Move the frame to a point, through the same guard rails a drag uses.
+    moveSupport: (x, y) => {
+      if (!cardImage || !cardImage.placed) return null;
+      const spot = placeFrame(x, y, cardImage.w, cardImage.h, imageKeepOut());
+      if (spot) { cardImage.x = spot.x; cardImage.y = spot.y; }
       render();
-      return f;
+      return { frame: imageFrame(), blocked: !spot };
+    },
+    // Resize from a corner, as a handle drag does.
+    resizeSupport: (corner, dx, dy) => {
+      resizeFrame(corner, dx, dy, imageKeepOut());
+      render();
+      return imageFrame();
+    },
+    panSupport: (dx, dy) => {
+      if (!cardImage || !cardImage.placed) return null;
+      const f = imageFrame();
+      panBy(cardImage, { minX: f.x0, maxX: f.x1, minY: f.y0, maxY: f.y1 },
+            dx, dy, cardImage.panX, cardImage.panY);
+      render();
+      return { panX: cardImage.panX, panY: cardImage.panY };
     },
     // Bubbles. addBubble resolves after decode and render, because a file
     // dialog cannot be driven headlessly.
