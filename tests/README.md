@@ -93,6 +93,14 @@ BASE=http://localhost:9000 node tests/card-delete.js
   tile's four corners), the slot preview showing the pixels its tile shows,
   the hover wash appearing and clearing, and the export at 1200x1500
   matching the preview.
+- **`food-typeset.js`** — the headline card's editorial line breaking: a
+  stranded last word and a sliver last line each rewrapped at the same line
+  count, size and copy, four good rags left byte-identical beside them, no
+  word marooned mid-block, Enter moving a word to the next line and the pass
+  never moving it back, the space absorbed and restored, alignment held on
+  both settings measured off the canvas, the caret landing either side of a
+  break, the break surviving a round trip through the carousel and reaching
+  the exported JPG, and Enter refusing to make an empty line.
 - **`cooking-club.js`** — the workspace: it opens on a provisional card and
   commits on the first edit as the Builder does, Headline and Recipe cards
   live in one project each keeping its own content, duplicate inserts an

@@ -113,21 +113,79 @@
   const core = window.FoodCore.create(ctx);
   const { setFont, setStyle, measureLine, faceBand, lineInk, metrics,
           baseSpace, wordAdvance, wordSpacingPx,
-          breakOps, sliceLines, breakLongWord, wrap, drawCorner,
+          breakOps, sliceLines, breakLongWord, wrap, wrapBalanced, drawCorner,
           photoAngle, panelImageMetrics, drawPanelImage, drawArrow, arrowBox } = core;
   window.FoodCore.onLogoReady(() => render());
 
   /* ---------- the editable overlay: ported ---------- */
 
-  // The editable's own characters, verbatim. The only transformation is
-  // mapping the injected line-break newlines back to the single space each
-  // one replaced -- length-preserving, so this is exactly what was typed.
-  function blockText(el) {
-    return (el.textContent || '').replace(/\n/g, ' ');
+  // THE MODEL. `clean` is the writer's own characters: a newline in it is a
+  // HARD break, one they typed, and there are no soft breaks in it at all.
+  // `display` is what the overlay actually holds -- the same string with the
+  // canvas's chosen soft breaks swapped in for spaces, which is
+  // LENGTH-PRESERVING and so leaves every caret offset in this file 1:1.
+  //
+  // The two cannot be told apart by looking at the overlay: both kinds of
+  // break are a newline, because a newline is the only character CSS breaks
+  // on (U+2028 and U+2029 were measured in Chromium and render nothing).
+  // Keeping the clean text as the model is what makes the distinction, and
+  // it is why `blockText()` no longer maps every newline back to a space.
+  let clean = '';
+  let display = '';
+
+  // The ONE place the overlay's text is assigned, so `display` can never
+  // drift from what is on screen.
+  function writeDisplay(text) {
+    EDIT.headline.textContent = text;
+    display = text;
   }
 
-  function readEditable(el) {
-    return blockText(el).replace(/\s+/g, ' ').trim();
+  // Set the model and let the next render push it to the overlay. Every
+  // programmatic rewrite -- the punctuation tidy, the proofreader's Accept,
+  // loading a card -- goes through here.
+  function setClean(text) {
+    clean = String(text == null ? '' : text);
+    writeDisplay(clean);
+  }
+
+  // The template copy the page ships with is the first model.
+  clean = display = EDIT.headline.textContent || '';
+
+  // The writer edited the overlay, so the model has to follow. The edit is
+  // recovered as a splice -- longest common prefix, longest common suffix --
+  // and applied to the model at the same offsets, which works because
+  // `display` and `clean` are the same length.
+  //
+  // The subtle cases come out right by construction. Backspacing at the
+  // start of a SOFT-wrapped line deletes a newline from the display and so a
+  // space from the model, joining the two words; doing it at the start of a
+  // HARD break deletes the newline from both, taking the break out. Typing,
+  // selection-replace, paste and undo are all just splices too.
+  function syncModel() {
+    const now = EDIT.headline.textContent || '';
+    if (now === display) return;
+    if (clean.length !== display.length) {       // should be impossible
+      clean = now.replace(/\n/g, ' ');
+      display = now;
+      return;
+    }
+    const max = Math.min(display.length, now.length);
+    let p = 0;
+    while (p < max && display[p] === now[p]) p++;
+    let q = 0;
+    while (q < max - p && display[display.length - 1 - q] === now[now.length - 1 - q]) q++;
+    clean = clean.slice(0, p) + now.slice(p, now.length - q) + clean.slice(clean.length - q);
+    display = now;
+  }
+
+  // The card's text. Hard breaks survive in it; soft ones were never in it.
+  function blockText() {
+    return clean;
+  }
+
+  // Collapses runs of SPACES, never newlines -- a hard break is content.
+  function readEditable() {
+    return blockText().replace(/[^\S\n]+/g, ' ').replace(/ *\n */g, '\n').trim();
   }
 
   function smartText(t) {
@@ -152,6 +210,32 @@
     r.selectNodeContents(el);
     r.setEnd(sel.getRangeAt(0).endContainer, sel.getRangeAt(0).endOffset);
     return r.toString().length;
+  }
+
+  // The selection as offsets into the overlay's text, which are offsets into
+  // the model too: the two are the same length.
+  function selectionOffsets(el) {
+    const sel = window.getSelection();
+    if (!sel || !sel.rangeCount || !el.contains(sel.anchorNode)) return null;
+    const r = sel.getRangeAt(0);
+    const a = document.createRange();
+    a.selectNodeContents(el);
+    a.setEnd(r.startContainer, r.startOffset);
+    const b = document.createRange();
+    b.selectNodeContents(el);
+    b.setEnd(r.endContainer, r.endOffset);
+    return { start: a.toString().length, end: b.toString().length };
+  }
+
+  // Replace a span of the MODEL and put the caret where the edit left it.
+  // Every structural edit the writer makes that is not plain typing -- a
+  // manual break, a paste -- goes through here, so there is one path and the
+  // model can never fall out of step with the overlay.
+  function replaceRange(start, end, text, caret) {
+    const cur = blockText();
+    setClean(cur.slice(0, start) + text + cur.slice(end));
+    if (document.activeElement === el) setCaretOffset(el, caret);
+    render();
   }
 
   function setCaretOffset(el, offset) {
@@ -180,7 +264,7 @@
     }
     const focused = document.activeElement === el;
     const off = focused ? caretOffset(el) : null;
-    el.textContent = wanted;
+    writeDisplay(wanted);
     if (focused && off !== null) setCaretOffset(el, off);
   }
 
@@ -471,13 +555,13 @@
     const textLeft = SAFE + padX;
     const textW = W - 2 * SAFE - 2 * padX;
 
-    const text = blockText(EDIT.headline);
-    let lines = wrap(text, st, size, textW);
+    const text = blockText();
+    let lines = wrapBalanced(text, st, size, textW);
     let blank = false;
     if (!lines.length || !text.trim()) {
       // An empty headline still reserves its placeholder, so there is always
       // a white box to click.
-      lines = wrap(PLACEHOLDER, st, size, textW);
+      lines = wrapBalanced(PLACEHOLDER, st, size, textW);
       blank = true;
     }
 
@@ -691,21 +775,77 @@
   el.addEventListener('focus', () => stage.classList.add('is-editing'));
   el.addEventListener('blur', () => {
     stage.classList.remove('is-editing');
-    const tidy = smartText(readEditable(el));
-    if (blockText(el).trim() !== '' && el.textContent.replace(/\n/g, ' ') !== tidy) {
-      el.textContent = tidy;
-    }
+    const tidy = smartText(readEditable());
+    if (blockText().trim() !== '' && blockText() !== tidy) setClean(tidy);
     render();
   });
-  el.addEventListener('input', () => render());
+  el.addEventListener('input', () => { syncModel(); render(); });
+  // A paste keeps the breaks it carries: a run of newlines is ONE hard
+  // break, every other run of whitespace is a single space. The pieces go in
+  // through the same two primitives the Enter key uses, because
+  // execCommand('insertText') with a newline in it does not insert a newline
+  // at all -- measured, Chrome builds a DIV instead and the break never
+  // reaches textContent.
   el.addEventListener('paste', (e) => {
     e.preventDefault();
     const raw = (e.clipboardData || window.clipboardData).getData('text');
-    document.execCommand('insertText', false, smartText(raw.replace(/\s+/g, ' ')));
+    const text = smartText(String(raw)
+      .replace(/[^\S\n]*\n[\s]*/g, '\n')   // a run of newlines is ONE break
+      .replace(/[^\S\n]+/g, ' ')            // every other run is one space
+      .replace(/^\n+|\n+$/g, ''));          // never a break at either end
+    const at = selectionOffsets(el);
+    if (!at) return;
+    replaceRange(at.start, at.end, text, at.start + text.length);
   });
-  // One line of display copy: the canvas chooses the breaks, so a newline
-  // typed here would be a break it never chose.
-  el.addEventListener('keydown', (e) => { if (e.key === 'Enter') e.preventDefault(); });
+
+  // Enter is a MANUAL line break: the writer puts a word on the next line
+  // themselves, and the pass above never moves that break. It is refused
+  // where it would only make an empty line -- at the start of the copy, at
+  // the start of a line that already begins one, or on an empty headline --
+  // which is what keeps a blank white box off the card however hard the key
+  // is hit.
+  // Taking a manual break out RESTORES the space it stood in for, which is
+  // the exact inverse of putting one in. Without this, breaking between two
+  // words and changing your mind would run them together -- the space was
+  // absorbed by the break and deleting the newline alone would not bring it
+  // back. Only a hard break is touched: a soft one is not in the model, so
+  // these keys fall through to the browser and behave as they always have.
+  el.addEventListener('keydown', (e) => {
+    if (e.key !== 'Backspace' && e.key !== 'Delete') return;
+    const at = selectionOffsets(el);
+    if (!at || at.start !== at.end) return;              // a selection: ordinary delete
+    const cur = blockText();
+    if (e.key === 'Backspace' && cur[at.start - 1] === '\n') {
+      e.preventDefault();
+      replaceRange(at.start - 1, at.start, ' ', at.start);
+    } else if (e.key === 'Delete' && cur[at.start] === '\n') {
+      e.preventDefault();
+      replaceRange(at.start, at.start + 1, ' ', at.start);
+    }
+  });
+
+  el.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    const at = selectionOffsets(el);
+    if (!at) return;
+    const cur = blockText();
+    const before = cur.slice(0, at.start);
+    const after = cur.slice(at.end);
+    // Nothing to move: no copy, nothing either side, or a break already here.
+    if (!before.trim() || !after.trim()) return;
+    if (before.endsWith('\n') || after.startsWith('\n')) return;
+    // The break REPLACES the space it is standing in for, the way a soft
+    // break does -- otherwise the line keeps a trailing space, and on this
+    // card the white box is sized to the measured line, so the space would
+    // be visible as a wider box. Mid-word there is no space to absorb and
+    // the break is simply inserted.
+    const eatBefore = at.start === at.end && before.endsWith(' ');
+    const eatAfter = !eatBefore && at.start === at.end && after.startsWith(' ');
+    const s0 = eatBefore ? at.start - 1 : at.start;
+    const e0 = eatAfter ? at.end + 1 : at.end;
+    replaceRange(s0, e0, '\n', s0 + 1);
+  });
 
   /* ---------- controls ---------- */
 
@@ -899,8 +1039,8 @@
   }
 
   function proofReplace(start, end, text) {
-    const cur = blockText(el);
-    el.textContent = cur.slice(0, start) + text + cur.slice(end);
+    const cur = blockText();
+    setClean(cur.slice(0, start) + text + cur.slice(end));
     if (document.activeElement === el) setCaretOffset(el, start + text.length);
     render();
   }
@@ -921,9 +1061,9 @@
 
   downloadBtn.addEventListener('click', () => {
     // Nothing leaves this tool with straight punctuation in it.
-    const tidy = smartText(readEditable(el));
-    if (blockText(el).trim() !== '' && el.textContent.replace(/\n/g, ' ') !== tidy) {
-      el.textContent = tidy;
+    const tidy = smartText(readEditable());
+    if (blockText().trim() !== '' && blockText() !== tidy) {
+      setClean(tidy);
       render();
     }
     window.FoodCore.saveJPEG(canvas, filenameInput.value, 'cooking-club');
@@ -955,7 +1095,7 @@
     if (!st) return;
     cardStyle = (st.cardStyle === 'recipe' || st.cardStyle === 'cover')
       ? st.cardStyle : 'headline';
-    el.textContent = st.headline || '';
+    setClean(st.headline || '');
     Object.assign(align, st.align || {});
     Object.assign(rating, st.rating || {});
     Object.assign(arrow, st.arrow || {});
@@ -1046,7 +1186,7 @@
       syncArrowEnabled();
       render();
     },
-    setHeadline: (t) => { el.textContent = t; render(); },
+    setHeadline: (t) => { setClean(t); render(); },
     headline: () => blockText(el),
     rotation: () => (photo ? { quarter: photo.quarter || 0, fine: photo.fine || 0 } : null),
     setRotation: (patch) => {

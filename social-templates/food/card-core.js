@@ -104,6 +104,88 @@ window.FoodCore = (() => {
     return b.x + b.y < TRI;
   }
 
+  /* ---------- the editorial break pass ---------- */
+
+  // PORTED from the Carousel Builder, mechanism and comments intact. The two
+  // engines deliberately do not share a file -- the Social Card carries
+  // byte-exact hashes -- so this is the duplication that buys Food the proven
+  // behaviour instead of a second set of the same bugs. The one change the
+  // port needed: the Social Card hard-codes its measure as BOX_W, and here it
+  // arrives as an argument, because the headline's measure moves with the
+  // size sweep.
+  //
+  // Greedy wrapping -- take as many words as fit -- is what strands widows.
+  // This pass is GATED: it does nothing unless the greedy result has a real
+  // fault, because an over-eager engine is worse than none. Wholesale
+  // rebalancing was measured and rejected: minimising line-length variance
+  // turned a clean descending rag (984/861/638) into a zigzag (720/954/810).
+  const TYPESET = {
+    // A one-word last line this far under the longest line is a widow.
+    widowFrac: 0.45,
+    // Any last line this far under the longest is an orphan sliver.
+    shortFrac: 0.30,
+    // A single-word line that is NOT the last one reads as stranded when it
+    // is this far under the longest. 0.60 catches "American" (46% of its
+    // longest), "Downtown" (57%) and "Determined" (59%) while sparing
+    // "Transforming" (66%), a long word filling a fair share of the measure.
+    isolatedFrac: 0.60,
+    // "Dramatically uneven": no line may fall below this share of the longest.
+    evenFloor: 0.45,
+    // Enumeration ceiling; hitting it falls back to greedy untouched.
+    maxCandidates: 4000,
+    // Work ceiling, which is a different thing: maxCandidates counts
+    // arrangements that SUCCEED, and on a headline too long to fit almost
+    // none do -- the last line overruns the measure, so the path is dropped
+    // without ever being counted. The walk is exponential in line count
+    // (measured: 1.9M nodes at 9 lines, 11M at 10, 65M at 11, 383M at 12,
+    // the last costing 65s for a single keystroke) so the result cap alone
+    // never fires and typing freezes the page. Counting nodes bounds the
+    // work itself.
+    maxNodes: 20000,
+  };
+
+  // Words that govern what follows, so a line should not end on one. This is
+  // a real editorial convention, not a grammar model: it catches articles,
+  // short prepositions, conjunctions and bare numerals, and cannot recognise
+  // an arbitrary noun phrase.
+  const PHRASE_WORDS = new Set([
+    'a', 'an', 'the', 'of', 'to', 'in', 'at', 'on', 'for', 'and', 'or', 'but',
+    'as', 'by', 'is', 'it', 'with', 'from', 'that', 'into', 'over', 'per',
+  ]);
+  function endsPhrase(word) {
+    const w = String(word).toLowerCase().replace(/[^a-z0-9’']/g, '');
+    return PHRASE_WORDS.has(w) || /^\d+$/.test(w);
+  }
+
+  // Single-word lines stranded in the middle of the block. Looking only at
+  // the last line let the widow fix trade one fault for another: clearing
+  // "Today" produced an isolated "American" at 460px under a 990px line.
+  function isolatedCount(lines, widths) {
+    const longest = Math.max(...widths);
+    if (!longest) return 0;
+    let n = 0;
+    for (let i = 0; i < lines.length - 1; i++) {
+      const n1 = lines[i].trim().split(/\s+/).filter(Boolean).length;
+      if (n1 === 1 && widths[i] < longest * TYPESET.isolatedFrac) n++;
+    }
+    return n;
+  }
+
+  // The fault that justifies rewrapping. A line ending on a function word is
+  // a blemish ranked on below -- never a trigger, or good rags get destroyed.
+  function lineFault(lines, widths) {
+    if (lines.length < 2) return null;
+    const longest = Math.max(...widths);
+    const last = widths[widths.length - 1];
+    if (!longest) return null;
+    const oneWord = lines[lines.length - 1].trim().split(/\s+/).filter(Boolean).length === 1;
+    if (oneWord && last < longest * TYPESET.widowFrac) return 'widow';
+    if (last < longest * TYPESET.shortFrac) return 'short-last';
+    if (isolatedCount(lines, widths)) return 'isolated';
+    return null;
+  }
+
+
   /* ---------- the page around the canvas ---------- */
 
   // The overlay is laid out in canvas pixels and scaled to the displayed size.
@@ -328,6 +410,116 @@ window.FoodCore = (() => {
       return sliceLines(text, breaks);
     }
 
+    /* ---------- balancing, on top of the greedy wrap ---------- */
+
+    // Summed squared shortfall from the longest line: penalises a short line
+    // anywhere, not only at the end.
+    function raggedness(widths, maxWidth) {
+      const longest = Math.max(...widths);
+      return widths.reduce((s, w) => s + ((longest - w) / maxWidth) ** 2, 0);
+    }
+
+    // Every arrangement with the SAME line count whose lines all fit, pruned
+    // on width. Breaks are indices into the raw string, so each candidate's
+    // lines rejoin to exactly the user's characters. The line count is fixed,
+    // which is what makes the chosen font size, the baselines and every gap
+    // impossible to disturb.
+    function breakCandidates(text, count, st, size, maxWidth) {
+      const ops = breakOps(text);
+      if (count - 1 > ops.length) return [];
+      const res = [];
+      const cache = new Map();
+      const width = (a, b) => {
+        const key = a + ':' + b;
+        let v = cache.get(key);
+        if (v === undefined) { v = measureLine(text.slice(a, b), st, size); cache.set(key, v); }
+        return v;
+      };
+      let capped = false;
+      let budget = TYPESET.maxNodes;
+      const walk = (start, left, acc, from) => {
+        if (capped) return;
+        if (--budget < 0 || res.length >= TYPESET.maxCandidates) { capped = true; return; }
+        if (left === 1) {
+          if (start < text.length && width(start, text.length) <= maxWidth) res.push([...acc]);
+          return;
+        }
+        for (let k = from; k < ops.length; k++) {
+          const b = ops[k];
+          if (b <= start) continue;
+          if (width(start, b) > maxWidth) break;   // longer prefixes only get wider
+          walk(b + 1, left - 1, [...acc, b], k + 1);
+        }
+      };
+      walk(0, count, [], 0);
+      if (capped) return null;
+      return res
+        .map((breaks) => {
+          const lines = sliceLines(text, breaks);
+          return { lines, widths: lines.map((l) => measureLine(l, st, size)) };
+        })
+        // A break either side of a whitespace run would leave a blank line.
+        .filter((c) => c.lines.every((l) => l.trim().length));
+    }
+
+    function polishLines(text, lines, st, size, maxWidth) {
+      if (lines.length < 2) return lines;
+      const widths = lines.map((t) => measureLine(t, st, size));
+      if (!lineFault(lines, widths)) return lines;          // already fine
+
+      const cands = breakCandidates(text, lines.length, st, size, maxWidth);
+      if (!cands || !cands.length) return lines;            // hit the cap, or none
+
+      const clean = cands.filter((c) => !lineFault(c.lines, c.widths));
+      if (!clean.length) return lines;                      // no cure; leave it
+
+      // Never trade a widow for dramatic unevenness.
+      const evenness = (c) => Math.min(...c.widths) / Math.max(...c.widths);
+      let pool = clean.filter((c) => evenness(c) >= TYPESET.evenFloor);
+      if (!pool.length) pool = clean;
+
+      // Isolated interior lines first, then phrase grouping, then rag.
+      let best = null, bestKey = null;
+      for (const c of pool) {
+        const phrase = c.lines.slice(0, -1)
+          .filter((l) => endsPhrase(l.trim().split(/\s+/).pop())).length;
+        const key = [isolatedCount(c.lines, c.widths), phrase, raggedness(c.widths, maxWidth)];
+        const better = !bestKey
+          || key[0] < bestKey[0]
+          || (key[0] === bestKey[0] && key[1] < bestKey[1])
+          || (key[0] === bestKey[0] && key[1] === bestKey[1] && key[2] < bestKey[2]);
+        if (better) { best = c; bestKey = key; }
+      }
+      return best ? best.lines : lines;
+    }
+
+    // What every layout should call instead of wrap(). A newline in the text
+    // is a HARD break -- the writer pressed Enter -- and is never moved: the
+    // segments either side are wrapped and balanced on their own, so the
+    // writer's break survives and the rest of the copy is still set properly.
+    //
+    // Splitting first is also what keeps a hard break out of breakOps(), whose
+    // /\s/ matches a newline and would otherwise treat it as an ordinary
+    // opportunity to break -- which is exactly the bug that made Enter
+    // unusable on this card.
+    //
+    // Rejoining the returned lines with newlines gives back a string of the
+    // same LENGTH as `text`, because both the split and sliceLines() consume
+    // the one character they break on. That is the invariant the editing
+    // overlay's caret offsets depend on.
+    function wrapBalanced(text, st, size, maxWidth) {
+      const segs = String(text == null ? '' : text).split('\n');
+      const out = [];
+      for (const seg of segs) {
+        const greedy = wrap(seg, st, size, maxWidth);
+        // An empty segment still contributes its line, or the rejoin would be
+        // shorter than the text and the overlay would fall out of step.
+        if (!greedy.length) { out.push(''); continue; }
+        out.push(...polishLines(seg, greedy, st, size, maxWidth));
+      }
+      return out;
+    }
+
     /* ---------- the corner ---------- */
 
     // A right isosceles triangle flush to the top and left edges, with the
@@ -456,7 +648,8 @@ window.FoodCore = (() => {
     }
     return { setFont, setStyle, measureLine, faceBand, lineInk, metrics,
              baseSpace, wordAdvance, wordSpacingPx,
-             breakOps, sliceLines, breakLongWord, wrap, drawCorner,
+             breakOps, sliceLines, breakLongWord, wrap, wrapBalanced,
+             polishLines, drawCorner,
              photoAngle, panelImageMetrics, drawPanelImage, drawArrow, arrowBox,
              drawLogo };
   }
@@ -464,5 +657,6 @@ window.FoodCore = (() => {
   return { W, H, EXPORT_Q, SANS, CORAL, INK, CAP, PAPER,
            ARROW_W_EM, ARROW_HEAD_W_EM, ARROW_HEAD_H_EM, ARROW_SHAFT_EM,
            LOGO_RATIO, TRI, LOGO_W, LOGO_H, LOGO_DIAG_INK, CORNER_CLEAR,
+           TYPESET, endsPhrase, lineFault, isolatedCount,
            create, onLogoReady, logoReady, hitsCorner, syncScale, saveJPEG, clamp };
 })();

@@ -164,6 +164,20 @@ and the photo panel with its pan and zoom.
   because one function places it. The Cover card is the deliberate
   exception: its lockup is centred in the coral headline tile, which is that
   card's branding block, at the same size.
+- **The headline is typeset, not just wrapped.** A single word stranded on
+  the last line, a last line left as a sliver, or a lone word marooned in the
+  middle of the block are each detected and rewrapped — at the same line
+  count, the same size and the same copy, so nothing else about the
+  composition moves. The pass is **gated**: copy whose rag is already good is
+  left exactly as it fell, because an over-eager engine is worse than none.
+- **Press Enter for a manual break.** The writer can put a word on the next
+  line themselves; the automatic pass never moves that break, and the copy on
+  either side of it is still wrapped and balanced on its own. The break is a
+  real character in the card's text, so it rides in the card's state, lands in
+  the export and survives switching cards. Enter absorbs the space it stands
+  in for and Backspace puts it back, so breaking and unbreaking are exact
+  inverses, and alignment is unaffected either way — both lines share the same
+  left edge, or the same centre axis.
 - **The rating is drawn, not typed.** Five geometric star paths — a font would
   render differently wherever the tool is opened, and a glyph cannot be half
   filled — in the brand coral `#FF503C`, with an empty star outlined in

@@ -742,6 +742,57 @@ so the whole team gets them, rather than in one person's browser.
   at all. What flipped is WHICH compositions are legal: a left-aligned
   headline high on the card is the one that must now move, where a
   right-aligned one was before.
+- The headline card's copy is TYPESET, not merely wrapped, and the pass is
+  PORTED from the Carousel Builder with its mechanism and comments intact --
+  `TYPESET`, `endsPhrase()`, `lineFault()`, `isolatedCount()`,
+  `breakCandidates()` and `polishLines()` now sit in `card-core.js`. The two
+  engines deliberately do not share a file, so this is the duplication that
+  buys Food the proven behaviour rather than the same bugs found twice. The
+  only change the port needed: the Social Card hard-codes its measure as
+  `BOX_W` and here it is an argument, because this headline's measure moves
+  with the size sweep. No threshold was touched.
+  It is GATED and must stay gated: it does nothing unless greedy wrapping
+  left a real fault, which is what leaves the default card's `3769329051`
+  byte-identical and is why wholesale rebalancing was rejected upstream --
+  measured there, minimising line-length variance turned a clean descending
+  rag into a zigzag. The suite pairs every rule with a near-miss it must not
+  touch, for that reason.
+- A MANUAL BREAK is a newline in the card's text, and two measurements decide
+  the whole mechanism. U+2028 and U+2029 render NO line break in Chromium --
+  not under `pre-wrap`, `pre-line`, `pre` or `normal` -- so a sentinel
+  character is not available; only LF breaks. And
+  `execCommand('insertText', '\n')` in a `plaintext-only` contenteditable
+  inserts no newline at all: Chrome builds a DIV, so the element renders the
+  break while `textContent` never sees it and every offset in `app.js` would
+  be wrong. Do not reach for either again.
+- So the CLEAN TEXT is the model. `clean` holds the writer's characters with
+  hard breaks as LF and no soft breaks in it at all; the overlay holds the
+  same string with the canvas's chosen soft breaks swapped in for spaces,
+  which is LENGTH-PRESERVING and so keeps every caret offset 1:1 -- the
+  invariant the whole overlay rests on. Both kinds of break are an LF on
+  screen and cannot be told apart there, which is exactly why the model is
+  kept separately. `writeDisplay()` is the one place the overlay's text is
+  assigned and `syncModel()` the one place the model follows an edit, by
+  prefix/suffix splice. The subtle cases fall out of that rather than being
+  special-cased: backspacing at the start of a SOFT-wrapped line deletes a
+  space from the model and joins the words, and at a HARD break deletes the
+  LF and takes the break out.
+- `wrapBalanced()` splits on LF first and wraps and balances each segment on
+  its own, so a hard break is never moved and the copy either side of it is
+  still set properly. Splitting first is also what keeps a hard break out of
+  `breakOps()`, whose `/\s/` matches a newline and would otherwise treat the
+  writer's break as an ordinary opportunity -- the bug that made Enter
+  unusable here. Rejoining the lines with newlines gives back a string of the
+  same LENGTH, because both the split and `sliceLines()` consume the one
+  character they break on.
+- Enter ABSORBS the space it stands in for and Backspace PUTS IT BACK, so the
+  two are exact inverses. Without the first the line keeps a trailing space,
+  and on this card the white box is sized to the measured line, so the space
+  would show as a wider box; without the second, breaking between two words
+  and changing your mind would run them together. Enter is refused where it
+  would only make an empty line -- at the start, at the end, or beside a
+  break that is already there -- which is what keeps a blank white box off
+  the card however hard the key is hit.
 - The headline card's photograph ROTATES, and the rotation is two numbers on
   the panel -- `quarter` turns from the buttons and `fine` degrees from the
   slider, +/-15 -- never a change to the upload. Nothing is re-encoded, so
