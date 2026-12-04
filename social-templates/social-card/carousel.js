@@ -41,6 +41,11 @@
       st.cardStyle, st.text, st.headKey, st.align, st.ink, st.eyebrowInk, st.logoKey,
       st.shown, st.grad, st.pickedColour, st.filename, panel(st.photo),
       st.bubbles.map((b) => (b ? [panel(b), Math.round(b.cx), Math.round(b.cy)] : null)),
+      // The supporting image, so adding, moving, resizing or reshaping one
+      // commits a provisional card the way any other edit does.
+      st.image ? [panel(st.image), st.image.shape, st.image.at,
+                  Math.round(st.image.x), Math.round(st.image.y),
+                  Math.round(st.image.w)] : null,
     ]);
   }
 

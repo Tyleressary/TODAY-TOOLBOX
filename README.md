@@ -271,10 +271,41 @@ canvas and the same corner, in the brand's cream.
   body, the quote, the source, the caption and the lockup, and inside the
   card's margins; a drag into any of them is pushed back to the nearest legal
   spot. The type never moves to make way.
+- **Move the headline and the picture answers.** Switching Place — Top,
+  Centre, Bottom — or growing the copy into the frame moves the frame, the
+  shortest distance that clears the type and then to whichever side of the
+  card has room. A frame the moved type still clears is left exactly where
+  you put it.
 - **When there is no room it says so** rather than being placed badly or
   shrunk, and it drops into place by itself as soon as the copy is shortened.
 - **Nothing is stretched**: the photo crops to fill its frame, and the export
   is the preview at full quality.
+
+##### On the Text card, it goes *in* the copy
+
+A card that is all copy has nowhere to float a picture — measured, a Text
+card carrying real copy has no legal spot for one at any size worth having —
+so there the image is an editorial block in the content sequence instead.
+
+- **Four kinds of place, one gesture.** Above the body copy, between the
+  headline and the body, between any two paragraphs, or below the final
+  paragraph. Drag the picture and a guide shows the boundary it will land on;
+  let go and the copy reflows around it.
+- **The spacing is automatic** — one line of body copy above and below — and
+  it shrinks with the type, so the rhythm holds at any size.
+- **The type gives first, within its limits.** The body steps down from 65 to
+  52 and the headline from 100 to 85, exactly as it does for long copy. The
+  approved sizes are never passed.
+- **If it still will not fit, the picture waits.** The card says *The content
+  is too long to accommodate an image. Please shorten the text before adding
+  an image.* and places it the moment there is room. No paragraph is removed,
+  no line is clipped, nothing is set below its minimum and nothing reaches
+  the lockup. A move that will not fit hands the picture back to the boundary
+  it was on.
+- **The crop, the zoom, the shape and the caret all survive it.** Resizing,
+  reshaping, panning, replacing and removing work as they do on a floating
+  picture, and a click in the copy under the band still lands on the
+  character under the pointer.
 
 #### Cooking Club Cover
 

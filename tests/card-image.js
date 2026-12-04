@@ -14,6 +14,11 @@ const URL = `${BASE}/social-templates/social-card/index.html`;
 let fails = 0;
 const ok = (c, m) => { console.log((c ? '  PASS  ' : '  FAIL  ') + m); if (!c) fails++; };
 const near = (a, b, t) => Math.abs(a - b) <= t;
+// The words of a warning, without the glyph the icon span carries.
+const words = (s) => String(s).replace(/^\u26a0\s*/, '').trim();
+// The one message the brief specifies, verbatim.
+const TOO_LONG = 'The content is too long to accommodate an image. '
+               + 'Please shorten the text before adding an image.';
 
 (async () => {
   const br = await chromium.launch();
@@ -59,6 +64,22 @@ const near = (a, b, t) => Math.abs(a - b) <= t;
           if ((R > 235 && G > 235 && B > 235) || (R < 90 && G < 95 && B < 105)) n++;
         }
         return n;
+      },
+      // Which rows of a band carry type ink, so a block in the copy can be
+      // shown to sit BETWEEN two paragraphs rather than merely somewhere.
+      inkRows: (y0, y1) => {
+        const g = document.getElementById('canvas').getContext('2d');
+        const h = Math.max(0, Math.round(y1) - Math.round(y0));
+        if (!h) return 0;
+        const d = g.getImageData(0, Math.round(y0), 1200, h).data;
+        let rows = 0;
+        for (let y = 0; y < h; y++) {
+          for (let x = 0; x < 1200; x++) {
+            const i = (y * 1200 + x) * 4;
+            if (d[i] < 90 && d[i + 1] < 95 && d[i + 2] < 105) { rows++; break; }
+          }
+        }
+        return rows;
       },
     };
   });
@@ -148,6 +169,64 @@ const near = (a, b, t) => Math.abs(a - b) <= t;
      `the image moves above AND below the centred copy -> y ${Math.round(bothSides.upY)} `
      + `then y ${Math.round(bothSides.downY)}`);
 
+  /* ---- the type moves, and the picture answers ---- */
+
+  // A frame the moved type still CLEARS is left exactly where it was: a
+  // position the writer chose is not overridden for tidiness.
+  const stays = await page.evaluate(async () => {
+    window.__card.setAlign(null, 'original');
+    await new Promise((r) => setTimeout(r, 250));
+    await window.T.put('square', 900, 900);
+    // Small, and high on the card, so the centred composition still clears it.
+    window.__card.resizeSupport('se', -300, -300);
+    const a = window.__card.moveSupport(170, 60).frame;
+    window.__card.setAlign(null, 'center');
+    await new Promise((r) => setTimeout(r, 350));
+    const b = window.__card.supportFrame();
+    window.__card.setAlign(null, 'original');
+    await new Promise((r) => setTimeout(r, 300));
+    return { a, b, ink: window.T.inkIn(b, 2) };
+  });
+  ok(stays.b && stays.a.x0 === stays.b.x0 && stays.a.y0 === stays.b.y0 && stays.ink === 0,
+     `a frame the moved type still clears is left where the writer put it -> `
+     + `${Math.round(stays.a.x0)},${Math.round(stays.a.y0)} both times`);
+
+  // One the moved type runs into is re-placed, at every placement and in
+  // every shape, with the headline long and short. The claim is the brief's:
+  // the picture never overlaps the headline, whatever the headline does.
+  const answers = await page.evaluate(async () => {
+    const out = [];
+    const long = 'A headline long enough to run to several lines on the card '
+               + 'and take most of the room with it';
+    for (const copy of ['Short headline', long]) {
+      const st = window.__card.getState();
+      st.text = { ...st.text, headline: copy };
+      window.__card.setState(st);
+      await new Promise((r) => setTimeout(r, 350));
+      for (const shape of ['horizontal', 'square', 'vertical']) {
+        await window.T.put(shape, 1200, 900);
+        for (const place of ['original', 'top', 'center']) {
+          window.__card.setAlign(null, place);
+          await new Promise((r) => setTimeout(r, 320));
+          const f = window.__card.supportFrame();
+          out.push({ copy: copy.length, shape, place,
+                     held: window.__card.supportHomeless(),
+                     ink: f ? window.T.inkIn(f, 2) : 0,
+                     y: f ? Math.round(f.y0) : null });
+        }
+      }
+    }
+    window.__card.setAlign(null, 'original');
+    await new Promise((r) => setTimeout(r, 300));
+    return out;
+  });
+  ok(answers.every((r) => r.ink === 0),
+     `the picture never overlaps the headline, at any placement or shape `
+     + `-> ${answers.filter((r) => r.ink).length} of ${answers.length} with ink inside`);
+  ok(answers.every((r) => r.y !== null || r.held),
+     `and where there is no room for it at all it is held rather than left on the type `
+     + `-> ${answers.filter((r) => r.held).length} held of ${answers.length}`);
+
   /* ---- it can never be stuck behind the type ---- */
 
   const hit = await page.evaluate(() => {
@@ -205,7 +284,7 @@ const near = (a, b, t) => Math.abs(a - b) <= t;
     const out = [];
     for (const c of ['nw', 'ne', 'se', 'sw']) {
       const f = window.__card.resizeSupport(c, c === 'nw' || c === 'sw' ? 40 : -40,
-                                            c === 'nw' || c === 'ne' ? 40 : -40);
+                                            c === 'nw' || c === 'ne' ? 40 : -40).frame;
       out.push({ c, ar: +(f.w / f.h).toFixed(3), w: Math.round(f.w) });
     }
     return { before: Math.round(before.w), out };
@@ -275,7 +354,7 @@ const near = (a, b, t) => Math.abs(a - b) <= t;
       const n = await page.evaluate((r) => window.T.inkIn(r, 2), fr);
       ok(n === 0, `${style} card: no type ink inside the frame -> ${n} pixels`);
     } else {
-      ok(await page.evaluate(() => window.__card.supportHomeless()),
+      ok(await page.evaluate(() => window.__card.supportHomeless() || window.__card.supportHeld()),
          `${style} card: with no room the image is held rather than placed badly`);
     }
   }
@@ -295,10 +374,295 @@ const near = (a, b, t) => Math.abs(a - b) <= t;
     return { a, b: { placed: window.__card.supportPlaced(),
                      note: document.getElementById('sizeNote').textContent.trim() } };
   });
-  ok(held.a.placed === false && /No room/.test(held.a.note),
-     `a Text card with no room holds the photograph and says so -> "${held.a.note}"`);
+  ok(held.a.placed === false && words(held.a.note) === TOO_LONG,
+     `a Text card with no room holds the photograph and says so -> "${words(held.a.note)}"`);
   ok(held.b.placed === true && held.b.note === '',
      'and places it by itself the moment the copy is shortened');
+
+  /* ---- the Text card: a block IN the copy, not a float over it ---- */
+
+  // Three short paragraphs under a headline, so every boundary the brief
+  // names is reachable: above the body, between two paragraphs, below the
+  // last. A square at 600 leaves the card room for all four.
+  const BODY3 = '<div>First paragraph of the body copy.</div>'
+              + '<div>Second paragraph, also short.</div>'
+              + '<div>A third and final paragraph.</div>';
+
+  const flowReset = (body) => page.evaluate(async (copy) => {
+    window.__carousel.setStyle('text');
+    await new Promise((r) => setTimeout(r, 450));
+    window.__card.clearSupportImage();
+    const st = window.__card.getState();
+    st.text = { ...st.text, textHead: 'A short headline', body: copy };
+    window.__card.setState(st);
+    await new Promise((r) => setTimeout(r, 450));
+    await window.T.put('square', 900, 900);
+    return { slots: window.__card.supportSlots(), at: window.__card.supportSlot(),
+             frame: window.__card.supportFrame(), held: window.__card.supportHeld() };
+  }, body);
+
+  const start = await flowReset(BODY3);
+  ok(start.slots && start.slots.length === 4
+     && start.slots.every((y, i) => i === 0 || y > start.slots[i - 1]),
+     `three paragraphs offer four boundaries, in order -> `
+     + `${(start.slots || []).map((y) => Math.round(y)).join(', ')}`);
+  ok(start.at === 0 && !!start.frame && !start.held,
+     'a new photograph lands above the body copy -> the lead image');
+
+  // Every insertion point in turn. The claim is not just that the frame
+  // moves: it is that the COPY divides around it -- no ink inside the frame,
+  // and the paragraphs that belong above it are above it.
+  const atEvery = await page.evaluate(async () => {
+    const out = [];
+    for (const k of [0, 1, 2, 3]) {
+      const d = window.__card.dropSupportAt(k);
+      await new Promise((r) => setTimeout(r, 250));
+      const f = window.__card.supportFrame();
+      out.push({ k, at: d.at, moved: d.moved, y: Math.round(f.y0),
+                 ink: window.T.inkIn(f, 2),
+                 // Body ink is everything below the headline's own band.
+                 above: window.T.inkRows(260, f.y0), below: window.T.inkRows(f.y1, 1317) });
+    }
+    return out;
+  });
+  ok(atEvery.every((r) => r.moved && r.at === r.k),
+     `the picture takes every boundary it is dropped on -> ${atEvery.map((r) => r.at).join(', ')}`);
+  ok(atEvery.every((r) => r.ink === 0),
+     `with no type ink inside the frame at any of them -> `
+     + `${atEvery.map((r) => r.ink).join(', ')} pixels`);
+  ok(atEvery.every((r, i) => i === 0 || r.y > atEvery[i - 1].y),
+     `and it sits lower in the copy at each one -> y ${atEvery.map((r) => r.y).join(', ')}`);
+  ok(atEvery[0].above === 0 && atEvery[0].below > 0
+     && atEvery[1].above > 0 && atEvery[1].below > 0
+     && atEvery[2].above > 0 && atEvery[2].below > 0
+     && atEvery[3].above > 0 && atEvery[3].below === 0,
+     `the copy divides around it: above the body none of it is above the frame, `
+     + `between paragraphs there is copy on both sides, below the last there is none under it `
+     + `-> ${atEvery.map((r) => `${r.above}/${r.below}`).join(' ')}`);
+
+  // The invariant the one stylesheet rule exists to keep: the browser's line
+  // boxes are still the canvas's, so a click lands on the glyph under it.
+  const caret = await page.evaluate(async () => {
+    window.__card.dropSupportAt(1);
+    await new Promise((r) => setTimeout(r, 300));
+    const el = document.getElementById('edBody');
+    const marks = [...el.childNodes].map((n) => n.textContent.length);
+    const r = document.createRange();
+    // The first character of the paragraph BELOW the band.
+    const node = el.childNodes[1].firstChild;
+    r.setStart(node, 0); r.setEnd(node, 1);
+    const box = r.getBoundingClientRect();
+    const hit = document.caretRangeFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+    let off = null;
+    if (hit) {
+      // Where that character actually is in the block, so the two can be
+      // compared whatever node the hit test lands in.
+      const pre = document.createRange();
+      pre.setStart(el, 0); pre.setEnd(hit.startContainer, hit.startOffset);
+      off = pre.toString().length;
+    }
+    return { marks, want: marks[0], got: off };
+  });
+  ok(caret.got !== null && Math.abs(caret.got - caret.want) <= 1,
+     `the caret stays on the glyphs under the band -> hit offset ${caret.got} `
+     + `against the character's own ${caret.want}`);
+
+  // The real pointer path, not the scripted one: a drag on the frame itself,
+  // the guide that says where it will land, and the boundary it takes on
+  // release.
+  const pointer = await (async () => {
+    const r = await page.evaluate(() => {
+      const f = window.__card.supportFrame();
+      const c = document.getElementById('canvas').getBoundingClientRect();
+      const slots = window.__card.supportSlots();
+      return { cx: c.left + ((f.x0 + f.w / 2) / 1200) * c.width,
+               cy: c.top + ((f.y0 + f.h / 2) / 1500) * c.height,
+               x: c.left + c.width / 2,
+               lastY: c.top + (slots[slots.length - 1] / 1500) * c.height,
+               last: Math.round(slots[slots.length - 1]), n: slots.length,
+               at: window.__card.supportSlot() };
+    });
+    await page.mouse.move(r.cx, r.cy);
+    await page.mouse.down();
+    await page.mouse.move(r.x, r.lastY, { steps: 8 });
+    const live = await page.evaluate(() => {
+      const g = document.querySelector('.flow-guide');
+      return { guide: !!g, y: g ? Math.round(+g.getAttribute('y1')) : null,
+               cls: document.querySelector('.image-hit').getAttribute('class') };
+    });
+    await page.mouse.up();
+    await page.waitForTimeout(400);
+    return { r, live, after: await page.evaluate(() => ({
+      at: window.__card.supportSlot(),
+      guide: !!document.querySelector('.flow-guide'),
+      frame: !!window.__card.supportFrame() })) };
+  })();
+  ok(pointer.live.guide && pointer.live.y === pointer.r.last
+     && /is-flow/.test(pointer.live.cls),
+     `a drag on the picture draws a guide on the boundary it will land on `
+     + `-> y ${pointer.live.y}`);
+  ok(pointer.after.at === pointer.r.n - 1 && pointer.after.frame
+     && !pointer.after.guide,
+     `and on release it takes that boundary, with the guide gone `
+     + `-> from ${pointer.r.at} to ${pointer.after.at}`);
+
+  // The overlay's own box covers the band -- it has to, or the clickable
+  // area would end short of the copy -- so this is the case where the
+  // picture could be trapped behind the text layer. It is not: the hit node
+  // is in the bubble layer, which is declared above the editables.
+  const underCopy = await page.evaluate(async () => {
+    // Between two paragraphs, which is where the overlay's box reaches over
+    // the band at all.
+    window.__card.dropSupportAt(1);
+    await new Promise((r) => setTimeout(r, 300));
+    const f = window.__card.supportFrame();
+    const c = document.getElementById('canvas').getBoundingClientRect();
+    const el = document.elementFromPoint(
+      c.left + ((f.x0 + f.w / 2) / 1200) * c.width,
+      c.top + ((f.y0 + f.h / 2) / 1500) * c.height);
+    const box = document.getElementById('edBody').getBoundingClientRect();
+    return { tag: el ? el.tagName.toLowerCase() : null,
+             cls: el ? el.getAttribute('class') : null,
+             // The editable really does reach over the frame's middle.
+             overlaps: box.top < c.top + ((f.y0 + f.h / 2) / 1500) * c.height
+                    && box.bottom > c.top + ((f.y0 + f.h / 2) / 1500) * c.height };
+  });
+  ok(underCopy.tag === 'rect' && /image-hit-rect/.test(underCopy.cls || '')
+     && underCopy.overlaps,
+     `on a text card the picture is clicked, not the copy over it -> `
+     + `<${underCopy.tag} class="${underCopy.cls}">`);
+
+  // A move keeps the crop: the frame is a new place in the copy, not a new
+  // photograph.
+  const kept = await page.evaluate(async () => {
+    window.__card.dropSupportAt(0);
+    await new Promise((r) => setTimeout(r, 200));
+    window.__card.panSupport(50, 30);
+    const a = window.__card.supportState();
+    window.__card.dropSupportAt(2);
+    await new Promise((r) => setTimeout(r, 250));
+    const b = window.__card.supportState();
+    return { a, b };
+  });
+  ok(kept.a.panX === kept.b.panX && kept.a.panY === kept.b.panY
+     && kept.a.shape === kept.b.shape && near(kept.a.w, kept.b.w, 0.01)
+     && kept.a.scaleMultiplier === kept.b.scaleMultiplier,
+     `the crop, the zoom and the shape survive the move -> pan ${kept.b.panX.toFixed(3)}, `
+     + `${kept.b.shape} ${Math.round(kept.b.w)}`);
+
+  /* ---- what happens when it will not fit ---- */
+
+  // A boundary the copy leaves no room for, FOUND rather than hard-coded: the
+  // frame is stepped down 10px at a time until it fits above the body but not
+  // between two paragraphs, where the band stands in for a 27px gap rather
+  // than the headline's own 120. Measured at the body's floor the two cost
+  // the frame plus 47 and the frame plus 72, so the window is 25px wide and
+  // two or three steps land in it -- but it is searched for rather than
+  // written down, so the case survives a change in any of those numbers.
+  const refused = await page.evaluate(async (para) => {
+    const tick = () => new Promise((r) => setTimeout(r, 160));
+    const st = window.__card.getState();
+    st.text = { ...st.text, textHead: 'A short headline',
+                body: `<div>${para}</div><div>${para}</div>` };
+    window.__card.setState(st);
+    await new Promise((r) => setTimeout(r, 400));
+    const el = document.getElementById('edBody');
+    for (let k = 0; k < 40; k++) {
+      window.__card.dropSupportAt(0);
+      await tick();
+      if (window.__card.supportFrame()) {
+        const before = el.innerHTML;
+        const w = Math.round(window.__card.supportState().w);
+        const d = window.__card.dropSupportAt(1);
+        await tick();
+        if (!d.moved) {
+          return { w, at: d.at, frame: !!window.__card.supportFrame(), before,
+                   body: el.innerHTML, paras: el.children.length,
+                   note: document.getElementById('sizeNote').textContent,
+                   size: window.__card.layout().bodySize };
+        }
+      }
+      window.__card.resizeSupport('se', -10, -10);
+      await tick();
+    }
+    return null;
+  }, 'A paragraph of body copy that runs to about three lines of the card, '
+   + 'which is enough to leave a picture only one boundary it can sit on. '
+   + 'And one more line of it to be sure.');
+  ok(!!refused,
+     `a boundary with no room for the band exists and is found -> `
+     + `${refused ? `at a ${refused.w}px frame` : 'not found'}`);
+  ok(refused && refused.at === 0 && refused.frame,
+     `a move that will not fit gives the previous boundary back rather than losing it `
+     + `-> still at ${refused && refused.at}, still drawn`);
+  ok(refused && words(refused.note) === TOO_LONG,
+     `and says exactly why -> "${refused && words(refused.note)}"`);
+  ok(refused && refused.body === refused.before && refused.paras === 2,
+     `with every character of the copy untouched and both paragraphs still there`);
+  ok(refused && refused.size >= 52,
+     `and the body no smaller than its floor -> ${refused && refused.size}px`);
+
+  // The whole refusal, on a card carrying the template copy: nothing is
+  // placed, nothing is shrunk past the floor, nothing reaches the lockup.
+  const full = await page.evaluate(async () => {
+    window.__carousel.setStyle('text');
+    await new Promise((r) => setTimeout(r, 450));
+    const st0 = window.__card.getState();
+    await window.T.put('horizontal', 1200, 900);
+    await new Promise((r) => setTimeout(r, 300));
+    const g = document.getElementById('canvas').getContext('2d');
+    const d = g.getImageData(0, 1317, 1200, 183).data;
+    let photo = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i] < 60 && d[i + 1] > 90 && d[i + 1] < 160 && d[i + 2] < 90) photo++;
+    }
+    const l = window.__card.layout();
+    return { held: window.__card.supportHeld(), frame: window.__card.supportFrame(),
+             note: document.getElementById('sizeNote').textContent,
+             body: document.getElementById('edBody').innerHTML === st0.text.body,
+             paras: document.getElementById('edBody').children.length,
+             head: l.size, bodySize: l.bodySize, clipped: !!l.hidden, photo };
+  });
+  ok(full.held && full.frame === null,
+     'a card with no room for a picture does not place one');
+  ok(words(full.note) === TOO_LONG, `and the message is the brief's -> "${words(full.note)}"`);
+  ok(full.body && full.paras >= 2,
+     `with the copy intact, every paragraph of it -> ${full.paras} paragraphs`);
+  ok(full.head >= 85 && full.bodySize >= 52 && !full.clipped,
+     `nothing shrunk past the floor and nothing clipped -> headline ${full.head}, `
+     + `body ${full.bodySize}`);
+  ok(full.photo === 0, `and not a pixel of it in the lockup's zone -> ${full.photo}`);
+
+  // The sizing cascade still runs first: copy that fits only once the body
+  // has stepped down takes the picture at the smaller size rather than
+  // refusing it.
+  const squeezed = await page.evaluate(async () => {
+    const out = [];
+    for (const n of [3, 4, 5, 6]) {
+      const st = window.__card.getState();
+      st.text = { ...st.text, textHead: 'A short headline',
+        body: new Array(n).fill('<div>A paragraph of body copy that runs to about a line.</div>').join('') };
+      window.__card.setState(st);
+      await new Promise((r) => setTimeout(r, 350));
+      if (!window.__card.supportState()) {
+        await window.T.put('square', 900, 900);
+        // A 450 frame, so there is a band of copy either side of the point
+        // where the body has to step down -- the case this is about.
+        window.__card.resizeSupport('se', -150, -150);
+        await new Promise((r) => setTimeout(r, 200));
+      }
+      window.__card.dropSupportAt(0);
+      await new Promise((r) => setTimeout(r, 250));
+      const l = window.__card.layout();
+      out.push({ n, body: l.bodySize, head: l.size, placed: !!window.__card.supportFrame() });
+    }
+    return out;
+  });
+  ok(squeezed.some((r) => r.placed && r.body < 65),
+     `copy that fits only at a smaller body size keeps the picture -> `
+     + squeezed.map((r) => `${r.n}:${r.body}${r.placed ? '' : ' held'}`).join(' '));
+  ok(squeezed.every((r) => r.body >= 52 && r.head >= 85),
+     'and never below the approved minimum');
 
   /* ---- each card keeps its own, and the export matches ---- */
 

@@ -101,17 +101,29 @@ BASE=http://localhost:9000 node tests/card-delete.js
   both settings measured off the canvas, the caret landing either side of a
   break, the break surviving a round trip through the carousel and reaching
   the exported JPG, and Enter refusing to make an empty line.
-- **`card-image.js`** — the supporting image as direct manipulation: the
-  three aspects held exactly through a cycle of shape changes and the area
-  kept across them, a drag into the type reported blocked and pushed to the
-  nearest legal spot, a drag past every edge still inside the margins, the
-  image moved both above and below centred copy, a click selecting it and a
-  click away finishing, four corner handles that resize without distorting,
-  Shift-panning the photo without moving the frame, `elementFromPoint` over
-  the frame landing on its own node (so it can never be stuck behind the
-  type), the lockup never covered, a photo held with a warning when a Text
-  card has no room and placed by itself when the copy shortens, and the
-  export matching the preview.
+- **`card-image.js`** — the supporting image, under both of its models.
+  *Floating*: the three aspects held exactly through a cycle of shape changes
+  and the area kept across them, a drag into the type reported blocked and
+  pushed to the nearest legal spot, a drag past every edge still inside the
+  margins, the image moved both above and below centred copy, a click
+  selecting it and a click away finishing, four corner handles that resize
+  without distorting, Shift-panning the photo without moving the frame,
+  `elementFromPoint` over the frame landing on its own node (so it can never
+  be stuck behind the type), the lockup never covered, and — the fault this
+  was written for — no type ink inside the frame at any of eighteen
+  combinations of placement, shape and headline length, with a frame the
+  moved type still clears left exactly where it was put.
+  *In the copy, on a Text card*: three paragraphs offering four boundaries in
+  order, the picture taking every one it is dropped on with the copy dividing
+  around it (ink on both sides between two paragraphs, none above it above
+  the body, none below it below the last), a `caretRangeFromPoint` hit on the
+  first character under the band landing within one character of itself, the
+  crop and zoom and shape surviving a move, the body stepping down to keep a
+  picture and never below its floor, the brief's exact message when it will
+  not fit, the copy intact and nothing on the lockup, and a refused move
+  handing the picture back to the boundary it was on — the copy length where
+  one boundary fits and another does not being *found* by stepping the frame
+  rather than hard-coded. And the export matching the preview.
 - **`cooking-club.js`** — the workspace: it opens on a provisional card and
   commits on the first edit as the Builder does, Headline and Recipe cards
   live in one project each keeping its own content, duplicate inserts an

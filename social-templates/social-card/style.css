@@ -355,6 +355,20 @@
    card has few enough controls that a row of its own would be a gap. */
 .card-tools .ctl-text-show { order: 11; grid-column: span 15; }
 
+/* The insertion guide: ONE rule across the measure, on the boundary a
+   dragged picture would land on. The accent rather than the bubbles' white,
+   because this marks a place in the COPY and not a keep-out. */
+.flow-guide {
+  stroke: var(--accent);
+  stroke-width: 4;
+  stroke-dasharray: 18 10;
+  vector-effect: non-scaling-stroke;
+}
+
+/* Dashed while a drag is choosing a boundary: the outline is following the
+   hand, and where the picture will actually sit is the guide's line. */
+.image-hit.is-flow .image-hit-rect { stroke-dasharray: 14 10; }
+
 /* In a column the groups read as a list, so they align left rather than
    inheriting the centring the horizontal bar needed. */
 .card-tools .control-group {

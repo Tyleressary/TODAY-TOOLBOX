@@ -621,18 +621,40 @@ so the whole team gets them, rather than in one person's browser.
   `.card-tools .control-group[hidden] { display: none; }`: `.control-group`
   sets `display: flex`, and an author rule outranks the UA's `[hidden]`,
   which is why `.tool-panel[hidden]` carries the same line.
-- The SUPPORTING IMAGE behaves like a BUBBLE: clicked, dragged and resized on
-  the canvas, held off the type and the lockup by the same guard rails. It
-  shipped first as a BAND -- docked to an edge, with the copy reflowing around
-  it -- and that was reversed by request: the type is fixed now and the image
-  is what moves. No layout reads the image at all any more, which is a
-  stronger guarantee than the band's that `a14fcf56d18e9ea3` /
-  `dadee5dc637029f2` cannot move.
+- The SUPPORTING IMAGE is TWO MODELS in one record, and which one is live is
+  the card's own: on a headline or quote card it FLOATS -- clicked, dragged
+  and resized on the canvas, held off the type and the lockup by the bubble's
+  guard rails -- and on a text card it is a BLOCK IN THE COPY, dropped on a
+  paragraph boundary with the copy reflowing below it. `x`, `y` and `placed`
+  are the writer's intent while it floats; in flow they are OUTPUTS of the
+  layout and `at` is the state. `imageInFlow()` is the one predicate that
+  says which, and it is `isText()` and a photograph, nothing more.
+  It shipped first as a BAND -- docked to an edge, with the copy reflowing
+  around it -- then as a float on every style, and the text card's half of
+  that was reversed by request. Measured, the float was never usable there
+  anyway: see the table below.
+  A HEADLINE card's layout still reads nothing about the image, which is
+  what keeps `a14fcf56d18e9ea3` / `dadee5dc637029f2` byte-identical; only
+  `layoutText` takes a band, and only when a text card holds a photograph.
+- THE TYPE MOVES AND THE PICTURE ANSWERS, and that is a RESCUE rather than a
+  rule of its own: `rescueImage(l)` sits beside `rescueBubbles(l)` in
+  `render()`, under the same `rescuing` guard, and it was the whole of the
+  "images overlap headlines" fault -- the frame's keep-out was snapshotted at
+  pointerdown and never consulted again, so changing Place slid the headline
+  under a frame that stayed where it was. A frame the moved type STILL CLEARS
+  is left exactly where the writer put it: a deliberate position is not
+  overridden for tidiness. One the copy has grown into is pushed the shortest
+  distance by `placeFrame()`, then looked for in the room above or below the
+  type by `findSpot()`, and HELD when there is neither. Every one of those is
+  a function that already placed a frame on upload; what was missing was
+  calling them again.
 - Three aspects and nothing else -- `horizontal` 4:3, `square` 1:1,
   `vertical` 3:4 -- starting at 70%, 50% and 45% of the canvas width. They
   are RATIOS, not sizes: a frame is resized from its corners and keeps its
-  shape. The CIRCLE belongs to the bubble, which is still there; this feature
-  does not draw one.
+  shape, capped at the card's width while it floats and at the 1000px MEASURE
+  in flow, where it is a block of the copy and sits in the copy's own column.
+  The CIRCLE belongs to the bubble, which is still there; this feature does
+  not draw one.
 - Switching shape keeps the frame's AREA, not its width, and that is measured
   rather than tidy: keeping the width turns an 840 landscape into an 840
   square, half as big again, which usually has nowhere to go and dropped the
@@ -659,10 +681,10 @@ so the whole team gets them, rather than in one person's browser.
   nearest legal spot by the shortest distance rather than refused. The insets
   are the BUBBLE's own `BUBBLE_EDGE` 60 and `BUBBLE_CLEAR` 40, because
   "behaves like the bubble" should mean the same numbers.
-- A photograph with NOWHERE LEGAL TO GO is HELD, not placed badly and not
-  shrunk: nothing is drawn, `#sizeNote` says there is no room and to shorten
-  the copy, and `tryPlace()` on every render puts it down by itself the
-  moment the copy leaves space. That case is real and measured. Counting
+- A FLOATING photograph with NOWHERE LEGAL TO GO is HELD, not placed badly
+  and not shrunk: nothing is drawn, `#sizeNote` says there is no room and to
+  shorten the copy, and `tryPlace()` on every render puts it down by itself
+  the moment the copy leaves space. That case is real and measured. Counting
   legal positions on a 10px grid at those insets:
 
   | card | horizontal 840x630 | square 600x600 | vertical 540x720 |
@@ -677,7 +699,79 @@ so the whole team gets them, rather than in one person's browser.
   the lockup guard starts at 1317. That is a property of the copy and not of
   the card -- shorten it and 300 to 735 places appear. Do not answer it by
   shrinking the frame (the only gap on a full Text card is about 250x190,
-  which reads as broken) or by moving the type.
+  which reads as broken) or by moving the type. That row of zeros is WHY the
+  text card reflows instead: a picture on the card that is all copy has to
+  make its own room, and the four boundaries below are where it makes it.
+- IN FLOW the boundaries are `0 ... n` for n paragraphs: 0 above the body --
+  under the headline when there is one -- k before paragraph k, and n below
+  the last. The four positions the brief names are that whole range, so
+  nothing else is enumerated anywhere. The frame is centred in the measure or
+  set on its left edge by the card's own Align, so the picture needs no
+  alignment control of its own, and `imageFrame()` returns the drawn rect
+  under either model, which is what lets the overlay, the draw and the suite
+  read one thing.
+- ONE derived number for the air around a picture in flow: `imgGap` is one
+  body line's own PITCH, which is the blank line a writer would type to
+  separate a photograph from the copy -- and because it comes off the body
+  size it shrinks WITH the type when the fitting sweep steps down. That is
+  the brief's "spacing recalculated proportionally" without compressing
+  anything, which this repository never does. The band is
+  `gap + frame + gap` and it REPLACES the gap at the boundary it is dropped
+  on -- `PARA_EXTRA` inside the copy, `GAP_HEAD_BODY` above the body, and
+  nothing at all below the last paragraph, where nothing follows it. So the
+  boundaries cost DIFFERENT amounts, and the difference is measured at the
+  body's floor of 52: over the plain layout the band costs the frame's own
+  height plus **47** above the body, plus **52** below the last paragraph and
+  plus **72** between two. That 25px spread is exactly why a move can be
+  refused where an insertion was not, and `tests/card-image.js` finds the
+  window by stepping the frame 10px at a time rather than hard-coding it.
+- The overlay's gap is ONE STYLESHEET RULE, rewritten in place by
+  `setFlowGap()`, and it must not be an inline style on the paragraph `<div>`:
+  `sanitiseRich()` strips every attribute from a kept element, so the margin
+  would be wiped by the next keystroke and the gap would flicker out from
+  under the caret. Only a boundary INSIDE the copy needs it -- slot 0 is free
+  because the overlay's `top` is derived from the first baseline the canvas
+  has already moved, and the last slot is free because nothing follows it.
+  The value is exactly the extra baseline-to-baseline advance the canvas
+  took, so the browser's line boxes stay the ones the canvas drew; the suite
+  hit-tests the first character of the paragraph below the band and it lands
+  within one character of itself.
+- THE COPY WINS, which is the same rule the bubbles follow. A text card that
+  holds a photograph is swept with the band in the stack; if no pass fits,
+  the copy is laid out exactly as it would be with no photograph at all and
+  the picture is HELD -- never clipped, never drawn over the lockup, and the
+  type never shrunk past its approved minimum to make room for one. Nothing
+  new does that work: `chooseTextLayout()` already walked body 65 to 52 and
+  then the headline 100 to 85, and `logoGuard()` is the limit every pass
+  tests, so the logo's protected zone is structural rather than a check that
+  could be forgotten.
+  With a picture in the flow the sweep's acceptance test also rejects a
+  layout that DROPS A LINE. `over` and `hidden` are not the same question --
+  `hidden` measures every line against `Hg`, which has a descender, where
+  `over` measures the last line's own ink, which often has none -- so a line
+  can be clipped while the ink still clears the guard. Without a picture the
+  test is exactly the one it always was, which is what leaves every existing
+  warning where it was.
+- The refusal is the brief's, word for word, in `#sizeNote`: **The content is
+  too long to accommodate an image. Please shorten the text before adding an
+  image.** It is a paragraph of the PAGE and not of the card, so it can never
+  reach the JPG. An upload with no room is held and inserted by itself the
+  moment the copy leaves space; a MOVE with no room gives the picture its
+  previous boundary back rather than leaving it held, because a placement
+  that worked is not destroyed by one that did not, and `imgRefused` keeps
+  the message up through the repaint that restores it -- the same shape as
+  `textRefused`.
+- SHRINKING is always allowed in flow, whether or not the result fits yet:
+  that is how a writer answers "no room", and a smaller band can only free
+  space. Growing has to earn it, and a shape change searches the same 6%
+  step-down the float does with the LAYOUT as its judge. A held FLOATING
+  frame may be shrunk for the same reason, and a shape change on one now
+  searches downward from the shape's own size rather than parking at it,
+  which is what makes "choose a smaller shape" a real answer rather than
+  advice that lands it back where it was.
+- `signature()` in the workspace adapter had to learn the image: it
+  enumerates fields rather than flattening them, so adding, moving,
+  resizing or reshaping a picture did not commit a provisional card.
 - "Above AND below the copy" is a CENTRED composition's freedom. A default
   headline card is bottom-anchored with the lockup under it, so there is
   genuinely nothing below its copy; the suite sets Place to Centre for that
