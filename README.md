@@ -259,21 +259,45 @@ canvas and the same corner, in the brand's cream.
 - **One or two columns**, chosen by the user, with an 80px gutter and the
   columns balanced by rendered height rather than by count.
 
-#### Supporting images (all three Carousel card types)
+#### Two pictures, two names
 
-- **One Image control, on every card type**, in the shared half of the
-  toolbar with Logo and Align — *Add image*, the three shapes, Zoom and a
-  remove button, and nothing else.
+- **Background image** fills the card and sits behind everything.
+- **Inset image** is a photograph placed within the card, resized, cropped,
+  zoomed and repositioned on its own.
+
+The toolbar uses those two names throughout, on every card type.
+
+#### Inset images (all three Carousel card types)
+
+- **One Inset image control, on every card type**, in the shared half of
+  the toolbar with Logo and Align — *Add image*, the three shapes, Zoom and
+  a remove button, and nothing else.
+- **It belongs to the text composition.** Centred type centres the picture
+  on the card's axis; left-aligned type puts its left edge on the copy's
+  own left edge. Change the alignment and the picture moves with it, at
+  once, keeping its size, crop and zoom. Nobody has to re-centre a
+  photograph by hand, and a resize cannot walk it off the anchor — so a
+  drag moves it up and down, through the space the type leaves.
+- **One set of rules on every card**: the three shapes at 70%, 50% and 45%
+  of the card's width, a 220px minimum, a maximum of the card's own text
+  measure, 60px off every card edge and 40px of air around any ink. The
+  numbers are read off the measure each card already sets its copy in
+  rather than written out per template.
 - **Placed by hand, like a bubble.** Click the photograph to select it, drag
-  it anywhere there is room, resize it from the corners, Shift-drag to move
-  the picture inside its frame. No positioning buttons.
+  it through the space there is for it, resize it from the corners,
+  Shift-drag to move the picture inside its frame. No positioning buttons.
 - **Three shapes**: horizontal 4:3, square 1:1, vertical 3:4, starting at
   70%, 50% and 45% of the card's width. Switching between them keeps the
   frame's area, so the picture holds its visual weight.
 - **It cannot cover anything.** The frame is held clear of the headline, the
-  body, the quote, the source, the caption and the lockup, and inside the
-  card's margins; a drag into any of them is pushed back to the nearest legal
-  spot. The type never moves to make way.
+  body, the quote, the source, the caption, the bubbles and the lockup, and
+  inside the card's margins; a drag into any of them is pushed back to the
+  nearest legal spot. The type never moves to make way.
+- **It fits itself when it arrives.** With centred type there is no room for
+  a full-size picture above or below the copy, so a new one starts at the
+  standard size and steps down until it fits. After that the size is yours:
+  a later change with no room holds the picture and says so rather than
+  resizing it for you.
 - **Move the headline and the picture answers.** Switching Place — Top,
   Centre, Bottom — or growing the copy into the frame moves the frame, the
   shortest distance that clears the type and then to whichever side of the

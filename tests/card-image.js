@@ -150,6 +150,9 @@ const TOO_LONG = 'The content is too long to accommodate an image. '
                    && d.frame.x1 <= 1200 - EDGE + 0.5 && d.frame.y1 <= 1500 - EDGE + 0.5),
      `dragged far past every edge it stays inside the margins -> `
      + far.map((d) => `${Math.round(d.frame.x0)},${Math.round(d.frame.y0)}`).join(' and '));
+  ok(far.every((d) => Math.abs((d.frame.x0 + d.frame.w / 2) - 600) < 0.5),
+     `and a sideways drag moves it nowhere: the frame stays on the card's axis `
+     + `-> centre ${far.map((d) => Math.round(d.frame.x0 + d.frame.w / 2)).join(' and ')}`);
 
   /* ---- above AND below centred text, which is the point ---- */
 
@@ -192,8 +195,8 @@ const TOO_LONG = 'The content is too long to accommodate an image. '
     return { a, b, ink: window.T.inkIn(b, 2) };
   });
   ok(stays.b && stays.a.x0 === stays.b.x0 && stays.a.y0 === stays.b.y0 && stays.ink === 0,
-     `a frame the moved type still clears is left where the writer put it -> `
-     + `${Math.round(stays.a.x0)},${Math.round(stays.a.y0)} both times`);
+     `a frame the moved type still clears keeps the height the writer gave it -> `
+     + `y ${Math.round(stays.a.y0)} both times`);
 
   // One the moved type runs into is re-placed, at every placement and in
   // every shape, with the headline long and short. The claim is the brief's:
@@ -230,6 +233,168 @@ const TOO_LONG = 'The content is too long to accommodate an image. '
   ok(answers.every((r) => r.y !== null || r.held),
      `and where there is no room for it at all it is held rather than left on the type `
      + `-> ${answers.filter((r) => r.held).length} held of ${answers.length}`);
+
+  /* ---- the inset image is anchored to the type, on every style ---- */
+
+  // The measure each style sets its copy in: the headline and text cards'
+  // 1000px box inset 100, the quote card's own 1040 inset 80. The frame
+  // lives in that box, so these are the two numbers a left-aligned picture
+  // can start on.
+  const MEASURE_LEFT = { headline: 100, quote: 80, text: 100 };
+  const anchored = [];
+  for (const style of ['headline', 'quote', 'text']) {
+    await setStyle(style);
+    if (style === 'text') {
+      // Short copy, so every shape has somewhere to go and the check is
+      // about the anchor rather than about the room.
+      await page.evaluate(async () => {
+        const st = window.__card.getState();
+        st.text = { ...st.text, textHead: 'A short headline',
+                    body: '<div>One short paragraph.</div>' };
+        window.__card.setState(st);
+        await new Promise((r) => setTimeout(r, 400));
+      });
+    }
+    for (const h of ['center', 'left']) {
+      for (const shape of ['horizontal', 'square', 'vertical']) {
+        const f = await page.evaluate(async ({ h: hh, shape: sh }) => {
+          window.__card.clearSupportImage();
+          window.__card.setAlign(hh, null);
+          await new Promise((r) => setTimeout(r, 200));
+          await window.T.put(sh, 1200, 900);
+          const q = window.__card.supportFrame();
+          return q ? { x0: q.x0, w: q.w, centre: q.x0 + q.w / 2 } : null;
+        }, { h, shape });
+        anchored.push({ style, h, shape, f });
+      }
+    }
+    await page.evaluate(() => window.__card.setAlign('center', null));
+  }
+  ok(anchored.every((a) => a.f),
+     `a picture finds a place on every style, alignment and shape `
+     + `-> ${anchored.filter((a) => !a.f).length} of ${anchored.length} with none`);
+  const centred = anchored.filter((a) => a.h === 'center');
+  ok(centred.every((a) => a.f && Math.abs(a.f.centre - 600) < 0.5),
+     `centred type centres the picture on the card's axis, every time `
+     + `-> ${[...new Set(centred.map((a) => a.f && Math.round(a.f.centre)))].join(', ')}`);
+  const lefts = anchored.filter((a) => a.h === 'left');
+  ok(lefts.every((a) => a.f && Math.abs(a.f.x0 - MEASURE_LEFT[a.style]) < 0.5),
+     `left-aligned type puts its left edge on the copy's own left edge `
+     + `-> ${lefts.map((a) => `${a.style[0]}${Math.round(a.f.x0)}`).join(' ')}`);
+
+  // Resizing must not walk it off the anchor -- the thing a writer would
+  // otherwise have to correct by hand after every drag of a corner.
+  const keeps = await page.evaluate(async () => {
+    window.__carousel.setStyle('headline');
+    await new Promise((r) => setTimeout(r, 450));
+    const out = { centre: [], left: [] };
+    for (const [h, key] of [['center', 'centre'], ['left', 'left']]) {
+      window.__card.clearSupportImage();
+      window.__card.setAlign(h, null);
+      await new Promise((r) => setTimeout(r, 200));
+      await window.T.put('square', 900, 900);
+      for (const c of ['nw', 'ne', 'se', 'sw']) {
+        window.__card.resizeSupport(c, c === 'nw' || c === 'sw' ? 40 : -40,
+                                       c === 'nw' || c === 'ne' ? 40 : -40);
+        const f = window.__card.supportFrame();
+        out[key].push(key === 'centre' ? Math.round(f.x0 + f.w / 2) : Math.round(f.x0));
+      }
+    }
+    return out;
+  });
+  ok(keeps.centre.every((v) => v === 600) && keeps.left.every((v) => v === 100),
+     `and it holds the anchor through a resize from all four corners `
+     + `-> centred ${keeps.centre.join(',')} and left ${keeps.left.join(',')}`);
+
+  // The whole point of making it automatic: changing Align moves the
+  // picture, in the same render, without touching anything else about it.
+  const flip = await page.evaluate(async () => {
+    window.__card.clearSupportImage();
+    window.__card.setAlign('center', 'original');
+    await new Promise((r) => setTimeout(r, 250));
+    await window.T.put('square', 900, 900);
+    window.__card.panSupport(40, 20);
+    const a = { ...window.__card.supportState(), f: window.__card.supportFrame() };
+    window.__card.setAlign('left', null);          // one render, no waiting
+    const b = { ...window.__card.supportState(), f: window.__card.supportFrame() };
+    window.__card.setAlign('center', null);
+    await new Promise((r) => setTimeout(r, 200));
+    const c = { ...window.__card.supportState(), f: window.__card.supportFrame() };
+    return { a, b, c };
+  });
+  ok(Math.round(flip.a.f.x0) === 300 && Math.round(flip.b.f.x0) === 100
+     && Math.round(flip.c.f.x0) === 300,
+     `switching Align re-places it at once, and switching back puts it back `
+     + `-> x ${Math.round(flip.a.f.x0)} then ${Math.round(flip.b.f.x0)} then `
+     + `${Math.round(flip.c.f.x0)}`);
+  ok(near(flip.a.w, flip.b.w, 0.01) && flip.a.panX === flip.b.panX
+     && flip.a.panY === flip.b.panY && flip.a.scaleMultiplier === flip.b.scaleMultiplier
+     && flip.a.shape === flip.b.shape && flip.a.f.y0 === flip.b.f.y0,
+     `with the size, the crop, the zoom, the shape and the height all untouched `
+     + `-> ${Math.round(flip.b.w)}px, pan ${flip.b.panX.toFixed(3)}, y ${Math.round(flip.b.f.y0)}`);
+
+  /* ---- a bubble and the inset image keep off each other ---- */
+
+  // Neither knew about the other until now, so each could be dropped on top
+  // of the other. The test is the brief's words: no overlap, from either
+  // side, with the clearance both features already use.
+  const pair = await page.evaluate(async () => {
+    const clearOf = (f, b, pad) => {
+      const dx = Math.max(f.x0 - pad - b.cx, 0, b.cx - (f.x1 + pad));
+      const dy = Math.max(f.y0 - pad - b.cy, 0, b.cy - (f.y1 + pad));
+      return Math.hypot(dx, dy) >= b.r - 0.5;
+    };
+    window.__carousel.setStyle('headline');
+    await new Promise((r) => setTimeout(r, 450));
+    window.__card.clearSupportImage();
+    window.__card.setAlign('center', 'original');
+    await window.T.put('square', 900, 900);
+    // Small enough that a 433px bubble and the picture can both be on the
+    // card at once: the check is the keep-out, not the room.
+    window.__card.resizeSupport('se', -320, -320);
+    await new Promise((r) => setTimeout(r, 250));
+    const f = window.__card.supportFrame();
+    const c = document.createElement('canvas'); c.width = 400; c.height = 400;
+    const q = c.getContext('2d'); q.fillStyle = '#b03a2e'; q.fillRect(0, 0, 400, 400);
+    await window.__card.addBubble(0, c.toDataURL('image/png'));
+    await new Promise((r) => setTimeout(r, 300));
+    // aim the bubble at the middle of the picture
+    window.__card.moveBubble(0, (f.x0 + f.x1) / 2, (f.y0 + f.y1) / 2);
+    await new Promise((r) => setTimeout(r, 250));
+    const b = window.__card.bubbles()[0];
+    const stillPlaced = !!window.__card.supportFrame();
+    const onPhoto = window.__card.bubbleLegal(0, (f.x0 + f.x1) / 2, (f.y0 + f.y1) / 2);
+    // and now the picture at the bubble
+    const d = window.__card.moveSupport(0, b.cy - f.h / 2);
+    await new Promise((r) => setTimeout(r, 250));
+    const f2 = window.__card.supportFrame();
+    const out = { bubbleClear: clearOf(f, b, 40), onPhoto, stillPlaced,
+                  frameClear: f2 ? clearOf(f2, b, 40) : true, blocked: d ? d.blocked : null,
+                  b: { cx: Math.round(b.cx), cy: Math.round(b.cy) } };
+    window.__card.removeBubble(0);
+    await new Promise((r) => setTimeout(r, 200));
+    return out;
+  });
+  ok(pair.stillPlaced,
+     'a bubble arriving does not push the picture off the card');
+  ok(pair.onPhoto === false,
+     'the middle of the picture is not a legal place for a bubble');
+  ok(pair.bubbleClear,
+     `a bubble dragged onto the picture stops clear of it -> centre `
+     + `${pair.b.cx},${pair.b.cy}`);
+  ok(pair.frameClear && pair.blocked === false,
+     `and the picture dragged onto a bubble is PUSHED clear of it rather than `
+     + `refused -- which is what says the escape converges on a round blocker`);
+
+  /* ---- the two names ---- */
+
+  const names = await page.evaluate(() => ({
+    background: document.querySelector('#uploadRow .upload-slot label').textContent.trim(),
+    inset: document.getElementById('imageLabel').textContent.trim(),
+  }));
+  ok(names.background === 'Background image' && names.inset === 'Inset image',
+     `the toolbar names the two pictures apart -> "${names.background}" and `
+     + `"${names.inset}"`);
 
   /* ---- it can never be stuck behind the type ---- */
 

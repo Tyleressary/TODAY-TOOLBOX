@@ -625,14 +625,24 @@ so the whole team gets them, rather than in one person's browser.
   `.card-tools .control-group[hidden] { display: none; }`: `.control-group`
   sets `display: flex`, and an author rule outranks the UA's `[hidden]`,
   which is why `.tool-panel[hidden]` carries the same line.
-- The SUPPORTING IMAGE is TWO MODELS in one record, and which one is live is
+- TWO PICTURES, TWO NAMES, used in the toolbar and everywhere here: the
+  BACKGROUND IMAGE fills the card and sits behind everything (`#uploadRow`,
+  `ctl-image`, the label written in `buildUploadSlot()`), and the INSET
+  IMAGE is a photograph placed within it (`#imageGroup`, `ctl-support`).
+  They were both called "Image" until the names were asked for, which is
+  why the internal identifiers still read `cardImage` / `imageFrame()`: a
+  mechanical rename across `app.js` would have buried the change that
+  mattered. The names the TEAM sees are the two above, and the suite checks
+  both labels.
+- The INSET IMAGE is TWO MODELS in one record, and which one is live is
   the card's own: on a headline or quote card it FLOATS -- clicked, dragged
   and resized on the canvas, held off the type and the lockup by the bubble's
   guard rails -- and on a text card it is a BLOCK IN THE COPY, dropped on a
-  paragraph boundary with the copy reflowing below it. `x`, `y` and `placed`
-  are the writer's intent while it floats; in flow they are OUTPUTS of the
-  layout and `at` is the state. `imageInFlow()` is the one predicate that
-  says which, and it is `isText()` and a photograph, nothing more.
+  paragraph boundary with the copy reflowing below it. `y` and `placed` are
+  the writer's intent while it floats; in flow they are OUTPUTS of the
+  layout and `at` is the state. `x` is an output under BOTH models -- see
+  the anchor below. `imageInFlow()` is the one predicate that says which,
+  and it is `isText()` and a photograph, nothing more.
   It shipped first as a BAND -- docked to an edge, with the copy reflowing
   around it -- then as a float on every style, and the text card's half of
   that was reversed by request. Measured, the float was never usable there
@@ -652,6 +662,46 @@ so the whole team gets them, rather than in one person's browser.
   `order: 14` lays it out last, below the headline panel's three, so on a
   headline card the tab order reaches it before them. That is the price of
   appending a row to the reference's six rather than renumbering them.
+- THE INSET IMAGE IS ANCHORED TO THE TYPE, and `x` is therefore DERIVED on
+  every style rather than stored: `insetAnchorX(w)` is
+  `alignLeft() ? insetBox().left : CENTRE_X - w / 2`, and it is the only
+  place a frame's x comes from. That is the whole of "the alignment is
+  automatic" -- with no second place for x to live there is nothing to fall
+  out of step, so a resize, a change of Align and a reload all land on the
+  same number and nobody has to re-centre a photograph by hand. The text
+  card's band had this from the start; the float was free until it was
+  asked for, and consolidating the two was most of the work.
+  `insetBox()` is the CARD'S OWN MEASURE, read off the style that card sets
+  its copy in -- 1000 inset 100 on a headline and a text card, the quote
+  card's own 1040 inset 80 -- and it gives the maximum width too, replacing
+  the float's old `W - 2 x edge` of 1080. That is what makes the rules
+  shared rather than copied: one accessor, no per-template numbers.
+  The consequences, all deliberate: a drag moves the frame UP AND DOWN only
+  (`placeFrame` takes its x from the anchor, so `dx` moves nothing),
+  `escapeFrame()` offers two candidates where it offered four, and
+  `findSpot()` scans a column rather than a grid.
+- The frame can no longer slide sideways past a short line, and that COSTS
+  ROOM, which was measured before it was chosen. Legal positions at the
+  anchor, 10px grid, default copy, identical for centred and left:
+
+  | card | Bottom | Top | Centre |
+  |---|---|---|---|
+  | Headline, horizontal 840 | 18 | 17 | **0** |
+  | Headline, square 600 | 21 | 20 | **0** |
+  | Headline, vertical 540 | 9 | 8 | **0** |
+  | Quote, horizontal 840 | 30 | 25 | **0** |
+  | Quote, square 600 | 33 | 28 | **0** |
+  | Quote, vertical 540 | 21 | 16 | **0** |
+
+  Top and Bottom are the two cases the brief names and they cost nothing.
+  CENTRE loses: the bands above and below centred copy are shorter than any
+  standard size. So a picture FITS ITSELF ON ARRIVAL -- `fitInset()` tries
+  the standard size and then 6% smaller at a time down to the shared floor,
+  and the first with somewhere legal wins: 538x403 on a centred headline
+  card, 384x384, 281x374, and 588x441 / 456x456 / 346x461 on a quote card.
+  It runs on an arrival and on a shape change and NEVER AGAIN: a size the
+  writer chose is not altered behind their back, so a later move with no
+  room holds the picture and warns, as it always did.
 - THE TYPE MOVES AND THE PICTURE ANSWERS, and that is a RESCUE rather than a
   rule of its own: `rescueImage(l)` sits beside `rescueBubbles(l)` in
   `render()`, under the same `rescuing` guard, and it was the whole of the
@@ -664,6 +714,9 @@ so the whole team gets them, rather than in one person's browser.
   type by `findSpot()`, and HELD when there is neither. Every one of those is
   a function that already placed a frame on upload; what was missing was
   calling them again.
+  It takes the ANCHOR first, before it judges legality, and that is what
+  re-places the picture the moment Align changes -- in the same render,
+  with its size, crop, zoom and height untouched.
 - Three aspects and nothing else -- `horizontal` 4:3, `square` 1:1,
   `vertical` 3:4 -- starting at 70%, 50% and 45% of the canvas width. They
   are RATIOS, not sizes: a frame is resized from its corners and keeps its
@@ -691,6 +744,20 @@ so the whole team gets them, rather than in one person's browser.
   things were painted in. `.bubble-layer` is `pointer-events: none`, so the
   rect and the handles must re-enable it and must stand down while the colour
   dropper is armed -- the same trap the bubbles document.
+- A BUBBLE AND THE INSET IMAGE KEEP OFF EACH OTHER, which until it was
+  asked for they did not: `imageLegal()` knew the type and the lockup but
+  not the bubbles, and `bubbleLegal()` did not know the frame, so either
+  could be dropped on the other. Both directions now use the same
+  `circleClearsRect()` with `BUBBLE_CLEAR`, the circle against the frame --
+  not the bubble's bounding box, which would refuse a ring sitting in a
+  corner of the clearance for nothing. `imageBlocker()` hands over the
+  bubble's box all the same, because an escape is a push off a RECT and a
+  conservative push is the right kind of wrong.
+  WHO GIVES WAY is the render's order, not an accident: `rescueBubbles(l)`
+  runs before `rescueImage(l)`, so a bubble moves out of the picture's way
+  and the picture yields only when the bubble cannot. Neither can chase the
+  other, because a rescue only ever moves something that is ILLEGAL and the
+  move that fixes it fixes the pair.
 - `rectsClear()` is the only new geometry: the rect counterpart of
   `circleClearsRect()`. `escapeFrame()` and `placeFrame()` are the rect forms
   of `escapeRect()` and `placeBubble()`, so a blocked drag is pushed to the
@@ -698,10 +765,14 @@ so the whole team gets them, rather than in one person's browser.
   are the BUBBLE's own `BUBBLE_EDGE` 60 and `BUBBLE_CLEAR` 40, because
   "behaves like the bubble" should mean the same numbers.
 - A FLOATING photograph with NOWHERE LEGAL TO GO is HELD, not placed badly
-  and not shrunk: nothing is drawn, `#sizeNote` says there is no room and to
-  shorten the copy, and `tryPlace()` on every render puts it down by itself
-  the moment the copy leaves space. That case is real and measured. Counting
-  legal positions on a 10px grid at those insets:
+  and not shrunk: nothing is drawn, `#sizeNote` says there is no room for
+  the inset image and to shorten the copy, and `tryPlace()` on every render
+  puts it down by itself the moment the copy leaves space -- at the size it
+  has, never a smaller one, because the fit happens on arrival only. That
+  case is real and measured. Counting legal positions on a 10px grid at
+  those insets, BEFORE the frame was anchored to the type -- the anchored
+  counts are in the table above, and this one is kept because it is what
+  says the text card had to reflow:
 
   | card | horizontal 840x630 | square 600x600 | vertical 540x720 |
   |---|---|---|---|
@@ -721,11 +792,10 @@ so the whole team gets them, rather than in one person's browser.
 - IN FLOW the boundaries are `0 ... n` for n paragraphs: 0 above the body --
   under the headline when there is one -- k before paragraph k, and n below
   the last. The four positions the brief names are that whole range, so
-  nothing else is enumerated anywhere. The frame is centred in the measure or
-  set on its left edge by the card's own Align, so the picture needs no
-  alignment control of its own, and `imageFrame()` returns the drawn rect
-  under either model, which is what lets the overlay, the draw and the suite
-  read one thing.
+  nothing else is enumerated anywhere. The frame takes `insetAnchorX()` like
+  every other style, so the picture needs no alignment control of its own,
+  and `imageFrame()` returns the drawn rect under either model, which is
+  what lets the overlay, the draw and the suite read one thing.
 - ONE derived number for the air around a picture in flow: `imgGap` is one
   body line's own PITCH, which is the blank line a writer would type to
   separate a photograph from the copy -- and because it comes off the body

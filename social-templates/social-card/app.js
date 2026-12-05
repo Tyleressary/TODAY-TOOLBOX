@@ -1064,6 +1064,37 @@
   const imageEdge = () => BUBBLE_EDGE;
   const imageClear = () => BUBBLE_CLEAR;
 
+  // ---- the inset image's one boundary system ----
+  // It lives in the CARD'S OWN MEASURE: the same box that style sets its
+  // copy in, so a picture and the type share one left edge and one centre
+  // axis. That is what makes the rules shared rather than copied -- the
+  // numbers are read off the style (1000 inset 100 on a headline and a text
+  // card, the quote card's own 1040 inset 80) instead of written out per
+  // template.
+  function insetStyle() {
+    if (isQuote()) return QUOTE;
+    if (isText()) return BODY;
+    return headStyle();
+  }
+  function insetBox() {
+    const st = insetStyle();
+    return { left: boxLeft(st), width: boxW(st) };
+  }
+  // A frame is never wider than the copy it belongs to.
+  const imageMaxW = () => insetBox().width;
+
+  // THE ANCHOR. Centred type centres the frame on the card's axis; left
+  // alignment puts its left edge on the copy's own left edge. It is DERIVED
+  // and never stored, which is the whole of "the alignment is automatic":
+  // there is no second place where x could fall out of step, so a resize, a
+  // change of Align and a reload all land on the same number. Both results
+  // are inside the 60px safe edge by construction -- the left edge is 80 at
+  // the narrowest and a centred frame is inset (1200 - measure) / 2.
+  function insetAnchorX(w) {
+    const box = insetBox();
+    return alignLeft() ? box.left : CENTRE_X - w / 2;
+  }
+
   // Is the photograph a block IN the copy rather than a float OVER it? Only
   // the text card sets copy in paragraphs, so only there is there a flow for
   // a picture to join -- and measured, a free frame has NOWHERE to go on a
@@ -1103,12 +1134,12 @@
     return { x0: x, y0: y, x1: x + w, y1: y + h, w, h };
   }
 
-  // Inside the card's margins. Edges are clamped separately from the keep-out
-  // so a frame pressed against a corner still slides along it.
+  // Inside the card's margins. The x argument is IGNORED: horizontally the
+  // frame belongs to the text composition, so there is one x it can have.
+  // Only y is the writer's, and it is clamped to the safe area.
   function clampFrame(x, y, w, h) {
     const e = imageEdge();
-    return { x: clamp(x, e, Math.max(e, W - e - w)),
-             y: clamp(y, e, Math.max(e, H - e - h)) };
+    return { x: insetAnchorX(w), y: clamp(y, e, Math.max(e, H - e - h)) };
   }
 
   function imageLegal(f, ko) {
@@ -1117,6 +1148,12 @@
     if (f.x0 < e - 0.5 || f.y0 < e - 0.5 || f.x1 > W - e + 0.5 || f.y1 > H - e + 0.5) return false;
     if (!rectsClear(f, ko.logo, pad)) return false;
     for (const r of ko.text) if (!rectsClear(f, r, pad)) return false;
+    // The bubbles, with the circle test the bubbles already use rather than
+    // their bounding boxes: a ring may sit in the corner of the frame's
+    // clearance, which a box test would refuse for nothing.
+    for (const b of ko.bubbles || []) {
+      if (!circleClearsRect(b.cx, b.cy, BUBBLE_R, f, pad)) return false;
+    }
     return true;
   }
 
@@ -1124,21 +1161,30 @@
     const pad = imageClear();
     if (!rectsClear(f, ko.logo, pad)) return ko.logo;
     for (const r of ko.text) if (!rectsClear(f, r, pad)) return r;
+    // An escape is a push off a RECT, so a blocking bubble hands over the
+    // box built with the keep-out. Legality is still the circle above; this
+    // only decides which way to move, and conservatively. The box is built
+    // ONCE, in bubbleKeepOut(), because placeFrame() compares blockers by
+    // identity to tell whether a candidate escaped the one it was pushed
+    // out of -- a fresh object each call would never look escaped and the
+    // walk would spin to its pass limit and report the drag blocked.
+    for (const b of ko.bubbles || []) {
+      if (!circleClearsRect(b.cx, b.cy, BUBBLE_R, f, pad)) return b.rect;
+    }
     return null;
   }
 
-  // The shortest push that takes the frame out of one inflated rect -- off
-  // each of its four faces, nearest first. The rect form of escapeRect(), and
-  // what makes a blocked drag hug the boundary it is pressed against instead
-  // of jumping to a corner.
+  // The shortest push that takes the frame out of one inflated rect. TWO
+  // candidates rather than the rect form's four, because sideways is not a
+  // direction this frame can move in any more: above the obstruction or
+  // below it, nearest first. That is also exactly what "the image moves
+  // into the space above or below the text" always meant.
   function escapeFrame(x, y, w, h, rect, pad) {
     const out = [
-      { x: rect.x0 - pad - w, y },
-      { x: rect.x1 + pad, y },
       { x, y: rect.y0 - pad - h },
       { x, y: rect.y1 + pad },
     ];
-    out.sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y));
+    out.sort((a, b) => Math.abs(a.y - y) - Math.abs(b.y - y));
     return out;
   }
 
@@ -1166,28 +1212,52 @@
 
   // Somewhere legal for a frame of this size, preferring the room above the
   // type and then the room below it -- which is where the reference cards put
-  // a photograph. A coarse scan: the frame is large, so a 10px grid is finer
-  // than the eye needs and costs a few hundred tests.
+  // a photograph. One column rather than a grid, because x is the anchor's:
+  // a 10px scan down the card costs a hundred and forty tests.
   function findSpot(w, h, ko) {
     const e = imageEdge();
-    const best = { above: null, below: null, any: null };
+    const x = insetAnchorX(w);
+    const best = { above: null, below: null };
     const mid = ko.text.length
       ? ko.text.reduce((a, r) => a + (r.y0 + r.y1) / 2, 0) / ko.text.length
       : H / 2;
     for (let y = e; y + h <= H - e; y += 10) {
-      for (let x = e; x + w <= W - e; x += 10) {
-        if (!imageLegal(frameAt(x, y, w, h), ko)) continue;
-        const centred = Math.abs((x + w / 2) - CENTRE_X) < 20;
-        const slot = (y + h / 2) < mid ? 'above' : 'below';
-        if (centred && !best[slot]) best[slot] = { x, y };
-        if (!best.any) best.any = { x, y };
-      }
+      if (!imageLegal(frameAt(x, y, w, h), ko)) continue;
+      const slot = (y + h / 2) < mid ? 'above' : 'below';
+      if (!best[slot]) best[slot] = { x, y };
     }
-    return best.above || best.below || best.any;
+    return best.above || best.below;
+  }
+
+  // The STANDARD size, then 6% smaller at a time down to the shared floor,
+  // and the first that has somewhere legal to go wins. One search, used by
+  // every arrival and every shape change -- which is what lets a centred
+  // composition, where no standard size fits at the anchor, take a smaller
+  // picture rather than none. It is never run again afterwards: a size the
+  // writer chose is not changed behind their back.
+  function fitInset(shape, wantW, ko, nearY) {
+    for (let k = 0; k <= 12; k++) {
+      const box = shapeFrame(shape, wantW * (1 - k * 0.06));
+      if (box.w < IMAGE_MIN_W && k) break;
+      const spot = (nearY == null ? null : placeFrame(0, nearY - box.h / 2, box.w, box.h, ko))
+                || findSpot(box.w, box.h, ko);
+      if (spot) return { w: box.w, h: box.h, x: spot.x, y: spot.y };
+    }
+    return null;
+  }
+
+  // One record per live bubble: its centre for the circle test and its box,
+  // built once, for the escape.
+  function bubbleKeepOut() {
+    return bubbles.filter(Boolean).map((b) => ({
+      cx: b.cx, cy: b.cy,
+      rect: { x0: b.cx - BUBBLE_R, y0: b.cy - BUBBLE_R,
+              x1: b.cx + BUBBLE_R, y1: b.cy + BUBBLE_R },
+    }));
   }
 
   function imageKeepOut() {
-    return { logo: logoRect(), text: textBoxes(lastLayout) };
+    return { logo: logoRect(), text: textBoxes(lastLayout), bubbles: bubbleKeepOut() };
   }
 
   // Place a held photograph if there is now room for it. Called on every
@@ -1240,10 +1310,10 @@
   // picture stays where the eye left it when the shape changes. The width is
   // kept and the height follows, unless that would not fit between the
   // margins, in which case the height leads instead.
-  function shapeFrame(shape, w, max) {
+  function shapeFrame(shape, w) {
     const spec = IMAGE_SHAPES[shape] || IMAGE_SHAPES.horizontal;
     const e = imageEdge();
-    let ww = clamp(w || spec.w, IMAGE_MIN_W, max || (W - 2 * e));
+    let ww = clamp(w || spec.w, IMAGE_MIN_W, imageMaxW());
     let hh = ww / spec.ar;
     const maxH = H - 2 * e;
     if (hh > maxH) { hh = maxH; ww = hh * spec.ar; }
@@ -1282,6 +1352,15 @@
                   // Above the body: the lead image, which is where an
                   // editorial picture goes unless it is moved.
                   at: 0, placed: false, ...keepPan };
+    // ON ARRIVAL, and only on arrival, the picture fits itself to the room:
+    // the standard size first and then smaller. With the frame anchored to
+    // the type a centred composition has nowhere for a standard size to go,
+    // and a smaller picture is a better answer than a warning. After this
+    // the size is the writer's and nothing resizes it for them.
+    if (!isText() && lastLayout) {
+      const fit = fitInset(kind, IMAGE_SHAPES[kind].w, imageKeepOut());
+      if (fit) Object.assign(cardImage, fit, { placed: true });
+    }
     imageSelected = true;
     imgRefused = false;
     syncImageControls();
@@ -1304,7 +1383,8 @@
     if (!cardImage) return;
     const spec = IMAGE_SHAPES[shape];
     if (!spec) return;
-    const cx = cardImage.x + cardImage.w / 2;
+    // Only the VERTICAL centre is worth keeping across a shape change now:
+    // horizontally the anchor decides, whatever shape it is.
     const cy = cardImage.y + cardImage.h / 2;
     const was = { shape: cardImage.shape, w: cardImage.w, h: cardImage.h };
     cardImage.shape = shape;
@@ -1314,7 +1394,7 @@
     if (imageInFlow()) {
       const want0 = Math.sqrt(cardImage.w * cardImage.h * spec.ar);
       for (let k = 0; k <= 12; k++) {
-        const box = shapeFrame(shape, want0 * (1 - k * 0.06), BOX_W);
+        const box = shapeFrame(shape, want0 * (1 - k * 0.06));
         if (box.w < IMAGE_MIN_W && k) break;
         cardImage.w = box.w; cardImage.h = box.h;
         if (!textSweep(true).overflow) {
@@ -1336,26 +1416,17 @@
     // has no area worth keeping and starts from the shape's own size.
     const area = cardImage.w * cardImage.h;
     const want = cardImage.placed ? Math.sqrt(area * spec.ar) : spec.w;
-    const ko = imageKeepOut();
-    // Try that size, then smaller, rather than giving up at the first miss --
-    // which is what makes "choose a smaller shape" a real answer to a held
-    // photograph rather than advice that lands it back where it was.
-    for (let k = 0; k <= 12; k++) {
-      const box = shapeFrame(shape, want * (1 - k * 0.06));
-      if (box.w < IMAGE_MIN_W && k) break;
-      // A placed frame keeps its centre; a held one is looked for in the
-      // room above or below the type, exactly as a fresh upload is.
-      const spot = cardImage.placed
-        ? placeFrame(cx - box.w / 2, cy - box.h / 2, box.w, box.h, ko)
-        : findSpot(box.w, box.h, ko);
-      if (spot) {
-        cardImage.w = box.w; cardImage.h = box.h;
-        cardImage.x = spot.x; cardImage.y = spot.y;
-        cardImage.placed = true;
-        syncImageControls();
-        render();
-        return;
-      }
+    // That size, then smaller, through the one search -- which is what makes
+    // "choose a smaller shape" a real answer to a held photograph rather
+    // than advice that lands it back where it was. A placed frame keeps its
+    // vertical centre; a held one is looked for in the room above or below
+    // the type, exactly as a fresh upload is.
+    const fit = fitInset(shape, want, imageKeepOut(), cardImage.placed ? cy : null);
+    if (fit) {
+      Object.assign(cardImage, fit, { placed: true });
+      syncImageControls();
+      render();
+      return;
     }
     // Nothing of this shape fits: hold it at the shape's own size and say so.
     const box = shapeFrame(shape, spec.w);
@@ -1474,7 +1545,7 @@
     // leaves the copy room is refused, exactly as a drag into the type is.
     if (imageInFlow()) {
       const west0 = corner === 'nw' || corner === 'sw';
-      const box = shapeFrame(cardImage.shape, cardImage.w + (west0 ? -dx : dx), BOX_W);
+      const box = shapeFrame(cardImage.shape, cardImage.w + (west0 ? -dx : dx));
       const w0 = cardImage.w, h0 = cardImage.h;
       cardImage.w = box.w; cardImage.h = box.h;
       // SMALLER is always allowed, whether or not it fits yet: shrinking is
@@ -1497,13 +1568,16 @@
     }
     const west = corner === 'nw' || corner === 'sw';
     const north = corner === 'nw' || corner === 'ne';
-    const ax = west ? cardImage.x + cardImage.w : cardImage.x;   // the anchor
+    // Vertically the OPPOSITE corner is the anchor, as it always was.
+    // Horizontally the TEXT is: a centred frame grows about the card's axis
+    // and a left-aligned one rightward off the copy's left edge, so no
+    // resize can walk the picture out of the composition.
     const ay = north ? cardImage.y + cardImage.h : cardImage.y;
     const e = imageEdge();
-    let w = clamp(cardImage.w + (west ? -dx : dx), IMAGE_MIN_W, W - 2 * e);
+    let w = clamp(cardImage.w + (west ? -dx : dx), IMAGE_MIN_W, imageMaxW());
     let h = w / spec.ar;
     if (h > H - 2 * e) { h = H - 2 * e; w = h * spec.ar; }
-    const x = west ? ax - w : ax;
+    const x = insetAnchorX(w);
     const y = north ? ay - h : ay;
     const f = frameAt(x, y, w, h);
     if (!imageLegal(f, ko)) return false;
@@ -1601,7 +1675,9 @@
       const ok = resizeFrame(imageDrag.corner, dx, dy, imageDrag.keepout);
       imageDrag.blocked = !ok;
     } else {
-      const spot = placeFrame(imageDrag.fx + dx, imageDrag.fy + dy,
+      // Vertical only: placeFrame takes its x from the anchor, so dx moves
+      // nothing. The picture belongs to the composition horizontally.
+      const spot = placeFrame(0, imageDrag.fy + dy,
                               cardImage.w, cardImage.h, imageDrag.keepout);
       imageDrag.blocked = !spot;
       if (spot) { cardImage.x = spot.x; cardImage.y = spot.y; }
@@ -2365,6 +2441,11 @@
     for (const r of ko.text) {
       if (!circleClearsRect(cx, cy, BUBBLE_R, r, BUBBLE_CLEAR)) return false;
     }
+    // And the inset image, with the same test from the other side. Each
+    // yields to the other only when it is itself illegal, so one move
+    // settles the pair and neither can chase the other round the card.
+    const img = imageFrame();
+    if (img && !circleClearsRect(cx, cy, BUBBLE_R, img, BUBBLE_CLEAR)) return false;
     const other = bubbles[i === 0 ? 1 : 0];
     if (other && Math.hypot(cx - other.cx, cy - other.cy) < BUBBLE_D + BUBBLE_GAP) return false;
     return true;
@@ -2390,6 +2471,8 @@
     for (const r of ko.text) {
       if (!circleClearsRect(cx, cy, BUBBLE_R, r, BUBBLE_CLEAR)) return r;
     }
+    const img = imageFrame();
+    if (img && !circleClearsRect(cx, cy, BUBBLE_R, img, BUBBLE_CLEAR)) return img;
     return null;
   }
 
@@ -2758,9 +2841,10 @@
     if (imageRect) {
       imageRect.w = cardImage.w;
       imageRect.h = frameH;
-      // Centred in the measure, or on its left edge -- the card's own Align,
-      // so the picture needs no alignment control of its own.
-      imageRect.x = alignLeft() ? boxLeft(BODY) : CENTRE_X - imageRect.w / 2;
+      // The same anchor the floating frame takes: centred on the card's
+      // axis, or on the copy's own left edge. One function, so the two
+      // models cannot drift apart.
+      imageRect.x = insetAnchorX(imageRect.w);
     }
 
     // The overlay's own gap, for the ONE case CSS has to carry: a boundary
@@ -3320,9 +3404,15 @@
     // Built from `l` rather than imageKeepOut(), which reads lastLayout: the
     // two are the same object at this point in the render and this one
     // stays right if the call ever moves.
-    const ko = { logo: logoRect(), text: textBoxes(l) };
-    if (imageLegal(frameAt(cardImage.x, cardImage.y, cardImage.w, cardImage.h), ko)) return false;
-    const spot = placeFrame(cardImage.x, cardImage.y, cardImage.w, cardImage.h, ko)
+    const ko = { logo: logoRect(), text: textBoxes(l), bubbles: bubbleKeepOut() };
+    // The anchor is not optional, so it is taken BEFORE legality is judged:
+    // that is what re-places the picture the moment Align changes, in the
+    // same render, with its size, crop and zoom untouched.
+    const ax = insetAnchorX(cardImage.w);
+    const slid = Math.abs(cardImage.x - ax) > 0.01;
+    cardImage.x = ax;
+    if (imageLegal(frameAt(ax, cardImage.y, cardImage.w, cardImage.h), ko)) return slid;
+    const spot = placeFrame(ax, cardImage.y, cardImage.w, cardImage.h, ko)
               || findSpot(cardImage.w, cardImage.h, ko);
     if (spot) { cardImage.x = spot.x; cardImage.y = spot.y; return true; }
     cardImage.placed = false;
@@ -3574,9 +3664,10 @@
     // shrunk to a sixth of its size, and it lands by itself the moment the
     // copy leaves room -- so the instruction is the whole message.
     if (imageHomeless()) {
-      warnNote('No room for the image — shorten the copy.',
-        'The image is kept and will be placed as soon as there is space for '
-        + 'it clear of the type and the lockup. Shorten the copy, or choose a smaller shape.');
+      warnNote('No room for the inset image — shorten the copy.',
+        'The inset image is kept and will be placed as soon as there is space '
+        + 'for it clear of the type, the bubbles and the lockup. Shorten the copy, '
+        + 'or choose a smaller shape.');
       return;
     }
     // `hidden` as well as `overflow`: the sweep can shrink the body until the
@@ -3788,7 +3879,9 @@
     slot.className = 'upload-slot' + (photo && photo.img ? ' has-image' : '');
 
     const label = document.createElement('label');
-    label.textContent = 'Image';
+    // The two names the toolbar uses throughout: this one FILLS the card and
+    // sits behind everything; the other is a picture placed WITHIN it.
+    label.textContent = 'Background image';
     label.htmlFor = 'file-0';
 
     const fileInput = document.createElement('input');
@@ -4879,7 +4972,7 @@
       if (typeof cardImage.at !== 'number') {
         cardImage.at = typeof cardImage.y === 'number' && cardImage.y > H / 2 ? 1 : 0;
       }
-      const box = shapeFrame(cardImage.shape, cardImage.w, isText() ? BOX_W : 0);
+      const box = shapeFrame(cardImage.shape, cardImage.w);
       cardImage.w = box.w;
       cardImage.h = box.h;
     }

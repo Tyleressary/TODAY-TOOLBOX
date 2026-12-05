@@ -128,6 +128,16 @@ BASE=http://localhost:9000 node tests/card-delete.js
   screen with a non-zero box, and a photograph chosen through its own file
   input — not through the engine's setter, which is what every other check
   here uses — lands on the card and opens the shape and zoom controls.
+  *The anchor*: across three styles, two alignments and three shapes,
+  centred type puts the frame's centre on the card's axis to the pixel and
+  left-aligned type puts its left edge on the copy's own left edge (100,
+  and the quote card's 80); the anchor survives a resize from all four
+  corners; switching Align re-places the picture in the same render with
+  its size, crop, zoom, shape and height untouched, and switching back puts
+  it back. *The pair*: a bubble arriving leaves the picture on the card,
+  the middle of the picture is not a legal bubble centre, and each dragged
+  at the other stops clear of it. *The names*: the toolbar says
+  "Background image" and "Inset image".
 - **`cooking-club.js`** — the workspace: it opens on a provisional card and
   commits on the first edit as the Builder does, Headline and Recipe cards
   live in one project each keeping its own content, duplicate inserts an
