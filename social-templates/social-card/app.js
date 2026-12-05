@@ -463,17 +463,20 @@
   // bubble unchanged, plus its centre in canvas pixels and a panel thumbnail.
   const bubbles = [null, null];
 
-  // The supporting image: one per card, or null. TWO MODELS, one record.
-  // On a headline or quote card it is a FREE FLOAT: `x`, `y` and `placed`
-  // are the writer's own intent, held off the type by the bubble's guard
-  // rails and re-placed by rescueImage() when the type moves under it.
-  // On a text card it is a BLOCK IN THE COPY: `at` is the paragraph boundary
-  // it sits on and `x`/`y` are OUTPUTS of the layout rather than state. That
-  // is why the two models cannot fight -- in flow the copy is laid out
-  // around a band, so there is no rectangle to keep it off.
-  let cardImage = null;
+  // THE TWO INSET PICTURES: a photograph and a social comment, one of each
+  // per card, either or both null. Each is TWO MODELS in one record. On a
+  // headline or quote card it is a FREE FLOAT: `y` and `placed` are the
+  // writer's own intent, held off the type by the bubble's guard rails and
+  // re-placed by rescueImage() when the type moves under it. On a text card
+  // it is a BLOCK IN THE COPY: `at` is the paragraph boundary it sits on and
+  // `x`/`y` are OUTPUTS of the layout rather than state. `x` is an output
+  // under both, from the anchor. That is why the models cannot fight -- in
+  // flow the copy is laid out around a band, so there is no rectangle to
+  // keep it off.
+  const INSET_KINDS = ['photo', 'social'];
+  const insets = { photo: null, social: null };
   let imageDrag = null;
-  let imageSelected = false;
+  let insetSel = null;      // 'photo', 'social', or null for neither
   // Set when a MOVE has just been refused for want of room, so the repaint
   // that puts the image back on its old boundary does not clear the warning
   // it was refused with. Cleared by the next edit and the next drag.
@@ -980,27 +983,28 @@
     if (b.paras) {
       const gap = `${PARA_EXTRA}px`;
       if (el.style.getPropertyValue('--para-gap') !== gap) el.style.setProperty('--para-gap', gap);
-      setFlowGap(el, b.flowGap);
+      setFlowGap(el, b.flowGaps);
     }
   }
 
-  // The image band's gap, as ONE STYLESHEET RULE rewritten in place. It
-  // cannot be an inline style on the paragraph <div>: sanitiseRich() strips
-  // every attribute from a kept element, so the margin would be wiped by the
-  // next keystroke and the gap would flicker out from under the caret. No
-  // character is added or removed and nothing is nested, so paragraphsOf(),
-  // normaliseParas() and every offset in this file are untouched.
+  // The bands' gaps, as STYLESHEET RULES rewritten in place -- one per
+  // boundary that has a picture on it. They cannot be inline styles on the
+  // paragraph <div>s: sanitiseRich() strips every attribute from a kept
+  // element, so the margins would be wiped by the next keystroke and the
+  // gaps would flicker out from under the caret. No character is added or
+  // removed and nothing is nested, so paragraphsOf(), normaliseParas() and
+  // every offset in this file are untouched.
   let flowSheet = null;
-  function setFlowGap(el, gap) {
+  function setFlowGap(el, gaps) {
+    const list = gaps || [];
     if (!flowSheet) {
-      if (!gap) return;
+      if (!list.length) return;
       flowSheet = document.createElement('style');
       flowSheet.id = 'flowGap';
       document.head.appendChild(flowSheet);
     }
-    const rule = gap
-      ? `#${el.id} > div:nth-child(${gap.child}) { margin-top: ${gap.px.toFixed(2)}px; }`
-      : '';
+    const rule = list.map((g) =>
+      `#${el.id} > div:nth-child(${g.child}) { margin-top: ${g.px.toFixed(2)}px; }`).join('\n');
     if (flowSheet.textContent !== rule) flowSheet.textContent = rule;
   }
 
@@ -1058,14 +1062,37 @@
     vertical: { ar: 3 / 4, w: 0.45 * W },       // 540 x 720
   };
   const IMAGE_MIN_W = 220;
+  // A SOCIAL COMMENT has a floor of its own, and the reason is legibility
+  // rather than composition: a screenshot exists to be READ. At 600 a
+  // 1080px phone capture draws at 0.556, so body text captured at 3x (42px)
+  // lands at 23px on the exported card; at a photograph's 220 the same text
+  // would be 8.5px. The automatic fit stops here and warns instead of
+  // shrinking a comment out of readability -- the writer may still drag a
+  // corner past it, because that is a choice rather than something done to
+  // them: a comment below this width is refused outright, by the slider and
+  // by a corner drag alike, and the card says to shorten the copy instead.
+  // The one exception is the card's own height, which can force a tall
+  // screenshot narrower -- otherwise it could not be shown at all.
+  const SOCIAL_MIN_W = 600;
   // The insets are the BUBBLE's own, because "behaves like the bubble"
   // should mean the same numbers: 60 off every card edge so nothing is ever
   // clipped, and 40 of air between the frame and any ink.
   const imageEdge = () => BUBBLE_EDGE;
   const imageClear = () => BUBBLE_CLEAR;
 
-  // ---- the inset image's one boundary system ----
-  // It lives in the CARD'S OWN MEASURE: the same box that style sets its
+  // TWO PICTURES OF THE SAME SHAPE. A card may carry one PHOTOGRAPH and one
+  // SCREENSHOT at once, and they are one record type with one difference:
+  // where the aspect comes from. A photograph takes it from the shape the
+  // writer picked; a social comment takes it from the FILE, which is the
+  // whole of "do not force social screenshots into photographic
+  // proportions". Everything else -- the anchor, the guard rails, the
+  // placement search, the drag, the handles, the flow band -- is shared,
+  // because none of it ever cared which picture it was moving.
+  const liveInsets = () => INSET_KINDS.map((k) => insets[k]).filter((el) => el && el.img);
+  const insetMinW = (el) => (el.kind === 'social' ? SOCIAL_MIN_W : IMAGE_MIN_W);
+
+  // ---- the inset pictures' one boundary system ----
+  // They live in the CARD'S OWN MEASURE: the same box that style sets its
   // copy in, so a picture and the type share one left edge and one centre
   // axis. That is what makes the rules shared rather than copied -- the
   // numbers are read off the style (1000 inset 100 on a headline and a text
@@ -1095,31 +1122,31 @@
     return alignLeft() ? box.left : CENTRE_X - w / 2;
   }
 
-  // Is the photograph a block IN the copy rather than a float OVER it? Only
-  // the text card sets copy in paragraphs, so only there is there a flow for
-  // a picture to join -- and measured, a free frame has NOWHERE to go on a
-  // text card carrying real copy, which is why that is the card that reflows.
-  function imageInFlow() { return isText() && !!(cardImage && cardImage.img); }
+  // Is a picture a block IN the copy rather than a float OVER it? Only the
+  // text card sets copy in paragraphs, so only there is there a flow for one
+  // to join -- and measured, a free frame has NOWHERE to go on a text card
+  // carrying real copy, which is why that is the card that reflows.
+  function imageInFlow(el) { return isText() && !!(el && el.img); }
 
-  // The boundary the picture sits on. 0 is above the body -- under the
+  // The boundary a picture sits on. 0 is above the body -- under the
   // headline when there is one -- k is before paragraph k, and n is below
   // the last paragraph, so the four positions the brief names are the whole
   // range and nothing else has to be enumerated.
-  function imageAt() {
-    return cardImage && typeof cardImage.at === 'number' ? cardImage.at : 0;
+  function imageAt(el) {
+    return el && typeof el.at === 'number' ? el.at : 0;
   }
 
-  // The rect the frame actually occupies, whichever model is live, so the
+  // The rect a picture actually occupies, whichever model is live, so the
   // draw, the overlay's hit node, the handles and the suite all read one
   // thing. In flow it is an output of the layout; floating it is state.
-  function imageFrame() {
-    if (!cardImage || !cardImage.img) return null;
+  function frameOf(el) {
+    if (!el || !el.img) return null;
     if (isText()) {
-      const r = lastLayout && lastLayout.imageRect;
+      const r = lastLayout && lastLayout.bands && lastLayout.bands[el.kind];
       return r ? frameAt(r.x, r.y, r.w, r.h) : null;
     }
-    if (!cardImage.placed) return null;
-    return frameAt(cardImage.x, cardImage.y, cardImage.w, cardImage.h);
+    if (!el.placed) return null;
+    return frameAt(el.x, el.y, el.w, el.h);
   }
 
   // Two rectangles clear of each other, the first inflated by pad. The rect
@@ -1148,6 +1175,8 @@
     if (f.x0 < e - 0.5 || f.y0 < e - 0.5 || f.x1 > W - e + 0.5 || f.y1 > H - e + 0.5) return false;
     if (!rectsClear(f, ko.logo, pad)) return false;
     for (const r of ko.text) if (!rectsClear(f, r, pad)) return false;
+    // The OTHER picture, if the card carries one.
+    for (const r of ko.rects || []) if (!rectsClear(f, r, pad)) return false;
     // The bubbles, with the circle test the bubbles already use rather than
     // their bounding boxes: a ring may sit in the corner of the frame's
     // clearance, which a box test would refuse for nothing.
@@ -1161,13 +1190,15 @@
     const pad = imageClear();
     if (!rectsClear(f, ko.logo, pad)) return ko.logo;
     for (const r of ko.text) if (!rectsClear(f, r, pad)) return r;
+    for (const r of ko.rects || []) if (!rectsClear(f, r, pad)) return r;
     // An escape is a push off a RECT, so a blocking bubble hands over the
     // box built with the keep-out. Legality is still the circle above; this
     // only decides which way to move, and conservatively. The box is built
     // ONCE, in bubbleKeepOut(), because placeFrame() compares blockers by
     // identity to tell whether a candidate escaped the one it was pushed
     // out of -- a fresh object each call would never look escaped and the
-    // walk would spin to its pass limit and report the drag blocked.
+    // walk would spin to its pass limit and report the drag blocked. The
+    // other picture's rect is built once for the same reason.
     for (const b of ko.bubbles || []) {
       if (!circleClearsRect(b.cx, b.cy, BUBBLE_R, f, pad)) return b.rect;
     }
@@ -1229,16 +1260,31 @@
     return best.above || best.below;
   }
 
-  // The STANDARD size, then 6% smaller at a time down to the shared floor,
-  // and the first that has somewhere legal to go wins. One search, used by
-  // every arrival and every shape change -- which is what lets a centred
-  // composition, where no standard size fits at the anchor, take a smaller
-  // picture rather than none. It is never run again afterwards: a size the
-  // writer chose is not changed behind their back.
-  function fitInset(shape, wantW, ko, nearY) {
+  // A frame of this width in this picture's own aspect, inside the measure
+  // and inside the card. The HEIGHT is always derived -- which is the whole
+  // of a social comment's sizing: a short comment takes a compact frame and
+  // a long one a tall frame, with no preset in the way. The card's own
+  // height may force a width below the legibility floor; it wins, because a
+  // screenshot taller than the card cannot be shown at all otherwise.
+  function frameSize(el, w) {
+    const e = imageEdge();
+    let ww = clamp(w, insetMinW(el), imageMaxW());
+    let hh = ww / el.ar;
+    const maxH = H - 2 * e;
+    if (hh > maxH) { hh = maxH; ww = hh * el.ar; }
+    return { w: ww, h: hh };
+  }
+
+  // The STANDARD size, then 6% smaller at a time down to that picture's own
+  // floor, and the first that has somewhere legal to go wins. One search,
+  // used by every arrival and every shape change -- which is what lets a
+  // centred composition, where no standard size fits at the anchor, take a
+  // smaller picture rather than none. It is never run again afterwards: a
+  // size the writer chose is not changed behind their back.
+  function fitInset(el, wantW, ko, nearY) {
     for (let k = 0; k <= 12; k++) {
-      const box = shapeFrame(shape, wantW * (1 - k * 0.06));
-      if (box.w < IMAGE_MIN_W && k) break;
+      const box = frameSize(el, wantW * (1 - k * 0.06));
+      if (box.w < insetMinW(el) - 0.5 && k) break;
       const spot = (nearY == null ? null : placeFrame(0, nearY - box.h / 2, box.w, box.h, ko))
                 || findSpot(box.w, box.h, ko);
       if (spot) return { w: box.w, h: box.h, x: spot.x, y: spot.y };
@@ -1256,123 +1302,169 @@
     }));
   }
 
-  function imageKeepOut() {
-    return { logo: logoRect(), text: textBoxes(lastLayout), bubbles: bubbleKeepOut() };
+  // Everything a picture keeps off, including the other picture. `self` is
+  // excluded so a frame is never held off itself.
+  function imageKeepOut(self, l) {
+    return { logo: logoRect(), text: textBoxes(l || lastLayout),
+             bubbles: bubbleKeepOut(),
+             rects: liveInsets().filter((el) => el !== self)
+                                .map(frameOf).filter(Boolean) };
   }
 
-  // Place a held photograph if there is now room for it. Called on every
-  // render, so a photo that would not fit lands by itself the moment the
-  // copy is shortened.
+  // Place a held picture if there is now room for it. Called on every
+  // render, so one that would not fit lands by itself the moment the copy is
+  // shortened -- at the size it has, never a smaller one, because the fit
+  // runs on arrival only.
   function tryPlace() {
-    // In flow there is nothing to place: the layout puts the band where `at`
-    // says and holds the picture when it will not fit.
+    // In flow there is nothing to place: the layout puts each band where its
+    // `at` says and holds the picture when it will not fit.
     if (isText()) return false;
-    if (!cardImage || !cardImage.img || cardImage.placed || !lastLayout) return false;
-    const spot = findSpot(cardImage.w, cardImage.h, imageKeepOut());
-    if (!spot) return false;
-    cardImage.x = spot.x;
-    cardImage.y = spot.y;
-    cardImage.placed = true;
-    syncImageControls();
-    return true;
+    let moved = false;
+    for (const el of liveInsets()) {
+      if (el.placed) continue;
+      const spot = findSpot(el.w, el.h, imageKeepOut(el));
+      if (!spot) continue;
+      el.x = spot.x;
+      el.y = spot.y;
+      el.placed = true;
+      moved = true;
+    }
+    if (moved) syncImageControls();
+    return moved;
   }
 
   function drawCardImage() {
-    const f = imageFrame();
-    if (!f) return;
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(f.x0, f.y0, f.w, f.h);
-    ctx.clip();
-    // The same call the background photo and every bubble make, so the
-    // cover-fit, the zoom and the pan clamp are the proven ones and nothing
-    // can be stretched: the frame is simply the bbox.
-    drawPanelImage(cardImage, { minX: f.x0, maxX: f.x1, minY: f.y0, maxY: f.y1 });
-    ctx.restore();
+    for (const el of liveInsets()) {
+      const f = frameOf(el);
+      if (!f) continue;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(f.x0, f.y0, f.w, f.h);
+      ctx.clip();
+      // The same call the background photo and every bubble make, so the
+      // cover-fit, the zoom and the pan clamp are the proven ones and
+      // nothing can be stretched: the frame is simply the bbox. For a social
+      // comment the frame's aspect IS the file's, so this cover fit is a
+      // contain fit -- nothing is cropped, and the screenshot is drawn from
+      // the decoded original in one pass at full resolution.
+      drawPanelImage(el, { minX: f.x0, maxX: f.x1, minY: f.y0, maxY: f.y1 });
+      ctx.restore();
+    }
   }
 
-  /* ---------- the supporting image's controls ---------- */
+  /* ---------- the two pictures' controls ---------- */
 
-  const EL_IMG = {};
-  function imageEls() {
-    if (EL_IMG.group) return EL_IMG;
-    EL_IMG.group = document.getElementById('imageGroup');
-    EL_IMG.file = document.getElementById('imageFile');
-    EL_IMG.pick = document.getElementById('imagePick');
-    EL_IMG.remove = document.getElementById('imageRemove');
-    EL_IMG.opts = document.getElementById('imageOpts');
-    EL_IMG.shape = document.getElementById('imageShape');
-    EL_IMG.zoom = document.getElementById('imageZoom');
-    return EL_IMG;
-  }
-
-  // Re-fit the frame to a shape's aspect ABOUT ITS OWN CENTRE, so the
-  // picture stays where the eye left it when the shape changes. The width is
-  // kept and the height follows, unless that would not fit between the
-  // margins, in which case the height leads instead.
-  function shapeFrame(shape, w) {
-    const spec = IMAGE_SHAPES[shape] || IMAGE_SHAPES.horizontal;
-    const e = imageEdge();
-    let ww = clamp(w || spec.w, IMAGE_MIN_W, imageMaxW());
-    let hh = ww / spec.ar;
-    const maxH = H - 2 * e;
-    if (hh > maxH) { hh = maxH; ww = hh * spec.ar; }
-    return { w: ww, h: hh };
+  // One group each, the same shape: Add/Replace and Remove always on show,
+  // and the options only while that picture is SELECTED. That is what the
+  // brief asks for and also what keeps the toolbar from growing -- it was
+  // already at the limit of one window size before the second picture.
+  const EL_INSET = { photo: null, social: null };
+  function insetEls(kind) {
+    if (EL_INSET[kind]) return EL_INSET[kind];
+    const p = kind === 'social' ? 'social' : 'image';
+    const id = (suffix) => document.getElementById(p + suffix);
+    EL_INSET[kind] = {
+      group: id('Group'), file: id('File'), pick: id('Pick'), remove: id('Remove'),
+      opts: id('Opts'), zoom: id('Zoom'), adjust: id('Adjust'),
+      shape: kind === 'photo' ? id('Shape') : null,
+      width: kind === 'social' ? id('Width') : null,
+      reset: kind === 'social' ? id('Reset') : null,
+    };
+    return EL_INSET[kind];
   }
 
   function syncImageControls() {
-    const el = imageEls();
-    if (!el.group) return;
-    const on = !!(cardImage && cardImage.img);
-    el.opts.hidden = !on;
-    el.remove.hidden = !on;
-    el.pick.textContent = on ? 'Replace' : 'Add image';
-    if (!on) return;
-    for (const b of el.shape.querySelectorAll('button')) {
-      b.classList.toggle('is-on', b.dataset.v === cardImage.shape);
+    for (const kind of INSET_KINDS) {
+      const el = insetEls(kind);
+      if (!el.group) continue;
+      const pic = insets[kind];
+      const on = !!(pic && pic.img);
+      const sel = on && insetSel === kind;
+      el.remove.hidden = !on;
+      // Only while selected, so a card with two pictures shows one set of
+      // options at a time and the toolbar stays the height it was.
+      el.opts.hidden = !sel;
+      el.pick.textContent = on ? 'Replace'
+        : (kind === 'social' ? 'Add screenshot' : 'Add image');
+      if (!on) continue;
+      if (el.shape) {
+        for (const b of el.shape.querySelectorAll('button')) {
+          b.classList.toggle('is-on', b.dataset.v === pic.shape);
+        }
+      }
+      if (el.width) {
+        el.width.min = String(Math.round(SOCIAL_MIN_W));
+        el.width.max = String(Math.round(imageMaxW()));
+        el.width.value = String(Math.round(pic.w));
+      }
+      el.zoom.value = String(pic.scaleMultiplier);
+      if (el.adjust) {
+        const live = sel && adjusting;
+        el.adjust.classList.toggle('is-on', live);
+        el.adjust.setAttribute('aria-pressed', String(live));
+      }
     }
-    el.zoom.value = String(cardImage.scaleMultiplier);
   }
 
-  // Held but unplaced: there is a photograph and nowhere legal for it yet.
-  // The FLOAT's state only -- in flow the layout says so, with `imageHeld`,
-  // because there the question is whether the copy leaves a band's worth of
-  // room rather than whether a rectangle fits beside it.
-  function imageHomeless() {
-    return !isText() && !!(cardImage && cardImage.img && !cardImage.placed);
+  // Held but unplaced: there is a picture and nowhere legal for it yet. The
+  // FLOAT's state only -- in flow the layout says so, with its own held
+  // list, because there the question is whether the copy leaves a band's
+  // worth of room rather than whether a rectangle fits beside it.
+  function homelessInsets() {
+    return isText() ? [] : liveInsets().filter((el) => !el.placed);
   }
+  function imageHomeless() { return homelessInsets().length > 0; }
 
-  function setCardImage(img, shape) {
-    const kind = IMAGE_SHAPES[shape] ? shape : 'horizontal';
-    const keepPan = cardImage && cardImage.img
-      ? { scaleMultiplier: cardImage.scaleMultiplier, panX: cardImage.panX, panY: cardImage.panY }
+  // A picture's own words, for a warning that has to name one of two.
+  const insetName = (el) => (el && el.kind === 'social' ? 'social comment' : 'inset image');
+
+  function setInsetImage(kind, img, shape) {
+    const prev = insets[kind];
+    const keepPan = prev && prev.img
+      ? { scaleMultiplier: prev.scaleMultiplier, panX: prev.panX, panY: prev.panY }
       : { scaleMultiplier: 1, panX: 0, panY: 0 };
-    const box = shapeFrame(kind, IMAGE_SHAPES[kind].w);
-    cardImage = { img, shape: kind, x: 0, y: 0, w: box.w, h: box.h,
-                  // Above the body: the lead image, which is where an
-                  // editorial picture goes unless it is moved.
-                  at: 0, placed: false, ...keepPan };
+    let el;
+    if (kind === 'social') {
+      // THE ASPECT IS THE FILE'S. Everything about a social comment's
+      // sizing follows from this one line: the frame cannot crop the
+      // screenshot, because it is the screenshot's own shape.
+      const ar = (img.naturalWidth || img.width) / (img.naturalHeight || img.height);
+      el = { kind, img, ar: ar || 1, x: 0, y: 0, at: 0, placed: false, ...keepPan };
+      // As wide as the copy's measure, which is the most legible the card
+      // allows; the fit below takes it down only as far as it must.
+      const box = frameSize(el, imageMaxW());
+      el.w = box.w; el.h = box.h;
+    } else {
+      const sh = IMAGE_SHAPES[shape] ? shape : 'horizontal';
+      el = { kind, img, shape: sh, ar: IMAGE_SHAPES[sh].ar,
+             x: 0, y: 0, at: 0, placed: false, ...keepPan };
+      const box = frameSize(el, IMAGE_SHAPES[sh].w);
+      el.w = box.w; el.h = box.h;
+    }
+    insets[kind] = el;
     // ON ARRIVAL, and only on arrival, the picture fits itself to the room:
     // the standard size first and then smaller. With the frame anchored to
     // the type a centred composition has nowhere for a standard size to go,
     // and a smaller picture is a better answer than a warning. After this
     // the size is the writer's and nothing resizes it for them.
     if (!isText() && lastLayout) {
-      const fit = fitInset(kind, IMAGE_SHAPES[kind].w, imageKeepOut());
-      if (fit) Object.assign(cardImage, fit, { placed: true });
+      const fit = fitInset(el, el.w, imageKeepOut(el));
+      if (fit) Object.assign(el, fit, { placed: true });
     }
-    imageSelected = true;
+    insetSel = kind;
+    adjusting = false;
     imgRefused = false;
     syncImageControls();
     render();
   }
 
-  function loadImageFile(file) {
+  function loadInsetFile(kind, file) {
     if (!file || !file.type || !file.type.startsWith('image/')) return;
     const url = URL.createObjectURL(file);
     const img = new Image();
     img.onload = () => {
-      setCardImage(img, cardImage ? cardImage.shape : 'horizontal');
+      const prev = insets[kind];
+      setInsetImage(kind, img, prev ? prev.shape : 'horizontal');
       URL.revokeObjectURL(url);
     };
     img.onerror = () => URL.revokeObjectURL(url);
@@ -1380,30 +1472,32 @@
   }
 
   function setImageShape(shape) {
-    if (!cardImage) return;
+    const el = insets.photo;
+    if (!el) return;
     const spec = IMAGE_SHAPES[shape];
     if (!spec) return;
     // Only the VERTICAL centre is worth keeping across a shape change now:
     // horizontally the anchor decides, whatever shape it is.
-    const cy = cardImage.y + cardImage.h / 2;
-    const was = { shape: cardImage.shape, w: cardImage.w, h: cardImage.h };
-    cardImage.shape = shape;
+    const cy = el.y + el.h / 2;
+    const was = { shape: el.shape, ar: el.ar, w: el.w, h: el.h };
+    el.shape = shape;
+    el.ar = spec.ar;
     // In flow the same area-preserving size, then smaller, with the LAYOUT
     // as the judge; and the shape handed back if none of them leaves the
     // copy room, rather than committed as a picture that cannot be drawn.
-    if (imageInFlow()) {
-      const want0 = Math.sqrt(cardImage.w * cardImage.h * spec.ar);
+    if (imageInFlow(el)) {
+      const want0 = Math.sqrt(was.w * was.h * spec.ar);
       for (let k = 0; k <= 12; k++) {
-        const box = shapeFrame(shape, want0 * (1 - k * 0.06));
-        if (box.w < IMAGE_MIN_W && k) break;
-        cardImage.w = box.w; cardImage.h = box.h;
-        if (!textSweep(true).overflow) {
+        const box = frameSize(el, want0 * (1 - k * 0.06));
+        if (box.w < insetMinW(el) - 0.5 && k) break;
+        el.w = box.w; el.h = box.h;
+        if (!textSweep(liveInsets()).overflow) {
           syncImageControls();
           render();
           return;
         }
       }
-      Object.assign(cardImage, was);
+      Object.assign(el, was);
       imgRefused = true;
       syncImageControls();
       render();
@@ -1414,81 +1508,156 @@
     // cycled -- keeping the WIDTH turns an 840 landscape into an 840 square,
     // which is half as big again and usually has nowhere to go. A HELD frame
     // has no area worth keeping and starts from the shape's own size.
-    const area = cardImage.w * cardImage.h;
-    const want = cardImage.placed ? Math.sqrt(area * spec.ar) : spec.w;
+    const want = el.placed ? Math.sqrt(was.w * was.h * spec.ar) : spec.w;
     // That size, then smaller, through the one search -- which is what makes
     // "choose a smaller shape" a real answer to a held photograph rather
     // than advice that lands it back where it was. A placed frame keeps its
     // vertical centre; a held one is looked for in the room above or below
     // the type, exactly as a fresh upload is.
-    const fit = fitInset(shape, want, imageKeepOut(), cardImage.placed ? cy : null);
+    const fit = fitInset(el, want, imageKeepOut(el), el.placed ? cy : null);
     if (fit) {
-      Object.assign(cardImage, fit, { placed: true });
+      Object.assign(el, fit, { placed: true });
       syncImageControls();
       render();
       return;
     }
     // Nothing of this shape fits: hold it at the shape's own size and say so.
-    const box = shapeFrame(shape, spec.w);
-    cardImage.w = box.w; cardImage.h = box.h;
-    cardImage.placed = false;
+    const box = frameSize(el, spec.w);
+    el.w = box.w; el.h = box.h;
+    el.placed = false;
     syncImageControls();
     render();
   }
 
-  function wireImageControls() {
-    const el = imageEls();
-    if (!el.group) return;
-    el.file.addEventListener('change', (e) => {
-      const f = e.target.files && e.target.files[0];
-      // Clear it, or choosing the same file again fires no change at all.
-      e.target.value = '';
-      if (f) loadImageFile(f);
-    });
-    el.remove.addEventListener('click', () => {
-      cardImage = null;
-      imageSelected = false;
-      imgRefused = false;
+  // The social comment's one size control. Width is what the writer sets;
+  // the height is the file's business, always.
+  function setSocialWidth(w) {
+    const el = insets.social;
+    if (!el) return;
+    resizeTo(el, w, el.placed ? el.y + el.h / 2 : null);
+  }
+
+  // Back to the proportions it arrived with: the measure's width, the
+  // file's own aspect and no zoom. This is the undo for a zoom that cropped
+  // something off, which is why it resets the pan too.
+  function resetSocial() {
+    const el = insets.social;
+    if (!el) return;
+    el.scaleMultiplier = 1;
+    el.panX = 0;
+    el.panY = 0;
+    resizeTo(el, imageMaxW(), null);
+  }
+
+  // Take a width, derive the height, and put the frame down again -- the one
+  // path a slider, a Reset and a corner handle all share. A size with
+  // nowhere to go is refused rather than drawn over the type.
+  function resizeTo(el, w, nearY) {
+    const was = { w: el.w, h: el.h };
+    const box = frameSize(el, w);
+    el.w = box.w; el.h = box.h;
+    if (imageInFlow(el)) {
+      if (box.w <= was.w || !textSweep(liveInsets()).overflow) {
+        syncImageControls();
+        render();
+        return true;
+      }
+      el.w = was.w; el.h = was.h;
+      imgRefused = true;
       syncImageControls();
       render();
-    });
-    el.shape.addEventListener('click', (e) => {
-      const b = e.target.closest('button');
-      if (b) setImageShape(b.dataset.v);
-    });
-    el.zoom.addEventListener('input', () => {
-      if (!cardImage) return;
-      cardImage.scaleMultiplier = parseFloat(el.zoom.value);
-      render();
-    });
+      return false;
+    }
+    const fit = fitInset(el, box.w, imageKeepOut(el), nearY);
+    if (fit) Object.assign(el, fit, { placed: true });
+    else el.placed = false;
+    syncImageControls();
+    render();
+    return !!fit;
+  }
+
+  function wireImageControls() {
+    for (const kind of INSET_KINDS) {
+      const el = insetEls(kind);
+      if (!el.group) continue;
+      el.file.addEventListener('change', (e) => {
+        const f = e.target.files && e.target.files[0];
+        // Clear it, or choosing the same file again fires no change at all.
+        e.target.value = '';
+        if (f) loadInsetFile(kind, f);
+      });
+      el.remove.addEventListener('click', () => {
+        insets[kind] = null;
+        if (insetSel === kind) { insetSel = null; adjusting = false; }
+        imgRefused = false;
+        syncImageControls();
+        render();
+      });
+      el.zoom.addEventListener('input', () => {
+        const pic = insets[kind];
+        if (!pic) return;
+        pic.scaleMultiplier = parseFloat(el.zoom.value);
+        render();
+      });
+      if (el.adjust) {
+        // The second editing mode, given a name. Double-click and
+        // Shift-drag stay as the accelerators they always were.
+        el.adjust.addEventListener('click', () => {
+          if (!insets[kind]) return;
+          insetSel = kind;
+          select(-1);
+          setAdjust(!adjusting);
+          syncImageControls();
+          render();
+        });
+      }
+      if (el.shape) {
+        el.shape.addEventListener('click', (e) => {
+          const b = e.target.closest('button');
+          if (b) setImageShape(b.dataset.v);
+        });
+      }
+      if (el.width) {
+        el.width.addEventListener('input', () => setSocialWidth(parseFloat(el.width.value)));
+      }
+      if (el.reset) el.reset.addEventListener('click', resetSocial);
+    }
     syncImageControls();
   }
 
-  /* ---------- the supporting image on the overlay ---------- */
+  /* ---------- the inset pictures on the overlay ---------- */
 
-  // The frame is a node in the SAME SVG layer the bubbles use, which is what
-  // makes it clickable wherever it is: hit-testing belongs to the overlay,
-  // not to the order things were painted in, so the image can never be stuck
-  // behind the type.
+  // Each frame is a node in the SAME SVG layer the bubbles use, which is
+  // what makes it clickable wherever it is: hit-testing belongs to the
+  // overlay, not to the order things were painted in, so a picture can
+  // never be stuck behind the type. One node per picture, created once and
+  // then only updated -- replacing it on every render would drop keyboard
+  // focus and tear up the pointer capture holding a drag together.
   const CORNERS = ['nw', 'ne', 'se', 'sw'];
-  let imgHit = null;
-  let imgHandles = null;
+  const imgHit = { photo: null, social: null };
+  const imgHandles = { photo: null, social: null };
 
-  function makeImageHit() {
+  function makeImageHit(kind) {
     const g = document.createElementNS(SVGNS, 'g');
     const r = document.createElementNS(SVGNS, 'rect');
     r.setAttribute('class', 'image-hit-rect');
     g.appendChild(r);
-    g.addEventListener('pointerdown', (e) => onImageDown(null, e));
+    g.addEventListener('pointerdown', (e) => onImageDown(kind, null, e));
     g.addEventListener('pointermove', onImageMove);
     g.addEventListener('pointerup', onImageUp);
     g.addEventListener('pointercancel', onImageUp);
-    g.addEventListener('dblclick', (e) => { e.preventDefault(); setAdjust(true); render(); });
-    imgHandles = CORNERS.map((c) => {
+    g.addEventListener('dblclick', (e) => {
+      e.preventDefault();
+      insetSel = kind;
+      setAdjust(true);
+      syncImageControls();
+      render();
+    });
+    imgHandles[kind] = CORNERS.map((c) => {
       const h = document.createElementNS(SVGNS, 'rect');
       h.setAttribute('class', 'image-handle is-' + c);
       h.dataset.corner = c;
-      h.addEventListener('pointerdown', (e) => onImageDown(c, e));
+      h.addEventListener('pointerdown', (e) => onImageDown(kind, c, e));
       h.addEventListener('pointermove', onImageMove);
       h.addEventListener('pointerup', onImageUp);
       h.addEventListener('pointercancel', onImageUp);
@@ -1501,100 +1670,108 @@
   const HANDLE = 34;        // the hit size of a corner, in canvas pixels
 
   function syncImageLayer() {
-    const f = imageFrame();
-    if (!f) {
-      if (imgHit) { imgHit.remove(); imgHit = null; imgHandles = null; }
-      return;
+    for (const kind of INSET_KINDS) {
+      const f = frameOf(insets[kind]);
+      if (!f) {
+        if (imgHit[kind]) {
+          imgHit[kind].remove();
+          imgHit[kind] = null;
+          imgHandles[kind] = null;
+        }
+        continue;
+      }
+      if (!imgHit[kind]) {
+        imgHit[kind] = makeImageHit(kind);
+        bubbleLayer.appendChild(imgHit[kind]);
+      }
+      const node = imgHit[kind];
+      const dragging = imageDrag && imageDrag.kind === kind;
+      let cls = 'image-hit is-' + kind;
+      if (insetSel === kind) cls += adjusting ? ' is-adj' : ' is-sel';
+      if (dragging && imageDrag.slots) cls += ' is-flow';
+      if (dragging && imageDrag.blocked) cls += ' is-blocked';
+      if (node.getAttribute('class') !== cls) node.setAttribute('class', cls);
+      // In flow the frame cannot follow the pointer on the canvas -- its y
+      // is the layout's -- so the OVERLAY carries the drag: the outline
+      // moves with the hand while the guide says which boundary it will
+      // land on, and the canvas is not repainted until it does.
+      const ox = dragging && imageDrag.slots ? imageDrag.dx || 0 : 0;
+      const oy = dragging && imageDrag.slots ? imageDrag.dy || 0 : 0;
+      const r = node.firstChild;
+      r.setAttribute('x', String(f.x0 + ox));
+      r.setAttribute('y', String(f.y0 + oy));
+      r.setAttribute('width', String(f.w));
+      r.setAttribute('height', String(f.h));
+      imgHandles[kind].forEach((h, i) => {
+        const c = CORNERS[i];
+        const hx = ((c === 'nw' || c === 'sw') ? f.x0 : f.x1) + ox;
+        const hy = ((c === 'nw' || c === 'ne') ? f.y0 : f.y1) + oy;
+        h.setAttribute('x', String(hx - HANDLE / 2));
+        h.setAttribute('y', String(hy - HANDLE / 2));
+        h.setAttribute('width', String(HANDLE));
+        h.setAttribute('height', String(HANDLE));
+      });
     }
-    if (!imgHit) { imgHit = makeImageHit(); bubbleLayer.appendChild(imgHit); }
-    let cls = 'image-hit';
-    if (imageSelected) cls += adjusting ? ' is-adj' : ' is-sel';
-    if (flowDrag()) cls += ' is-flow';
-    if (imageDrag && imageDrag.blocked) cls += ' is-blocked';
-    if (imgHit.getAttribute('class') !== cls) imgHit.setAttribute('class', cls);
-    // In flow the frame cannot follow the pointer on the canvas -- its y is
-    // the layout's -- so the OVERLAY carries the drag: the outline moves with
-    // the hand while the guide says which boundary it will land on, and the
-    // canvas is not repainted until it does.
-    const ox = flowDrag() ? imageDrag.dx || 0 : 0;
-    const oy = flowDrag() ? imageDrag.dy || 0 : 0;
-    const r = imgHit.firstChild;
-    r.setAttribute('x', String(f.x0 + ox));
-    r.setAttribute('y', String(f.y0 + oy));
-    r.setAttribute('width', String(f.w));
-    r.setAttribute('height', String(f.h));
-    imgHandles.forEach((h, i) => {
-      const c = CORNERS[i];
-      const hx = ((c === 'nw' || c === 'sw') ? f.x0 : f.x1) + ox;
-      const hy = ((c === 'nw' || c === 'ne') ? f.y0 : f.y1) + oy;
-      h.setAttribute('x', String(hx - HANDLE / 2));
-      h.setAttribute('y', String(hy - HANDLE / 2));
-      h.setAttribute('width', String(HANDLE));
-      h.setAttribute('height', String(HANDLE));
-    });
   }
 
-  // Resize about the OPPOSITE corner, keeping the shape's aspect: the width
-  // leads and the height follows it, so a diagonal drag cannot distort the
-  // frame. Refused rather than clamped when the result would not be legal,
-  // which is what stops a corner being dragged through the headline.
-  function resizeFrame(corner, dx, dy, ko) {
-    const spec = IMAGE_SHAPES[cardImage && cardImage.shape] || IMAGE_SHAPES.horizontal;
-    // In flow the frame is as wide as the MEASURE at most, and what judges a
-    // size is the layout rather than a keep-out: a frame that no longer
-    // leaves the copy room is refused, exactly as a drag into the type is.
-    if (imageInFlow()) {
-      const west0 = corner === 'nw' || corner === 'sw';
-      const box = shapeFrame(cardImage.shape, cardImage.w + (west0 ? -dx : dx));
-      const w0 = cardImage.w, h0 = cardImage.h;
-      cardImage.w = box.w; cardImage.h = box.h;
+  // Resize about the OPPOSITE corner, keeping the picture's own aspect: the
+  // width leads and the height follows it, so a diagonal drag cannot
+  // distort the frame -- and a screenshot keeps the file's proportions for
+  // the same reason a photograph keeps its shape's. Refused rather than
+  // clamped when the result would not be legal, which is what stops a
+  // corner being dragged through the headline.
+  function resizeFrame(el, corner, dx, dy, ko) {
+    if (!el) return false;
+    const west = corner === 'nw' || corner === 'sw';
+    const want = el.w + (west ? -dx : dx);
+    // In flow what judges a size is the layout rather than a keep-out: a
+    // frame that no longer leaves the copy room is refused, exactly as a
+    // drag into the type is.
+    if (imageInFlow(el)) {
+      const box = frameSize(el, want);
+      const w0 = el.w, h0 = el.h;
+      el.w = box.w; el.h = box.h;
       // SMALLER is always allowed, whether or not it fits yet: shrinking is
       // how a writer answers "no room", and a smaller band can only free
       // space. Growing has to earn it -- a size that leaves the copy nowhere
       // is refused rather than drawn over the type or the lockup.
       if (box.w <= w0) return true;
-      if (textSweep(true).overflow) { cardImage.w = w0; cardImage.h = h0; return false; }
+      if (textSweep(liveInsets()).overflow) { el.w = w0; el.h = h0; return false; }
       return true;
     }
-    if (!cardImage) return false;
     // A HELD frame has no position to resize about -- but shrinking it is
     // exactly how a writer answers "no room", so the size is taken and
     // tryPlace() puts it down on the next render if it now fits.
-    if (!cardImage.placed) {
-      const box = shapeFrame(cardImage.shape,
-                             cardImage.w + (corner === 'nw' || corner === 'sw' ? -dx : dx));
-      cardImage.w = box.w; cardImage.h = box.h;
+    if (!el.placed) {
+      const box = frameSize(el, want);
+      el.w = box.w; el.h = box.h;
       return true;
     }
-    const west = corner === 'nw' || corner === 'sw';
     const north = corner === 'nw' || corner === 'ne';
     // Vertically the OPPOSITE corner is the anchor, as it always was.
     // Horizontally the TEXT is: a centred frame grows about the card's axis
     // and a left-aligned one rightward off the copy's left edge, so no
     // resize can walk the picture out of the composition.
-    const ay = north ? cardImage.y + cardImage.h : cardImage.y;
-    const e = imageEdge();
-    let w = clamp(cardImage.w + (west ? -dx : dx), IMAGE_MIN_W, imageMaxW());
-    let h = w / spec.ar;
-    if (h > H - 2 * e) { h = H - 2 * e; w = h * spec.ar; }
-    const x = insetAnchorX(w);
-    const y = north ? ay - h : ay;
-    const f = frameAt(x, y, w, h);
+    const ay = north ? el.y + el.h : el.y;
+    const box = frameSize(el, want);
+    const x = insetAnchorX(box.w);
+    const y = north ? ay - box.h : ay;
+    const f = frameAt(x, y, box.w, box.h);
     if (!imageLegal(f, ko)) return false;
-    cardImage.x = x; cardImage.y = y; cardImage.w = w; cardImage.h = h;
+    el.x = x; el.y = y; el.w = box.w; el.h = box.h;
     return true;
   }
 
   // Is this drag choosing an insertion point rather than a position?
   function flowDrag() { return !!(imageDrag && imageDrag.slots); }
 
-  // The insertion points, one y each, measured with the band OUT of the flow
-  // so the candidates cannot move as the frame does -- the same reason
+  // The insertion points, one y each, measured with the bands OUT of the
+  // flow so the candidates cannot move as the frame does -- the same reason
   // keepOut() is snapshotted at pointerdown. Each is midway between the ink
   // above the boundary and the ink below it; the last is the copy's own
   // bottom, because nothing follows it.
   function slotBoundaries() {
-    const l = textSweep(false);
+    const l = textSweep([]);
     const m = metrics(BODY, l.bodySize);
     const hm = metrics(textHeadStyle(), l.size);
     const headInk = l.headBaselines.length
@@ -1620,36 +1797,40 @@
     return best;
   }
 
-  function onImageDown(corner, e) {
-    if (picking || !cardImage || !imageFrame()) return;
+  function onImageDown(kind, corner, e) {
+    const el = insets[kind];
+    if (picking || !el || !frameOf(el)) return;
     e.preventDefault();
     e.stopPropagation();
     select(-1);                       // one selection on the card at a time
-    imageSelected = true;
+    if (insetSel !== kind) { insetSel = kind; adjusting = false; }
     imgRefused = false;
     const p = clientToCanvas(e.clientX, e.clientY);
-    // Shift, or the adjust mode a double-click turns on, pans the
-    // photograph inside the frame instead of moving the frame -- the
+    // Shift, or the adjust mode the toggle and a double-click turn on, pans
+    // the photograph inside the frame instead of moving the frame -- the
     // bubble's own rule, so the two behave the same way.
     const pan = !corner && (adjusting || e.shiftKey);
     imageDrag = {
-      corner, x0: p.x, y0: p.y, dx: 0, dy: 0,
-      fx: cardImage.x, fy: cardImage.y, fw: cardImage.w, fh: cardImage.h,
-      panX0: cardImage.panX, panY0: cardImage.panY,
+      kind, corner, x0: p.x, y0: p.y, dx: 0, dy: 0,
+      fx: el.x, fy: el.y, fw: el.w, fh: el.h,
+      panX0: el.panX, panY0: el.panY,
       moved: false, blocked: false,
       pan,
       // A move on a text card picks a BOUNDARY, not a position.
-      slots: (!corner && !pan && imageInFlow()) ? slotBoundaries() : null,
+      slots: (!corner && !pan && imageInFlow(el)) ? slotBoundaries() : null,
       slot: null,
-      at0: imageAt(),
-      keepout: imageKeepOut(),
+      at0: imageAt(el),
+      keepout: imageKeepOut(el),
     };
     try { e.currentTarget.setPointerCapture(e.pointerId); } catch (err) { /* noop */ }
+    syncImageControls();
     render();
   }
 
   function onImageMove(e) {
-    if (!imageDrag || !cardImage) return;
+    if (!imageDrag) return;
+    const el = insets[imageDrag.kind];
+    if (!el) return;
     const p = clientToCanvas(e.clientX, e.clientY);
     const dx = p.x - imageDrag.x0;
     const dy = p.y - imageDrag.y0;
@@ -1666,21 +1847,20 @@
       return;
     }
     if (imageDrag.pan) {
-      const f = imageFrame();
-      panBy(cardImage, { minX: f.x0, maxX: f.x1, minY: f.y0, maxY: f.y1 },
+      const f = frameOf(el);
+      panBy(el, { minX: f.x0, maxX: f.x1, minY: f.y0, maxY: f.y1 },
             dx, dy, imageDrag.panX0, imageDrag.panY0);
     } else if (imageDrag.corner) {
-      cardImage.x = imageDrag.fx; cardImage.y = imageDrag.fy;
-      cardImage.w = imageDrag.fw; cardImage.h = imageDrag.fh;
-      const ok = resizeFrame(imageDrag.corner, dx, dy, imageDrag.keepout);
+      el.x = imageDrag.fx; el.y = imageDrag.fy;
+      el.w = imageDrag.fw; el.h = imageDrag.fh;
+      const ok = resizeFrame(el, imageDrag.corner, dx, dy, imageDrag.keepout);
       imageDrag.blocked = !ok;
     } else {
       // Vertical only: placeFrame takes its x from the anchor, so dx moves
       // nothing. The picture belongs to the composition horizontally.
-      const spot = placeFrame(0, imageDrag.fy + dy,
-                              cardImage.w, cardImage.h, imageDrag.keepout);
+      const spot = placeFrame(0, imageDrag.fy + dy, el.w, el.h, imageDrag.keepout);
       imageDrag.blocked = !spot;
-      if (spot) { cardImage.x = spot.x; cardImage.y = spot.y; }
+      if (spot) { el.x = spot.x; el.y = spot.y; }
     }
     render();
   }
@@ -1689,16 +1869,17 @@
     if (!imageDrag) return;
     try { e.currentTarget.releasePointerCapture(e.pointerId); } catch (err) { /* noop */ }
     const flow = imageDrag.slots && imageDrag.slot !== null ? imageDrag : null;
+    const el = insets[imageDrag.kind];
     imageDrag = null;
-    if (flow) {
+    if (flow && el) {
       // Commit the boundary, then let the layout rule on it. A move that
       // will not fit gives the picture its PREVIOUS boundary back rather
       // than leaving it held: a placement that worked is not destroyed by
       // one that did not.
-      cardImage.at = flow.slot;
+      el.at = flow.slot;
       render();
-      if (lastLayout && lastLayout.imageHeld) {
-        cardImage.at = flow.at0;
+      if (lastLayout && (lastLayout.held || []).includes(el.kind)) {
+        el.at = flow.at0;
         imgRefused = true;
         render();
       }
@@ -2441,11 +2622,13 @@
     for (const r of ko.text) {
       if (!circleClearsRect(cx, cy, BUBBLE_R, r, BUBBLE_CLEAR)) return false;
     }
-    // And the inset image, with the same test from the other side. Each
-    // yields to the other only when it is itself illegal, so one move
+    // And either inset picture, with the same test from the other side.
+    // Each yields to the other only when it is itself illegal, so one move
     // settles the pair and neither can chase the other round the card.
-    const img = imageFrame();
-    if (img && !circleClearsRect(cx, cy, BUBBLE_R, img, BUBBLE_CLEAR)) return false;
+    for (const el of liveInsets()) {
+      const f = frameOf(el);
+      if (f && !circleClearsRect(cx, cy, BUBBLE_R, f, BUBBLE_CLEAR)) return false;
+    }
     const other = bubbles[i === 0 ? 1 : 0];
     if (other && Math.hypot(cx - other.cx, cy - other.cy) < BUBBLE_D + BUBBLE_GAP) return false;
     return true;
@@ -2471,8 +2654,10 @@
     for (const r of ko.text) {
       if (!circleClearsRect(cx, cy, BUBBLE_R, r, BUBBLE_CLEAR)) return r;
     }
-    const img = imageFrame();
-    if (img && !circleClearsRect(cx, cy, BUBBLE_R, img, BUBBLE_CLEAR)) return img;
+    for (const el of liveInsets()) {
+      const f = frameOf(el);
+      if (f && !circleClearsRect(cx, cy, BUBBLE_R, f, BUBBLE_CLEAR)) return f;
+    }
     return null;
   }
 
@@ -2768,18 +2953,44 @@
     // recalculated proportionally rather than compressed, which this
     // repository never does.
     //
-    // The band is `gap + frame + gap` and it REPLACES the gap at the
-    // boundary it is dropped on -- PARA_EXTRA inside the copy, the
-    // headline's own gap above it -- so no gap is ever doubled.
+    // A band is `gap + frame + gap` and it REPLACES the gap at the boundary
+    // it is dropped on -- PARA_EXTRA inside the copy, the headline's own gap
+    // above it -- so no gap is ever doubled. Two pictures on the SAME
+    // boundary stack with one gap between them, in INSET_KINDS order, so
+    // the result is never ambiguous: the photograph above the screenshot.
     const nParas = Math.max(1, paraFirst.length);
-    const slot = withImage ? clamp(Math.round(imageAt()), 0, nParas) : -1;
     const imgGap = bodySize * BODY.leading;
-    const frameH = slot >= 0 ? cardImage.h : 0;
     const bm = metrics(BODY, bodySize);
-    // The line the band sits ABOVE, or -1 when it is above the body or below
-    // all of it -- neither of which is a boundary inside the copy, and
-    // neither of which the overlay needs a gap for.
-    const bandLine = (slot > 0 && slot < nParas) ? paraFirst[slot] : -1;
+    const bands = (withImage || []).map((el) => ({
+      kind: el.kind, w: el.w, h: el.h,
+      slot: clamp(Math.round(imageAt(el)), 0, nParas),
+    }));
+    const bandsAt = (k) => bands.filter((b) => b.slot === k);
+    // What a boundary's band costs: a gap above, a gap between each pair,
+    // and a gap below.
+    const bandH = (k) => {
+      const g = bandsAt(k);
+      return g.length ? g.reduce((a, b) => a + b.h, 0) + imgGap * (g.length + 1) : 0;
+    };
+    // Where each picture lands, keyed by kind. An OUTPUT: in flow nothing
+    // stores it, which is what keeps the geometry from being circular.
+    const bandRects = {};
+    // Lay a boundary's pictures downward from the ink above it and return
+    // where the ink below begins.
+    // Which line each boundary's band sits above, for the boundaries that
+    // are INSIDE the copy. Above the body and below the last paragraph are
+    // not lines, and the overlay needs no gap for either.
+    const lineSlot = {};
+    for (let k = 1; k < nParas; k++) if (bandsAt(k).length) lineSlot[paraFirst[k]] = k;
+    const layBand = (k, inkTop) => {
+      let y = inkTop;
+      for (const b of bandsAt(k)) {
+        y += imgGap;
+        bandRects[b.kind] = { y, w: b.w, h: b.h, x: insetAnchorX(b.w) };
+        y += b.h;
+      }
+      return y + imgGap;
+    };
 
     const { h: logoH, y0: logoTop } = logoRect();
 
@@ -2796,9 +3007,6 @@
       }
     }
 
-    // The frame's rect is an OUTPUT here: in flow nothing stores it, which
-    // is what keeps the geometry from being circular.
-    let imageRect = null;
     const headInk = headBaselines.length
       ? headBaselines[headBaselines.length - 1] + metrics(hs, headSize).descent
       : TEXT_TOP;
@@ -2813,38 +3021,29 @@
         const probe = ctx.measureText(bodyLines[0] || 'H');
         y = TEXT_TOP + (probe.actualBoundingBoxAscent || bodySize * 0.75);
       }
-      if (slot === 0) {
-        const top = headBaselines.length ? headInk + imgGap : TEXT_TOP;
-        imageRect = { y: top };
-        y = top + frameH + imgGap + bm.ascent;
+      if (bandsAt(0).length) {
+        // With no headline the first picture starts ON the top margin, so
+        // the ink above it is one gap higher than the margin.
+        y = layBand(0, headBaselines.length ? headInk : TEXT_TOP - imgGap) + bm.ascent;
       }
       bodyLines.forEach((ln, i) => {
-        if (i === bandLine) {
+        const k = lineSlot[i];
+        if (k !== undefined) {
           // `y` is still the previous line's baseline here, so the band's
           // air is measured off the ink above it.
-          const top = y + bm.descent + imgGap;
-          imageRect = { y: top };
-          y = top + frameH + imgGap + bm.ascent;
+          y = layBand(k, y + bm.descent) + bm.ascent;
         } else if (i) {
           y += bodySize * BODY.leading + (bodyGaps[i] ? PARA_EXTRA : 0);
         }
         bodyBaselines.push(y);
       });
-    } else if (slot === 0) {
-      imageRect = { y: headBaselines.length ? headInk + imgGap : TEXT_TOP };
+    } else if (bandsAt(0).length) {
+      layBand(0, headBaselines.length ? headInk : TEXT_TOP - imgGap);
     }
-    if (slot === nParas) {
+    if (bandsAt(nParas).length) {
       const lastInk = bodyBaselines.length
         ? bodyBaselines[bodyBaselines.length - 1] + bm.descent : headInk;
-      imageRect = { y: lastInk + imgGap };
-    }
-    if (imageRect) {
-      imageRect.w = cardImage.w;
-      imageRect.h = frameH;
-      // The same anchor the floating frame takes: centred on the card's
-      // axis, or on the copy's own left edge. One function, so the two
-      // models cannot drift apart.
-      imageRect.x = insetAnchorX(imageRect.w);
+      layBand(nParas, lastInk);
     }
 
     // The overlay's own gap, for the ONE case CSS has to carry: a boundary
@@ -2853,10 +3052,12 @@
     // because nothing follows it. The value is exactly the extra
     // baseline-to-baseline advance the canvas took, so the browser's line
     // boxes stay the ones the canvas drew and the caret stays on the glyphs.
-    const flowGap = bandLine >= 0
-      ? { child: slot + 1,
-          px: bm.descent + 2 * imgGap + frameH + bm.ascent - bodySize * BODY.leading }
-      : null;
+    const flowGaps = [];
+    for (let k = 1; k < nParas; k++) {
+      if (!bandsAt(k).length) continue;
+      flowGaps.push({ child: k + 1,
+                      px: bm.descent + bandH(k) + bm.ascent - bodySize * BODY.leading });
+    }
 
     const blocks = [
       { name: 'textHead', el: EDIT.textHead, lines: headLines, baselines: headBaselines,
@@ -2865,13 +3066,13 @@
       { name: 'body', el: EDIT.body, lines: bodyLines, baselines: bodyBaselines,
         st: BODY, size: bodySize, ink: 'body', visible: shown.body,
         flags: bodyFlags, starts: bodyStarts, wrapsItself: true, paras: true,
-        flowGap,
+        flowGaps,
         // The overlay's box has to cover the gaps as well as the lines, or
         // the clickable area ends short of the copy. A band inside the copy
         // stands in for one paragraph gap, so it is the DIFFERENCE that is
-        // added here.
+        // added here, once per band.
         extra: PARA_EXTRA * bodyGaps.filter((g, i) => g && i).length
-             + (flowGap ? flowGap.px - PARA_EXTRA : 0) },
+             + flowGaps.reduce((a, g) => a + g.px - PARA_EXTRA, 0) },
     ];
 
     // Copy that will not fit is NOT drawn into the lockup's zone. It stays in
@@ -2901,11 +3102,11 @@
     const bottomInk = Math.max((bodyBaselines[bodyBaselines.length - 1]
                        ?? headBaselines[headBaselines.length - 1]
                        ?? TEXT_TOP) + descent,
-                       imageRect ? imageRect.y + imageRect.h : 0);
+                       ...Object.values(bandRects).map((r) => r.y + r.h));
 
     return { size: headSize, bodySize, blocks, headLines, bodyLines, bodyFlags, bodyStarts,
              bodyGaps, headBaselines, bodyBaselines, logoTop, logoH, hidden,
-             top: TEXT_TOP, rawTop: TEXT_TOP, bottomInk, imageRect, imageSlot: slot,
+             top: TEXT_TOP, rawTop: TEXT_TOP, bottomInk, bands: bandRects,
              groupH: bottomInk - TEXT_TOP, shiftY: 0,
              over: bottomInk > logoGuard() };
   }
@@ -2917,12 +3118,22 @@
   // minimum to make room for one. That costs two extra layouts in the case
   // where it will not fit, because the sweep tests the floor first.
   function chooseTextLayout() {
-    if (imageInFlow()) {
-      const fits = textSweep(true);
-      if (!fits.overflow) return fits;
-      return { ...textSweep(false), imageHeld: true };
+    const live = liveInsets();
+    if (!live.length) return textSweep([]);
+    const both = textSweep(live);
+    if (!both.overflow) return both;
+    // One picture may still fit where two did not, and the one to try is
+    // the SMALLER band -- it is the likelier of the two and it costs one
+    // sweep rather than two. Past that the copy is laid out as though
+    // neither existed and both are held: the copy wins, always.
+    if (live.length > 1) {
+      const small = live.slice().sort((a, b) => a.h - b.h)[0];
+      const one = textSweep([small]);
+      if (!one.overflow) {
+        return { ...one, held: live.filter((el) => el !== small).map((el) => el.kind) };
+      }
     }
-    return textSweep(false);
+    return { ...textSweep([]), held: live.map((el) => el.kind) };
   }
 
   // Both at the panel's sizes while the copy fits. Then the BODY steps down,
@@ -2938,7 +3149,7 @@
     // descender, where `over` measures the last line's own ink, which often
     // has none -- so a line can be clipped while the ink still clears the
     // guard. Without a picture the test is exactly the one it always was.
-    const fits = (x) => !x.over && !(withImage && x.hidden);
+    const fits = (x) => !x.over && !((withImage || []).length && x.hidden);
     let l = layoutText(hs.fixed, BODY.size, typeset, withImage);
     if (fits(l)) return { ...l, overflow: false };
     // Copy that will not fit even at the floor is answered in two layouts
@@ -3400,24 +3611,32 @@
   // there is none. Everything here is a function that already placed a frame
   // on upload; the only thing that was missing was calling them again.
   function rescueImage(l) {
-    if (isText() || !cardImage || !cardImage.img || !cardImage.placed) return false;
-    // Built from `l` rather than imageKeepOut(), which reads lastLayout: the
-    // two are the same object at this point in the render and this one
-    // stays right if the call ever moves.
-    const ko = { logo: logoRect(), text: textBoxes(l), bubbles: bubbleKeepOut() };
-    // The anchor is not optional, so it is taken BEFORE legality is judged:
-    // that is what re-places the picture the moment Align changes, in the
-    // same render, with its size, crop and zoom untouched.
-    const ax = insetAnchorX(cardImage.w);
-    const slid = Math.abs(cardImage.x - ax) > 0.01;
-    cardImage.x = ax;
-    if (imageLegal(frameAt(ax, cardImage.y, cardImage.w, cardImage.h), ko)) return slid;
-    const spot = placeFrame(ax, cardImage.y, cardImage.w, cardImage.h, ko)
-              || findSpot(cardImage.w, cardImage.h, ko);
-    if (spot) { cardImage.x = spot.x; cardImage.y = spot.y; return true; }
-    cardImage.placed = false;
-    syncImageControls();
-    return true;
+    if (isText()) return false;
+    let moved = false;
+    // The PHOTOGRAPH first and the screenshot second, which is the tie-break
+    // when both are illegal: the same shape as bubbles-before-pictures in
+    // render(), so the order a conflict is settled in is written down once
+    // rather than falling out of whichever happened to be checked first.
+    for (const el of liveInsets()) {
+      if (!el.placed) continue;
+      // Built from `l` rather than lastLayout: the two are the same object
+      // at this point in the render and this one stays right if the call
+      // ever moves.
+      const ko = imageKeepOut(el, l);
+      // The anchor is not optional, so it is taken BEFORE legality is
+      // judged: that is what re-places the picture the moment Align
+      // changes, in the same render, with its size, crop and zoom
+      // untouched.
+      const ax = insetAnchorX(el.w);
+      if (Math.abs(el.x - ax) > 0.01) { el.x = ax; moved = true; }
+      if (imageLegal(frameAt(ax, el.y, el.w, el.h), ko)) continue;
+      const spot = placeFrame(ax, el.y, el.w, el.h, ko) || findSpot(el.w, el.h, ko);
+      if (spot) { el.x = spot.x; el.y = spot.y; moved = true; continue; }
+      el.placed = false;
+      syncImageControls();
+      moved = true;
+    }
+    return moved;
   }
 
   /* ---------- bubble chrome (SVG, never exported) ---------- */
@@ -3520,8 +3739,13 @@
     syncBubbleControls();
   }
 
+  // The second editing mode, for whichever element is selected. It was a
+  // BUBBLE's test alone, which is why the inset image's double-click never
+  // did anything: adjust mode was reachable there only by holding Shift.
   function setAdjust(on) {
-    adjusting = !!on && selected >= 0 && !!bubbles[selected];
+    const onBubble = selected >= 0 && !!bubbles[selected];
+    const onInset = !!(insetSel && insets[insetSel]);
+    adjusting = !!on && (onBubble || onInset);
     syncBubbleLayer();
     syncBubbleControls();
   }
@@ -3650,13 +3874,26 @@
     // Nothing is shrunk, clipped or rewritten to make room for it, so this
     // instruction is the whole of the answer -- and #sizeNote is a paragraph
     // of the PAGE, not of the card, so it can never reach the JPG.
-    if (l.imageHeld || imgRefused) {
-      warnNote('The content is too long to accommodate an image. '
-             + 'Please shorten the text before adding an image.',
-        'The image is kept and is placed as soon as the copy leaves a line of '
-        + 'space either side of it. The copy is never shortened, clipped or set '
-        + `below the headline's ${textHeadStyle().min}px and the body's ${BODY.min}px to `
-        + 'make room for a picture.');
+    const held = l.held || [];
+    if (held.length || imgRefused) {
+      // A screenshot's own words, because what a writer can do about one is
+      // different: it can be made narrower, where a photograph's shape is
+      // the template's. With both held, or the photograph alone, the
+      // sentence is the brief's, word for word.
+      if (held.length === 1 && held[0] === 'social') {
+        warnNote('The social comment does not fit. Resize it or shorten the copy.',
+          'A screenshot is shown whole, never cropped, so it needs its full height. '
+          + 'Drag a corner or use Width to make it narrower, or shorten the copy; '
+          + 'the copy is never clipped or set below its approved minimum to make '
+          + 'room for a picture.');
+      } else {
+        warnNote('The content is too long to accommodate an image. '
+               + 'Please shorten the text before adding an image.',
+          'The image is kept and is placed as soon as the copy leaves a line of '
+          + 'space either side of it. The copy is never shortened, clipped or set '
+          + `below the headline's ${textHeadStyle().min}px and the body's ${BODY.min}px to `
+          + 'make room for a picture.');
+      }
       return;
     }
     // A photograph with nowhere legal to go is the most actionable thing the
@@ -3664,10 +3901,11 @@
     // shrunk to a sixth of its size, and it lands by itself the moment the
     // copy leaves room -- so the instruction is the whole message.
     if (imageHomeless()) {
-      warnNote('No room for the inset image — shorten the copy.',
-        'The inset image is kept and will be placed as soon as there is space '
+      const names = homelessInsets().map(insetName).join(' or the ');
+      warnNote(`No room for the ${names} — shorten the copy.`,
+        `The ${names} is kept and will be placed as soon as there is space `
         + 'for it clear of the type, the bubbles and the lockup. Shorten the copy, '
-        + 'or choose a smaller shape.');
+        + 'or make the picture smaller.');
       return;
     }
     // `hidden` as well as `overflow`: the sweep can shrink the body until the
@@ -3858,9 +4096,12 @@
   // selection, so the chrome does not linger over a finished card.
   // Clicking away finishes editing the image, the way it finishes a bubble.
   document.addEventListener('pointerdown', (e) => {
-    if (!imageSelected || imageDrag) return;
-    if (e.target.closest && (e.target.closest('.image-hit') || e.target.closest('.ctl-support'))) return;
-    imageSelected = false;
+    if (!insetSel || imageDrag) return;
+    if (e.target.closest && (e.target.closest('.image-hit')
+        || e.target.closest('.ctl-support') || e.target.closest('.ctl-social'))) return;
+    insetSel = null;
+    adjusting = false;
+    syncImageControls();
     render();
   });
 
@@ -4844,7 +5085,8 @@
       align: { ...base.align },
       shown: { ...base.shown },
       grad: { ...base.grad },
-      pickedColour: null, photo: null, bubbles: [null, null], image: null, filename: '',
+      pickedColour: null, photo: null, bubbles: [null, null],
+      image: null, social: null, filename: '',
     };
     if (kind === 'text') {
       // Charcoal and the dark lockup: white would vanish on a background
@@ -4872,10 +5114,11 @@
     return p ? { img: p.img, scaleMultiplier: p.scaleMultiplier, panX: p.panX, panY: p.panY } : null;
   }
 
-  function imageState() {
-    return cardImage
-      ? { ...panelState(cardImage), shape: cardImage.shape, placed: !!cardImage.placed,
-          at: imageAt(), x: cardImage.x, y: cardImage.y, w: cardImage.w, h: cardImage.h }
+  function imageState(kind) {
+    const el = insets[kind];
+    return el
+      ? { ...panelState(el), kind, shape: el.shape, ar: el.ar, placed: !!el.placed,
+          at: imageAt(el), x: el.x, y: el.y, w: el.w, h: el.h }
       : null;
   }
 
@@ -4911,7 +5154,8 @@
       pickedColour: pickedColour ? pickedColour.slice() : null,
       photo: panelState(photo),
       bubbles: bubbles.map((b) => (b ? { ...panelState(b), cx: b.cx, cy: b.cy, thumb: b.thumb } : null)),
-      image: imageState(),
+      image: imageState('photo'),
+      social: imageState('social'),
       filename: filenameInput.value,
     };
   }
@@ -4962,21 +5206,32 @@
     // A card saved under the band model has no y and names a band instead of
     // one of the three shapes; it comes back unplaced and finds its own spot
     // on the next render rather than being dropped.
-    cardImage = st.image && st.image.img ? { ...st.image } : null;
-    if (cardImage) {
-      if (!IMAGE_SHAPES[cardImage.shape]) cardImage.shape = 'horizontal';
-      if (typeof cardImage.y !== 'number') cardImage.placed = false;
-      // A card saved before the image had a boundary: the slot is derived
-      // from where the frame was, so a picture that sat high on the card
-      // comes back near the top of the copy rather than at a fixed place.
-      if (typeof cardImage.at !== 'number') {
-        cardImage.at = typeof cardImage.y === 'number' && cardImage.y > H / 2 ? 1 : 0;
+    for (const kind of INSET_KINDS) {
+      const src = kind === 'social' ? st.social : st.image;
+      const el = src && src.img ? { ...src, kind } : null;
+      insets[kind] = el;
+      if (!el) continue;
+      if (kind === 'photo') {
+        if (!IMAGE_SHAPES[el.shape]) el.shape = 'horizontal';
+        el.ar = IMAGE_SHAPES[el.shape].ar;
+      } else if (!(el.ar > 0)) {
+        // A screenshot's aspect is the file's, so it can always be
+        // recovered from the decoded image rather than trusted from state.
+        el.ar = (el.img.naturalWidth || el.img.width)
+              / (el.img.naturalHeight || el.img.height) || 1;
       }
-      const box = shapeFrame(cardImage.shape, cardImage.w);
-      cardImage.w = box.w;
-      cardImage.h = box.h;
+      if (typeof el.y !== 'number') el.placed = false;
+      // A card saved before the picture had a boundary: the slot is derived
+      // from where the frame was, so one that sat high on the card comes
+      // back near the top of the copy rather than at a fixed place.
+      if (typeof el.at !== 'number') {
+        el.at = typeof el.y === 'number' && el.y > H / 2 ? 1 : 0;
+      }
+      const box = frameSize(el, el.w);
+      el.w = box.w;
+      el.h = box.h;
     }
-    imageSelected = false;
+    insetSel = null;
     imgRefused = false;
     syncImageControls();
     selected = -1;
@@ -5038,62 +5293,100 @@
             BUBBLE_D, BUBBLE_R, BUBBLE_RING, BUBBLE_EDGE, BUBBLE_CLEAR, BUBBLE_GAP,
             IMAGE_MIN_W },
 
-    // The supporting image, for the suite and for anything scripted.
-    setSupportImage: (img, shape) => {
-      setCardImage(img, shape);
-      return imageFrame();
+    // The two inset pictures, for the suite and for anything scripted. The
+    // kind is the LAST argument and defaults to the photograph, so every
+    // call written before there were two still means what it said.
+    setSupportImage: (img, shape, kind) => {
+      setInsetImage(kind || 'photo', img, shape);
+      return frameOf(insets[kind || 'photo']);
     },
     setSupportShape: setImageShape,
-    supportFrame: () => imageFrame(),
-    supportState: () => imageState(),
-    supportPlaced: () => (imageInFlow() ? !!imageFrame() : !!(cardImage && cardImage.placed)),
+    setSocialWidth,
+    resetSocial,
+    supportFrame: (kind) => frameOf(insets[kind || 'photo']),
+    supportState: (kind) => imageState(kind || 'photo'),
+    supportPlaced: (kind) => {
+      const el = insets[kind || 'photo'];
+      return imageInFlow(el) ? !!frameOf(el) : !!(el && el.placed);
+    },
     supportHomeless: imageHomeless,
-    // In flow: which boundary the picture is on, where the boundaries are,
+    // In flow: which boundary a picture is on, where the boundaries are,
     // whether the copy left room for it, and a drop on a given boundary,
     // through the same commit-and-rule-on-it path a pointer takes.
-    supportSlot: () => (cardImage ? imageAt() : null),
-    supportSlots: () => (imageInFlow() ? slotBoundaries() : null),
-    supportHeld: () => !!(lastLayout && lastLayout.imageHeld),
+    supportSlot: (kind) => (insets[kind || 'photo'] ? imageAt(insets[kind || 'photo']) : null),
+    supportSlots: () => (isText() ? slotBoundaries() : null),
+    supportHeld: (kind) => {
+      const held = (lastLayout && lastLayout.held) || [];
+      return kind ? held.includes(kind) : held.length > 0;
+    },
     supportRefused: () => imgRefused,
-    dropSupportAt: (slot) => {
-      if (!imageInFlow()) return null;
-      const at0 = imageAt();
+    dropSupportAt: (slot, kind) => {
+      const el = insets[kind || 'photo'];
+      if (!imageInFlow(el)) return null;
+      const at0 = imageAt(el);
       imgRefused = false;
-      cardImage.at = slot;
+      el.at = slot;
       render();
-      if (lastLayout && lastLayout.imageHeld) {
-        cardImage.at = at0;
+      if (lastLayout && (lastLayout.held || []).includes(el.kind)) {
+        el.at = at0;
         imgRefused = true;
         render();
       }
-      return { at: imageAt(), moved: imageAt() === slot, frame: imageFrame() };
+      return { at: imageAt(el), moved: imageAt(el) === slot, frame: frameOf(el) };
     },
-    supportSelected: () => imageSelected,
-    selectSupport: (on) => { imageSelected = !!on && !!cardImage; render(); },
-    clearSupportImage: () => {
-      cardImage = null; imageSelected = false; syncImageControls(); render();
+    supportSelected: (kind) => insetSel === (kind || 'photo'),
+    insetSelected: () => insetSel,
+    selectSupport: (on, kind) => {
+      const k = kind || 'photo';
+      insetSel = on && insets[k] ? k : null;
+      if (!insetSel) adjusting = false;
+      syncImageControls();
+      render();
+    },
+    // The second editing mode, as the toolbar's toggle sets it.
+    setSupportAdjust: (on, kind) => {
+      const k = kind || 'photo';
+      if (!insets[k]) return null;
+      insetSel = k;
+      select(-1);
+      setAdjust(!!on);
+      syncImageControls();
+      render();
+      return adjusting;
+    },
+    supportAdjusting: () => adjusting,
+    clearSupportImage: (kind) => {
+      const k = kind || 'photo';
+      insets[k] = null;
+      if (insetSel === k) { insetSel = null; adjusting = false; }
+      syncImageControls();
+      render();
     },
     // Move the frame to a point, through the same guard rails a drag uses.
-    moveSupport: (x, y) => {
-      if (!cardImage || !cardImage.placed) return null;
-      const spot = placeFrame(x, y, cardImage.w, cardImage.h, imageKeepOut());
-      if (spot) { cardImage.x = spot.x; cardImage.y = spot.y; }
+    // The x is ignored: horizontally the frame belongs to the composition.
+    moveSupport: (x, y, kind) => {
+      const el = insets[kind || 'photo'];
+      if (!el || !el.placed) return null;
+      const spot = placeFrame(x, y, el.w, el.h, imageKeepOut(el));
+      if (spot) { el.x = spot.x; el.y = spot.y; }
       render();
-      return { frame: imageFrame(), blocked: !spot };
+      return { frame: frameOf(el), blocked: !spot };
     },
     // Resize from a corner, as a handle drag does.
-    resizeSupport: (corner, dx, dy) => {
-      const ok = resizeFrame(corner, dx, dy, imageKeepOut());
+    resizeSupport: (corner, dx, dy, kind) => {
+      const el = insets[kind || 'photo'];
+      const ok = resizeFrame(el, corner, dx, dy, imageKeepOut(el));
       render();
-      return { frame: imageFrame(), blocked: !ok };
+      return { frame: frameOf(el), blocked: !ok };
     },
-    panSupport: (dx, dy) => {
-      if (!cardImage || !imageFrame()) return null;
-      const f = imageFrame();
-      panBy(cardImage, { minX: f.x0, maxX: f.x1, minY: f.y0, maxY: f.y1 },
-            dx, dy, cardImage.panX, cardImage.panY);
+    panSupport: (dx, dy, kind) => {
+      const el = insets[kind || 'photo'];
+      if (!el || !frameOf(el)) return null;
+      const f = frameOf(el);
+      panBy(el, { minX: f.x0, maxX: f.x1, minY: f.y0, maxY: f.y1 },
+            dx, dy, el.panX, el.panY);
       render();
-      return { panX: cardImage.panX, panY: cardImage.panY };
+      return { panX: el.panX, panY: el.panY };
     },
     // Bubbles. addBubble resolves after decode and render, because a file
     // dialog cannot be driven headlessly.

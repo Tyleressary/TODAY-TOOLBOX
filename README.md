@@ -259,13 +259,19 @@ canvas and the same corner, in the brand's cream.
 - **One or two columns**, chosen by the user, with an 80px gutter and the
   columns balanced by rendered height rather than by count.
 
-#### Two pictures, two names
+#### Four picture tools, four names
 
-- **Background image** fills the card and sits behind everything.
-- **Inset image** is a photograph placed within the card, resized, cropped,
-  zoomed and repositioned on its own.
+| Feature | For | Shape |
+|---|---|---|
+| **Background image** | Full-card photography | The whole canvas |
+| **Inset image** | Supporting photography | Horizontal, square, vertical |
+| **Social comment** | Audience reactions and screenshots | The screenshot's own |
+| **Image bubble** | A small circular portrait | A circle |
 
-The toolbar uses those two names throughout, on every card type.
+The toolbar uses those names throughout, on every card type. A card can
+carry a Background image, an Inset image, a Social comment and two bubbles
+at once; each keeps its own position, size, crop and settings, and each
+keeps clear of the others.
 
 #### Inset images (all three Carousel card types)
 
@@ -333,6 +339,40 @@ so there the image is an editorial block in the content sequence instead.
   reshaping, panning, replacing and removing work as they do on a floating
   picture, and a click in the copy under the band still lands on the
   character under the pointer.
+
+#### Moving the frame, or the picture inside it
+
+Two editing modes, as the bubble has always had:
+
+- **Drag** the frame to move it, or a corner to resize it.
+- **Adjust** — the button in the picture's own controls, a double-click on
+  the canvas, or holding Shift — moves the *photograph inside* the frame
+  instead, to choose the crop. The outline goes dashed and the cursor
+  becomes a grab, so the two are never confused.
+
+#### Social comment
+
+For screenshots of Instagram and Facebook comments, X posts and replies —
+anything an audience said that belongs in the story.
+
+- **The frame is the screenshot's own shape.** Its aspect comes from the
+  file, so nothing is ever cropped to fit a photographic preset: a two-line
+  comment gets a compact frame, a long thread a tall one.
+- **Width is the only size control**; the height follows it. *Reset* puts
+  the frame back to the screenshot's own proportions at full width, which
+  is also the undo for a zoom.
+- **It starts as wide as the copy** — the most legible the card allows —
+  and steps down only as far as it must to fit the space the type leaves.
+  It never goes below 600px wide on its own: below that a phone
+  screenshot's text stops being readable, so the card says the screenshot
+  needs resizing or the copy shortening instead.
+- **The text stays crisp.** The screenshot is drawn from the decoded
+  original in one pass and exported at full quality; measured, every edge
+  of its text survives into the JPG.
+- It moves, selects, resizes, zooms, adjusts, replaces and removes exactly
+  as the Inset image does, keeps clear of the type, the lockup, the bubbles
+  and the other picture, and can be dropped between paragraphs on a Text
+  card.
 
 #### Cooking Club Cover
 

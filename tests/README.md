@@ -128,6 +128,12 @@ BASE=http://localhost:9000 node tests/card-delete.js
   screen with a non-zero box, and a photograph chosen through its own file
   input — not through the engine's setter, which is what every other check
   here uses — lands on the card and opens the shape and zoom controls.
+  *The two modes*: the Adjust control turns the second one on and the frame
+  says so, a drag then moves the photograph and leaves the frame where it
+  is, and with it off the same drag moves the frame and leaves the crop
+  alone; the options show only while the picture is selected. *Two bands*: a
+  photograph and a screenshot on one text card sit on their own boundaries in
+  the copy's order, with the caret still on the glyphs below the first.
   *The anchor*: across three styles, two alignments and three shapes,
   centred type puts the frame's centre on the card's axis to the pixel and
   left-aligned type puts its left edge on the copy's own left edge (100,
@@ -138,6 +144,18 @@ BASE=http://localhost:9000 node tests/card-delete.js
   the middle of the picture is not a legal bubble centre, and each dragged
   at the other stops clear of it. *The names*: the toolbar says
   "Background image" and "Inset image".
+- **`card-social.js`** — the social comment, from the brief's own list: a
+  short Instagram comment, a long Facebook one, a multi-paragraph X post and
+  an unusual ratio all take the FILE's proportions rather than a preset, with
+  the height derived from the width and a long comment really taking more of
+  the card than a short one; all four corner markers of the screenshot are on
+  the canvas, so nothing is cropped; Width sets the width and the ratio never
+  moves, Reset restores it; the frame drags, stays inside the safe margins and
+  never reaches the lockup; a photograph and a screenshot sit on one card with
+  the same clearance between them as off the type; one taller than the card is
+  capped by the card's height and held with a warning that names it; and the
+  export keeps every edge of its text (156 of 156 measured) and matches the
+  canvas to within two levels.
 - **`cooking-club.js`** — the workspace: it opens on a provisional card and
   commits on the first edit as the Builder does, Headline and Recipe cards
   live in one project each keeping its own content, duplicate inserts an

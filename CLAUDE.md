@@ -625,15 +625,56 @@ so the whole team gets them, rather than in one person's browser.
   `.card-tools .control-group[hidden] { display: none; }`: `.control-group`
   sets `display: flex`, and an author rule outranks the UA's `[hidden]`,
   which is why `.tool-panel[hidden]` carries the same line.
-- TWO PICTURES, TWO NAMES, used in the toolbar and everywhere here: the
+- THREE PICTURES, THREE NAMES, used in the toolbar and everywhere here: the
   BACKGROUND IMAGE fills the card and sits behind everything (`#uploadRow`,
-  `ctl-image`, the label written in `buildUploadSlot()`), and the INSET
-  IMAGE is a photograph placed within it (`#imageGroup`, `ctl-support`).
+  `ctl-image`, the label written in `buildUploadSlot()`); the INSET IMAGE is
+  a photograph placed within it (`#imageGroup`, `ctl-support`); and the
+  SOCIAL COMMENT is a screenshot of an audience reaction (`#socialGroup`,
+  `ctl-social`). The circular BUBBLE is the fourth and oldest.
   They were both called "Image" until the names were asked for, which is
   why the internal identifiers still read `cardImage` / `imageFrame()`: a
   mechanical rename across `app.js` would have buried the change that
   mattered. The names the TEAM sees are the two above, and the suite checks
   both labels.
+- ONE RECORD TYPE, TWO SLOTS: `insets.photo` and `insets.social`, either or
+  both null, and a card may carry one of each. They differ in ONE place --
+  where the aspect comes from. A photograph's `ar` is the shape the writer
+  picked; a screenshot's is the FILE's, `naturalWidth / naturalHeight`, and
+  that single line is the whole of "do not force social screenshots into
+  photographic proportions". Everything else is shared, because none of it
+  ever cared which picture it was placing: the anchor, the guard rails,
+  `placeFrame()`, `findSpot()`, `fitInset()`, the drag, the corner handles,
+  the flow band and the export. `frameSize(el, w)` derives the height from
+  the width and that picture's own `ar`, so a short comment takes a compact
+  frame and a long one a tall frame with no preset in the way.
+  The pictures keep off EACH OTHER as well as off the type, the lockup and
+  the bubbles -- `imageKeepOut(self)` excludes only itself -- and the order
+  a conflict is settled in is written down rather than left to chance:
+  `rescueBubbles()` runs before `rescueImage()`, and inside the latter the
+  photograph is rescued before the screenshot.
+- A SOCIAL COMMENT'S FLOOR IS LEGIBILITY, not composition: `SOCIAL_MIN_W` is
+  **600**, where a 1080px phone capture draws at 0.556, so body text taken
+  at 3x (42px) lands at 23px on the exported card. At a photograph's 220 the
+  same text would be 8.5px. The fitting search stops at 600 and the card
+  warns instead of shrinking a comment out of readability, and the slider
+  and a corner drag stop there too. The ONE thing that overrides it is the
+  card's own height: a 900x2400 screenshot is 1380 tall at 517 wide, and
+  517 is what it gets, because otherwise it could not be shown whole at all.
+  `Reset` puts the frame back to the measure's width, the file's aspect and
+  zoom 1 -- the undo for a zoom, which is the only thing that can crop a
+  screenshot.
+- `setAdjust()` TESTED ONLY BUBBLES. `adjusting = on && selected >= 0 &&
+  bubbles[selected]`, so the inset image's double-click set it and it
+  immediately read false: the second editing mode was reachable there by
+  holding Shift and no other way, which is why nobody found it. It now takes
+  either selection, and each picture's group carries an **Adjust** toggle
+  that says which mode is live. The canvas already said it -- a solid
+  outline for the frame, dashes and a grab cursor for the picture inside.
+- Each group's OPTIONS are on screen only while that picture is SELECTED,
+  which the brief asks for and which is also what keeps the toolbar from
+  growing: Add/Replace and Remove are always there, the shapes, the width,
+  the zoom and Adjust are not. Fifteen groups now, 579px tall, so 1366x768
+  and 1280x800 scroll the column where only the first did before.
 - The INSET IMAGE is TWO MODELS in one record, and which one is live is
   the card's own: on a headline or quote card it FLOATS -- clicked, dragged
   and resized on the canvas, held off the type and the lockup by the bubble's
@@ -789,6 +830,15 @@ so the whole team gets them, rather than in one person's browser.
   which reads as broken) or by moving the type. That row of zeros is WHY the
   text card reflows instead: a picture on the card that is all copy has to
   make its own room, and the four boundaries below are where it makes it.
+- IN FLOW there is one band PER PICTURE, each on its own boundary, and two
+  on the same boundary stack with one gap between them in `INSET_KINDS`
+  order -- the photograph above the screenshot -- so the result is never
+  ambiguous. `layoutText` takes the LIST of pictures rather than a flag, a
+  boundary's band costs `gap * (n + 1) + the heights`, and `setFlowGap()`
+  writes one stylesheet rule per band. The sweep tries BOTH pictures, then
+  the one with the smaller band alone -- the likelier of the two, and one
+  extra sweep rather than two -- and then neither, holding what did not fit.
+  The copy wins, as it always has.
 - IN FLOW the boundaries are `0 ... n` for n paragraphs: 0 above the body --
   under the headline when there is one -- k before paragraph k, and n below
   the last. The four positions the brief names are that whole range, so

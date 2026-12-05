@@ -386,6 +386,149 @@ const TOO_LONG = 'The content is too long to accommodate an image. '
      `and the picture dragged onto a bubble is PUSHED clear of it rather than `
      + `refused -- which is what says the escape converges on a round blocker`);
 
+  /* ---- the two editing modes, and the control that names them ---- */
+
+  // The frame and the photograph inside it have always both been movable;
+  // what was missing was any way to tell. The claim here is that the toggle
+  // switches which one a plain drag moves -- so a writer adjusting a crop
+  // can never move the frame by accident.
+  const modes = await (async () => {
+    await setStyle('headline');
+    await page.evaluate(async () => {
+      window.__card.clearSupportImage();
+      window.__card.setAlign('center', 'original');
+      await new Promise((r) => setTimeout(r, 200));
+      await window.T.put('square', 1400, 1400);
+      window.__card.resizeSupport('se', -200, -200);
+      await new Promise((r) => setTimeout(r, 200));
+      window.__card.setSupportAdjust(true);
+      await new Promise((r) => setTimeout(r, 200));
+    });
+    const mid = await page.evaluate(() => {
+      const f = window.__card.supportFrame();
+      const c = document.getElementById('canvas').getBoundingClientRect();
+      return { x: c.left + ((f.x0 + f.w / 2) / 1200) * c.width,
+               y: c.top + ((f.y0 + f.h / 2) / 1500) * c.height,
+               frame: f, pan: window.__card.supportState().panY,
+               cls: document.querySelector('.image-hit').getAttribute('class'),
+               on: window.__card.supportAdjusting() };
+    });
+    // a plain drag, with adjust ON
+    await page.mouse.move(mid.x, mid.y);
+    await page.mouse.down();
+    await page.mouse.move(mid.x, mid.y + 60, { steps: 6 });
+    await page.mouse.up();
+    await page.waitForTimeout(300);
+    const after = await page.evaluate(() => ({
+      frame: window.__card.supportFrame(), pan: window.__card.supportState().panY }));
+    // and with adjust OFF
+    await page.evaluate(() => { window.__card.setSupportAdjust(false); });
+    await page.waitForTimeout(200);
+    await page.mouse.move(mid.x, mid.y);
+    await page.mouse.down();
+    await page.mouse.move(mid.x, mid.y + 60, { steps: 6 });
+    await page.mouse.up();
+    await page.waitForTimeout(300);
+    const off = await page.evaluate(() => ({
+      frame: window.__card.supportFrame(), pan: window.__card.supportState().panY,
+      cls: document.querySelector('.image-hit').getAttribute('class') }));
+    return { mid, after, off };
+  })();
+  ok(modes.mid.on && /is-adj/.test(modes.mid.cls),
+     `the Adjust control turns the second mode on, and the frame says so `
+     + `-> class "${modes.mid.cls}"`);
+  ok(modes.after.frame.y0 === modes.mid.frame.y0 && modes.after.pan !== modes.mid.pan,
+     `with it on, a drag moves the PHOTOGRAPH and leaves the frame where it is `
+     + `-> pan ${modes.mid.pan.toFixed(3)} to ${modes.after.pan.toFixed(3)}, y still `
+     + `${Math.round(modes.after.frame.y0)}`);
+  ok(modes.off.frame.y0 !== modes.after.frame.y0 && modes.off.pan === modes.after.pan
+     && /is-sel/.test(modes.off.cls),
+     `with it off, the same drag moves the FRAME and leaves the crop alone `
+     + `-> y ${Math.round(modes.after.frame.y0)} to ${Math.round(modes.off.frame.y0)}`);
+
+  // Part 7: the options are on screen only while that picture is selected,
+  // which is what keeps a toolbar with two pictures on it the height it was.
+  const gated = await page.evaluate(async () => {
+    const opts = () => !document.getElementById('imageOpts').hidden;
+    window.__card.selectSupport(true);
+    await new Promise((r) => setTimeout(r, 150));
+    const on = opts();
+    window.__card.selectSupport(false);
+    await new Promise((r) => setTimeout(r, 150));
+    return { on, off: opts(), add: !document.getElementById('imagePick').hidden };
+  });
+  ok(gated.on && !gated.off && gated.add,
+     'the shape, zoom and Adjust controls show only while the picture is selected, '
+     + 'and Add/Replace always');
+
+  /* ---- a photograph and a screenshot in one text card's copy ---- */
+
+  const twoBands = await page.evaluate(async () => {
+    const mk = async (w, h, col) => {
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      const q = c.getContext('2d'); q.fillStyle = col; q.fillRect(0, 0, w, h);
+      const i = new Image();
+      await new Promise((r) => { i.onload = r; i.src = c.toDataURL('image/png'); });
+      return i;
+    };
+    window.__carousel.setStyle('text');
+    await new Promise((r) => setTimeout(r, 450));
+    window.__card.clearSupportImage('photo');
+    window.__card.clearSupportImage('social');
+    const st = window.__card.getState();
+    st.text = { ...st.text, textHead: 'A short headline',
+      body: '<div>First paragraph.</div><div>Second paragraph.</div><div>Third one.</div>' };
+    window.__card.setState(st);
+    await new Promise((r) => setTimeout(r, 450));
+    window.__card.setSupportImage(await mk(900, 900, '#1d7f3f'), 'square');
+    await new Promise((r) => setTimeout(r, 350));
+    window.__card.resizeSupport('se', -320, -320);
+    window.__card.setSupportImage(await mk(1080, 320, '#b03a2e'), null, 'social');
+    await new Promise((r) => setTimeout(r, 400));
+    window.__card.dropSupportAt(1, 'photo');
+    window.__card.dropSupportAt(3, 'social');
+    await new Promise((r) => setTimeout(r, 400));
+    const a = window.__card.supportFrame('photo');
+    const b = window.__card.supportFrame('social');
+    // the caret, on the paragraph below the upper band
+    const el = document.getElementById('edBody');
+    let off = null;
+    if (el.childNodes[1] && el.childNodes[1].firstChild) {
+      const node = el.childNodes[1].firstChild;
+      const r = document.createRange();
+      r.setStart(node, 0); r.setEnd(node, 1);
+      const box = r.getBoundingClientRect();
+      const hit = document.caretRangeFromPoint(box.left + box.width / 2,
+                                               box.top + box.height / 2);
+      if (hit) {
+        const pre = document.createRange();
+        pre.setStart(el, 0); pre.setEnd(hit.startContainer, hit.startOffset);
+        off = pre.toString().length;
+      }
+    }
+    const out = { a: a && { y: Math.round(a.y0), h: Math.round(a.h) },
+                  b: b && { y: Math.round(b.y0), h: Math.round(b.h) },
+                  slots: [window.__card.supportSlot('photo'), window.__card.supportSlot('social')],
+                  want: el.childNodes[0].textContent.length, got: off };
+    // Leave the card as the checks below expect to find it: a headline
+    // card carrying one placed photograph and no screenshot.
+    window.__card.clearSupportImage('social');
+    window.__card.clearSupportImage('photo');
+    window.__carousel.setStyle('headline');
+    await new Promise((r) => setTimeout(r, 450));
+    await window.T.put('square', 900, 900);
+    return out;
+  });
+  ok(twoBands.a && twoBands.b && twoBands.slots[0] === 1 && twoBands.slots[1] === 3,
+     `both pictures sit in the copy, each on its own boundary -> photo at `
+     + `${twoBands.slots[0]} (y ${twoBands.a && twoBands.a.y}), screenshot at `
+     + `${twoBands.slots[1]} (y ${twoBands.b && twoBands.b.y})`);
+  ok(twoBands.a && twoBands.b && twoBands.a.y + twoBands.a.h < twoBands.b.y,
+     'in the order the copy puts them, the earlier boundary above the later');
+  ok(twoBands.got !== null && Math.abs(twoBands.got - twoBands.want) <= 1,
+     `and the caret still lands on the glyphs below the first band -> offset `
+     + `${twoBands.got} against ${twoBands.want}`);
+
   /* ---- the two names ---- */
 
   const names = await page.evaluate(() => ({
@@ -432,7 +575,7 @@ const TOO_LONG = 'The content is too long to accommodate an image. '
     await new Promise((q) => setTimeout(q, 150));
     const after = window.__card.supportSelected();
     const cls = document.querySelector('.image-hit').getAttribute('class');
-    const handles = document.querySelectorAll('.image-handle').length;
+    const handles = document.querySelectorAll('.image-hit.is-photo .image-handle').length;
     // click away
     down(at(20, 20), document.body);
     await new Promise((q) => setTimeout(q, 150));

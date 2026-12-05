@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="../../assets/toolbox.css?v=13">
   <link rel="stylesheet" href="../../assets/proofread.css?v=2">
   <link rel="stylesheet" href="../../assets/carousel.css?v=1">
-  <link rel="stylesheet" href="style.css?v=44">
+  <link rel="stylesheet" href="style.css?v=45">
 </head>
 <body>
   <header class="page-shell">
@@ -218,6 +218,37 @@
             <div class="image-row">
               <label class="slider-label" for="imageZoom">Zoom</label>
               <input type="range" id="imageZoom" min="1" max="3" step="0.01">
+              <button type="button" class="btn-mini" id="imageAdjust" aria-pressed="false"
+                      title="Move the photograph inside its frame instead of moving the frame">Adjust</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <!-- SOCIAL COMMENT: a screenshot of an audience reaction. The same
+           frame as the inset image, with its aspect taken from the FILE
+           rather than from a preset, which is why it has a width where the
+           inset image has three shapes. Its options appear only while it is
+           selected, like the inset image's. -->
+      <div class="control-group ctl-social" id="socialGroup">
+        <div class="image-rows" role="group" aria-labelledby="socialLabel">
+          <div class="image-row">
+            <span class="control-label" id="socialLabel">Social comment</span>
+            <label class="btn-mini" for="socialFile" id="socialPick">Add screenshot</label>
+            <input type="file" id="socialFile" accept="image/*" class="sr-field">
+            <button type="button" class="btn-mini" id="socialRemove" title="Remove the social comment" hidden>&#10005;</button>
+          </div>
+          <div class="image-only" hidden id="socialOpts">
+            <div class="image-row">
+              <label class="slider-label" for="socialWidth">Width</label>
+              <input type="range" id="socialWidth" min="600" max="1000" step="1">
+              <button type="button" class="btn-mini" id="socialReset"
+                      title="Back to the screenshot's own proportions, full width and no zoom">Reset</button>
+            </div>
+            <div class="image-row">
+              <label class="slider-label" for="socialZoom">Zoom</label>
+              <input type="range" id="socialZoom" min="1" max="3" step="0.01">
+              <button type="button" class="btn-mini" id="socialAdjust" aria-pressed="false"
+                      title="Move the screenshot inside its frame instead of moving the frame">Adjust</button>
             </div>
           </div>
         </div>
@@ -286,7 +317,7 @@
   <script src="../../assets/smart-punctuation.js?v=19"></script>
   <script src="../../assets/proofreader.js?v=1"></script>
   <script src="../../assets/proofread-ui.js?v=1"></script>
-  <script src="app.js?v=47"></script>
+  <script src="app.js?v=48"></script>
   <script src="../../assets/carousel.js?v=1"></script>
   <script src="carousel.js?v=8"></script>
 </body>
