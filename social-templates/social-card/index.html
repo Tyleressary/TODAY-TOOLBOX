@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="../../assets/toolbox.css?v=13">
   <link rel="stylesheet" href="../../assets/proofread.css?v=2">
   <link rel="stylesheet" href="../../assets/carousel.css?v=1">
-  <link rel="stylesheet" href="style.css?v=45">
+  <link rel="stylesheet" href="style.css?v=46">
 </head>
 <body>
   <header class="page-shell">
@@ -294,6 +294,18 @@
                 <label><input type="checkbox" id="bodyToggle" checked> Body copy</label>
               </div>
             </div>
+            <!-- Four formats of the one body block, never four templates:
+                 a paragraph is an item, and only the marker and the indent
+                 change. Plain text is what the body has always been. -->
+            <div class="control-group ctl-list">
+              <label class="control-label" for="listSelect">List style</label>
+              <select class="select-control" id="listSelect">
+                <option value="plain" selected>Plain text</option>
+                <option value="bullet">Bullets</option>
+                <option value="number">Numbers</option>
+                <option value="check">Checkboxes</option>
+              </select>
+            </div>
           </div>
           <div class="tool-panel is-stub" id="panelStub" data-style="stub" hidden>
             <p class="stub-note" id="stubNote"></p>
@@ -317,7 +329,7 @@
   <script src="../../assets/smart-punctuation.js?v=19"></script>
   <script src="../../assets/proofreader.js?v=1"></script>
   <script src="../../assets/proofread-ui.js?v=1"></script>
-  <script src="app.js?v=48"></script>
+  <script src="app.js?v=49"></script>
   <script src="../../assets/carousel.js?v=1"></script>
   <script src="carousel.js?v=8"></script>
 </body>

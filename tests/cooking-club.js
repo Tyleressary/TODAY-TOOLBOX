@@ -198,8 +198,8 @@ const ok = (c, m) => { console.log((c ? '  PASS  ' : '  FAIL  ') + m); if (!c) f
      `while its trash is where it always was -> ${builder.del} on ${builder.slots}`);
   ok(builder.feats.duplicate === false && builder.feats.reorder === false,
      'because it does not ask for them');
-  ok(builder.styles === 'Headline,Quote,Text,Listicle,Meme',
-     `and its five styles are unchanged -> ${builder.styles}`);
+  ok(builder.styles === 'Headline,Quote,Text,Meme',
+     `and its styles are the Builder's own -> ${builder.styles}`);
   ok(otherErrs.length === 0, 'no js errors there either'
      + (otherErrs.length ? ': ' + otherErrs.join(' | ') : ''));
 

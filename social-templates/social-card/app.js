@@ -171,6 +171,89 @@
   const BODY = { family: SANS, weight: 400, size: 65, min: 52, leading: 1.00,
                  tracking: 0, wordSpace: null, paras: true, rich: true };
 
+  // ---- the body as a LIST ----
+  // Four formats of the one block: a paragraph is an item, and the only
+  // thing that changes is the marker and the indent it hangs in. `plain` is
+  // exactly what the body has always been, and every expression below
+  // evaluates to the one it replaced when it is selected -- the same rule
+  // emFlags() follows, and what keeps every card made before this one
+  // where it was.
+  const LIST_STYLES = ['plain', 'bullet', 'number', 'check'];
+  // Measured off the supplied bullet reference, which is 1200x1500 and so
+  // in canvas pixels, and divided by ITS body size of 45 -- em factors,
+  // because the fitting sweep moves the body and the markers have to move
+  // with it rather than stranding a 50px gutter under 52px type.
+  //
+  // The reference locates the block as well as the marker: its item text
+  // pens at ~150 and its longest line inks to 1062, which greedy wrapping
+  // puts in a measure of 910-955, i.e. a right edge on 1100 -- the card's
+  // own margin. So the list sits in the existing 1000px box and the marker
+  // column is a gutter INSIDE it, not a hang into the margin.
+  const LIST_GUTTER = 50 / 45;     // text pen 150 against the box's left 100
+  const MARK_INSET = 11 / 45;      // the disc inks 111, so 11 into the gutter
+  const BULLET_D = 10 / 45;        // 111..120
+  const MARK_RISE = 13 / 45;       // its centre 13 above the baseline at 499
+  // The least air between the widest marker and the text. A disc needs
+  // 0.244 + 0.222 + 0.5 = 0.966em and so takes the gutter above, which is
+  // what reproduces the reference; `10.` needs more and gets it, the way
+  // the Recipe card derives its quantity column from the widest quantity
+  // on the card rather than from a number written down twice.
+  const MARK_GAP = 0.5;
+  // A checkbox is a square on the disc's own centre. 0.40em is 26px against
+  // the body's 43px cap at 65 -- present without being the loudest thing on
+  // the line, which the brief asks for in those words.
+  const BOX_SIDE = 0.40;
+  const BOX_STROKE = 0.05;
+  const TICK_STROKE = 0.06;
+  let listStyle = 'plain';
+  // A list is a text card's business only. Asked on any other style the
+  // answer is no, so nothing a headline or quote card does can reach any of
+  // the arithmetic below.
+  function listOn() { return isText() && listStyle !== 'plain'; }
+
+  // The marker each item carries, in order, and null where it carries none:
+  // an EMPTY item takes no marker and is not counted, so a blank line never
+  // shows a stray dot and the numbering skips it rather than spending one.
+  function listMarks(paras) {
+    let n = 0;
+    return paras.map((p) => {
+      if (!p.text.trim()) return null;
+      n += 1;
+      if (listStyle === 'number') return { kind: 'number', text: `${n}.` };
+      if (listStyle === 'check') return { kind: 'check', checked: !!p.checked };
+      return { kind: 'bullet' };
+    });
+  }
+
+  // ONE derived number for the marker column, so the marker, the measure,
+  // the overlay and the hit target cannot disagree about where the text
+  // starts. The widest marker on THIS card drives it, which is what keeps
+  // `9.` and `10.` in the same column.
+  function listIndent(size, marks) {
+    if (!listOn()) return 0;
+    let widest = listStyle === 'check' ? BOX_SIDE * size : BULLET_D * size;
+    if (listStyle === 'number') {
+      widest = 0;
+      for (const m of marks) {
+        if (!m) continue;
+        widest = Math.max(widest, measureLine(m.text, BODY, size));
+      }
+    }
+    return Math.max(LIST_GUTTER * size, MARK_INSET * size + widest + MARK_GAP * size);
+  }
+
+  // The body's style with the marker column taken off its left. Memoised by
+  // indent: a fresh object each render would re-measure the emphasis faces
+  // every frame for a style that has not changed.
+  let listStyleCache = null;
+  function bodyStyle(indent) {
+    if (!indent) return BODY;
+    if (!listStyleCache || listStyleCache.boxLeft !== BOX_LEFT + indent) {
+      listStyleCache = { ...BODY, boxW: BOX_W - indent, boxLeft: BOX_LEFT + indent };
+    }
+    return listStyleCache;
+  }
+
   // Measured off the reference, where each card is 130px for 1200 so these
   // are +/- 9: the headline's ink top at 231 on all three text cards -- the
   // short one included, which leaves its white space at the bottom, so the
@@ -419,6 +502,7 @@
     caption: document.getElementById('edCaption'),
   };
   const fontSelect = document.getElementById('fontSelect');
+  const listSelect = document.getElementById('listSelect');
   const alignXGroup = document.getElementById('alignX');
   const alignYGroup = document.getElementById('alignY');
   // The editorial line-breaking pass has no control any more: it is gated on
@@ -546,7 +630,13 @@
     if (!t) return [''];
     return wrap(t, st, size, boxW(st), null).map(() => '');
   }
-  function boxLeft(st) { return (W - boxW(st)) / 2; }
+  // Centred in the canvas unless the style names its own left edge. The
+  // override exists for ONE caller -- a list's body, whose box is the
+  // ordinary one with the marker column taken off the left -- and it is
+  // what lets wrap(), drawLine(), placeholderLines(), textBoxes() and the
+  // overlay all follow the indent with no new argument threaded through
+  // any of them.
+  function boxLeft(st) { return st.boxLeft != null ? st.boxLeft : (W - boxW(st)) / 2; }
 
   // The editable's own characters, verbatim. The only transformation is
   // mapping our injected line-break newlines back to the single space each
@@ -592,7 +682,20 @@
           dirty = true;
           continue;
         }
-        while (n.attributes.length) { n.removeAttribute(n.attributes[0].name); dirty = true; }
+        // Every attribute goes, with ONE exception: a checkbox item's own
+        // state, on a paragraph of the block that takes paragraphs. It has
+        // to live in the markup -- that is what survives a reorder, a cut
+        // and paste and the round trip through getState() -- so the
+        // sanitiser has to be the thing that lets it through.
+        // It is LEFT in place rather than removed and written back, because
+        // `dirty` means "the DOM under the caret was rewritten" and a
+        // checkbox list would report it on every keystroke.
+        const tick = paras && node === el && n.dataset && n.dataset.checked === '1';
+        for (const a of [...n.attributes]) {
+          if (tick && a.name === 'data-checked') continue;
+          n.removeAttribute(a.name);
+          dirty = true;
+        }
         walk(n);
       }
     };
@@ -885,6 +988,44 @@
     pos.collapse(true);
     sel.removeAllRanges();
     sel.addRange(pos);
+    return true;
+  }
+
+  // Move the item the caret is in, up or down. The ITEM moves, not the
+  // words inside it, so the caret's own container and offset still mean
+  // what they meant and the selection is simply put back. Numbering
+  // follows by construction -- a number is drawn from position, never
+  // stored -- which is the whole of "renumber automatically".
+  function moveItem(dir) {
+    const el = EDIT.body;
+    const sel = window.getSelection();
+    if (!sel || !sel.rangeCount || !el.contains(sel.anchorNode)) return false;
+    const r = sel.getRangeAt(0);
+    const para = topLevel(el, r.startContainer, r.startOffset);
+    if (!para || para.nodeType !== Node.ELEMENT_NODE) return false;
+    const swap = dir < 0 ? para.previousElementSibling : para.nextElementSibling;
+    if (!swap) return false;
+    if (dir < 0) el.insertBefore(para, swap);
+    else el.insertBefore(swap, para);
+    const pos = document.createRange();
+    pos.setStart(r.startContainer, r.startOffset);
+    pos.collapse(true);
+    sel.removeAllRanges();
+    sel.addRange(pos);
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    return true;
+  }
+
+  // A checkbox item's state, toggled on the item itself. No input event:
+  // nothing about the copy changed, so the refusal machinery has nothing
+  // to weigh, and the repaint is what tells the workspace the card was
+  // worked on.
+  function toggleListItem(i) {
+    const para = EDIT.body.children[i];
+    if (!para) return false;
+    if (para.dataset.checked === '1') delete para.dataset.checked;
+    else para.dataset.checked = '1';
+    render();
     return true;
   }
 
@@ -2093,7 +2234,12 @@
         // An empty block is a blank line, counted ONCE. Counting the break
         // inside it and the one after it was what made <div><br></div> cost
         // two lines on the canvas where the overlay drew one.
-        const para = { text: '', flags: [] };
+        // A checkbox item's state is an attribute on the paragraph itself,
+        // because that is the one place it survives being reordered, cut
+        // and pasted, or carried through getState(). sanitiseRich() keeps
+        // it for this block alone.
+        const para = { text: '', flags: [], checked: child.dataset
+                       ? child.dataset.checked === '1' : false };
         for (const k of child.childNodes) readNode(k, para, 0);
         paras.push(para);
         continue;
@@ -2893,6 +3039,15 @@
       ? polishLines(headText, wrap(headText, hs, headSize, BOX_W, headFlags), hs, headSize)
       : wrap(headText, hs, headSize, BOX_W, headFlags);
 
+    // The list, if there is one. The marker column is taken off the LEFT of
+    // the ordinary box, so everything below -- the wrap, the draw, the
+    // overlay, the bubble keep-out -- follows from this one style object
+    // rather than from an indent passed down through each of them.
+    const marks = listOn() ? listMarks(paras) : null;
+    const indent = marks ? listIndent(bodySize, marks) : 0;
+    const bs = bodyStyle(indent);
+    const bsW = boxW(bs);
+
     let bodyLines = [];
     let bodyFlags = [];
     let bodyStarts = [];      // true where a line opens a paragraph
@@ -2915,7 +3070,7 @@
       let at = 0;
       segs.forEach((seg, si) => {
         const flags = emFlags(para.flags.slice(at, at + seg.length));
-        const lines = seg ? wrap(seg, BODY, bodySize, BOX_W, flags) : [];
+        const lines = seg ? wrap(seg, bs, bodySize, bsW, flags) : [];
         if (!lines.length) lines.push('');
         const sliced = sliceFlags(seg, flags, lines);
         lines.forEach((ln, li) => {
@@ -2938,7 +3093,7 @@
     while (headLines.length < headCount) headLines.push('');
     if (!shown.body) { bodyLines = []; bodyFlags = []; bodyStarts = []; bodyGaps = []; }
     if (shown.body && !bodyLines.some((ln) => ln.trim())) {
-      const n = placeholderLines(EDIT.body, BODY, bodySize).length;
+      const n = placeholderLines(EDIT.body, bs, bodySize).length;
       bodyLines = new Array(n).fill('');
       bodyFlags = new Array(n).fill(null);
       bodyStarts = bodyLines.map((x, i) => i === 0);
@@ -2960,7 +3115,7 @@
     // the result is never ambiguous: the photograph above the screenshot.
     const nParas = Math.max(1, paraFirst.length);
     const imgGap = bodySize * BODY.leading;
-    const bm = metrics(BODY, bodySize);
+    const bm = metrics(bs, bodySize);
     const bands = (withImage || []).map((el) => ({
       kind: el.kind, w: el.w, h: el.h,
       slot: clamp(Math.round(imageAt(el)), 0, nParas),
@@ -3013,7 +3168,7 @@
 
     const bodyBaselines = [];
     if (bodyLines.length) {
-      setStyle(BODY, bodySize);
+      setStyle(bs, bodySize);
       let y;
       if (headBaselines.length) {
         y = headBaselines[headBaselines.length - 1] + GAP_HEAD_BODY;
@@ -3064,7 +3219,7 @@
         st: hs, size: headSize, ink: 'body', visible: shown.textHead,
         flags: sliceFlags(headText, headFlags, headLines) },
       { name: 'body', el: EDIT.body, lines: bodyLines, baselines: bodyBaselines,
-        st: BODY, size: bodySize, ink: 'body', visible: shown.body,
+        st: bs, size: bodySize, ink: 'body', visible: shown.body,
         flags: bodyFlags, starts: bodyStarts, wrapsItself: true, paras: true,
         flowGaps,
         // The overlay's box has to cover the gaps as well as the lines, or
@@ -3096,7 +3251,24 @@
       }
     }
 
-    setStyle(BODY, bodySize);
+    // Where each marker goes: its item's OWN first line, at the measured
+    // inset into the gutter and centred MARK_RISE above that line's
+    // baseline. An item whose first line is clipped away carries none, so
+    // the card never leaves a bullet pointing at copy it did not draw.
+    const listRows = [];
+    if (marks) {
+      const body = blocks[1];
+      const stop = body.clip == null ? bodyBaselines.length : body.clip;
+      marks.forEach((m, i) => {
+        const line = paraFirst[i];
+        if (!m || line == null || line >= stop || bodyBaselines[line] == null) return;
+        listRows.push({ ...m, i, size: bodySize, baseline: bodyBaselines[line],
+                        x: BOX_LEFT + MARK_INSET * bodySize,
+                        cy: bodyBaselines[line] - MARK_RISE * bodySize });
+      });
+    }
+
+    setStyle(bs, bodySize);
     const lastProbe = ctx.measureText(bodyLines[bodyLines.length - 1] || 'Hg');
     const descent = lastProbe.actualBoundingBoxDescent || bodySize * 0.21;
     const bottomInk = Math.max((bodyBaselines[bodyBaselines.length - 1]
@@ -3106,6 +3278,7 @@
 
     return { size: headSize, bodySize, blocks, headLines, bodyLines, bodyFlags, bodyStarts,
              bodyGaps, headBaselines, bodyBaselines, logoTop, logoH, hidden,
+             listRows, listIndent: indent, paraFirst,
              top: TEXT_TOP, rawTop: TEXT_TOP, bottomInk, bands: bandRects,
              groupH: bottomInk - TEXT_TOP, shiftY: 0,
              over: bottomInk > logoGuard() };
@@ -3478,6 +3651,61 @@
     });
   }
 
+  // The list's markers. Drawn PATHS, never glyphs or emoji -- the same rule
+  // the Food card's stars follow, and for the same reason: a font renders
+  // differently wherever the tool is opened, and a checkbox cannot be half
+  // of anything without a second file. A number is the one marker that is
+  // type, and it is the body's own face at the body's own weight, so it
+  // cannot read louder than the line it belongs to.
+  //
+  // The COLOUR arrives as an argument, for the reason drawLines() takes one:
+  // the card's type colour is decided in one place, and a marker is the ink
+  // of the line it belongs to rather than a second thing to keep in step.
+  function drawListMarks(l, colour) {
+    if (!l.listRows || !l.listRows.length) return;
+    ctx.fillStyle = colour;
+    ctx.strokeStyle = colour;
+    for (const row of l.listRows) {
+      const s = row.size;
+      if (row.kind === 'bullet') {
+        const r = BULLET_D * s / 2;
+        ctx.beginPath();
+        ctx.arc(row.x + r, row.cy, r, 0, Math.PI * 2);
+        ctx.fill();
+        continue;
+      }
+      if (row.kind === 'number') {
+        setStyle(BODY, s);
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText(row.text, row.x, row.baseline);
+        ctx.textAlign = 'center';
+        continue;
+      }
+      const side = BOX_SIDE * s;
+      const w = BOX_STROKE * s;
+      const x = row.x;
+      const y = row.cy - side / 2;
+      ctx.lineWidth = w;
+      ctx.lineJoin = 'miter';
+      ctx.strokeRect(x + w / 2, y + w / 2, side - w, side - w);
+      if (!row.checked) continue;
+      // The tick, inside the box it belongs to: down to a third from the
+      // left and back up, which is the shape a hand makes.
+      ctx.lineWidth = TICK_STROKE * s;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(x + side * 0.22, y + side * 0.52);
+      ctx.lineTo(x + side * 0.42, y + side * 0.72);
+      ctx.lineTo(x + side * 0.78, y + side * 0.28);
+      ctx.stroke();
+      ctx.lineCap = 'butt';
+      ctx.lineJoin = 'miter';
+    }
+    ctx.lineWidth = 1;
+  }
+
   function render() {
     if (canvas.width !== W) canvas.width = W;
     if (canvas.height !== H) canvas.height = H;
@@ -3550,6 +3778,7 @@
       drawLines(b.lines, b.baselines, b.st, b.size,
                 b.ink === 'eyebrow' ? eyebrowResolved() : ink, b.flags, b.clip);
     }
+    drawListMarks(l, ink);
     // Leave no spacing set on the context for whatever draws next.
     if (CAP.letterSpacing) ctx.letterSpacing = '0px';
     if ('wordSpacing' in ctx) ctx.wordSpacing = '0px';
@@ -3692,6 +3921,7 @@
 
   function syncBubbleLayer() {
     syncImageLayer();
+    syncCheckLayer();
     if (guideGroup.parentNode !== bubbleLayer) bubbleLayer.appendChild(guideGroup);
     guideGroup.textContent = '';
     if (bubbleDrag) {
@@ -3731,6 +3961,42 @@
       if (c.getAttribute('class') !== cls) c.setAttribute('class', cls);
       if (c.getAttribute('cx') !== String(b.cx)) c.setAttribute('cx', String(b.cx));
       if (c.getAttribute('cy') !== String(b.cy)) c.setAttribute('cy', String(b.cy));
+    });
+  }
+
+  // The checkboxes' hit targets, one per checked-or-not item. They are in
+  // the OVERLAY beside the bubbles' circles and the frames' rects, because
+  // hit-testing belongs to the overlay rather than to the order things were
+  // painted in -- and they stand down while the dropper is armed, which is
+  // the trap both of those document. Nothing here can steal a click from
+  // the copy: the marker column is outside the editable's own box, which
+  // now starts at the text.
+  const checkGroup = document.createElementNS(SVGNS, 'g');
+  checkGroup.setAttribute('class', 'check-layer');
+  function syncCheckLayer() {
+    if (checkGroup.parentNode !== bubbleLayer) bubbleLayer.appendChild(checkGroup);
+    const rows = (lastLayout && lastLayout.listRows) || [];
+    const boxes = rows.filter((r) => r.kind === 'check');
+    while (checkGroup.childNodes.length > boxes.length) checkGroup.lastChild.remove();
+    boxes.forEach((row, n) => {
+      let r = checkGroup.childNodes[n];
+      if (!r) {
+        r = document.createElementNS(SVGNS, 'rect');
+        r.setAttribute('class', 'check-hit');
+        r.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          toggleListItem(Number(r.dataset.item));
+        });
+        checkGroup.appendChild(r);
+      }
+      // The whole gutter slice for that line, which is a target a finger
+      // can find and still nowhere near the words.
+      r.dataset.item = String(row.i);
+      r.setAttribute('x', String(BOX_LEFT));
+      r.setAttribute('y', String(row.cy - row.size / 2));
+      r.setAttribute('width', String(lastLayout.listIndent || BOX_SIDE * row.size));
+      r.setAttribute('height', String(row.size));
     });
   }
 
@@ -4635,6 +4901,39 @@
     fontSelect.value = isText() ? textHeadKey : headKey;
   }
 
+  function syncListSelect() {
+    if (listSelect) listSelect.value = listStyle;
+  }
+
+  // The alignment buttons, from the state rather than from the click that
+  // changed it: the list select moves Align too, so there are two callers.
+  function syncAlignButtons() {
+    [[alignXGroup, 'h'], [alignYGroup, 'v']].forEach(([group, axis]) => {
+      [...group.querySelectorAll('button')].forEach((b) => {
+        const on = b.dataset.v === align[axis];
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-pressed', String(on));
+      });
+    });
+  }
+
+  function setListStyle(key) {
+    const next = LIST_STYLES.includes(key) ? key : 'plain';
+    if (next === listStyle) return;
+    listStyle = next;
+    syncListSelect();
+    // A marker hangs off a fixed left edge, so a list is left-aligned copy.
+    // The card is put on Left rather than the body quietly disagreeing with
+    // the control: the writer sees which alignment they are on, and can put
+    // it back.
+    if (listOn() && align.h !== 'left') { align.h = 'left'; syncAlignButtons(); }
+    render();
+  }
+
+  if (listSelect) {
+    listSelect.addEventListener('change', () => setListStyle(listSelect.value));
+  }
+
   function syncQuoteToggles() {
     QUOTE_TOGGLES.forEach(([el, key]) => { if (el) el.checked = shown[key]; });
   }
@@ -4755,12 +5054,28 @@
         const typed = () => el.dispatchEvent(new Event('input', { bubbles: true }));
         if (e.shiftKey) { if (insertBreak(el)) typed(); return; }
         if (prev === '') return;
+        // In a LIST a paragraph is an item, so Enter starts the next one
+        // and Shift+Enter breaks the line inside this one -- the mapping
+        // every list editor uses. The guard above still holds, so Enter at
+        // an item's start or in an empty one does nothing and the key
+        // cannot make an empty bullet however hard it is hit.
+        if (listOn() && el === EDIT.body) { if (splitParagraph(el)) typed(); return; }
         if (prev === '\n') {
           document.execCommand('delete');      // the soft break it replaces
           if (splitParagraph(el)) typed();
           return;
         }
         if (insertBreak(el)) typed();
+        return;
+      }
+      // Reordering, where an editor keeps it: on the keyboard, so the
+      // toolbar stays the compact one the brief asks for. The item moves
+      // with the caret in it, and the numbering follows because a number
+      // is drawn from position rather than stored.
+      if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')
+          && el === EDIT.body && el.dataset.paras) {
+        e.preventDefault();
+        moveItem(e.key === 'ArrowUp' ? -1 : 1);
         return;
       }
       // Chrome's own Cmd/Ctrl+B and I write the same <b> and <i> the buttons
@@ -5145,6 +5460,7 @@
       textHeadKey,
       textPristine,
       align: { ...align },
+      listStyle,
       typeset,
       ink,
       eyebrowInk,
@@ -5180,13 +5496,9 @@
     textPristine = st.textPristine !== false;
     syncFontSelect();
     align.h = st.align.h; align.v = st.align.v;
-    [[alignXGroup, 'h'], [alignYGroup, 'v']].forEach(([group, axis]) => {
-      [...group.querySelectorAll('button')].forEach((b) => {
-        const on = b.dataset.v === align[axis];
-        b.classList.toggle('active', on);
-        b.setAttribute('aria-pressed', String(on));
-      });
-    });
+    syncAlignButtons();
+    listStyle = LIST_STYLES.includes(st.listStyle) ? st.listStyle : 'plain';
+    syncListSelect();
     typeset = st.typeset !== false;
     if (typesetToggle) typesetToggle.checked = typeset;
     Object.assign(shown, st.shown);
@@ -5286,6 +5598,18 @@
       render();
     },
     typeset: () => typeset,
+    // The list: the style, the derived marker column, and where each marker
+    // was actually drawn. The suite reads the rows rather than the pixels
+    // wherever it can, and the pixels where only they will do.
+    setListStyle,
+    listStyle: () => listStyle,
+    listRows: () => ((lastLayout && lastLayout.listRows) || []).map((r) => ({ ...r })),
+    listIndent: () => (lastLayout ? lastLayout.listIndent || 0 : 0),
+    listChecks: () => [...EDIT.body.children].map((d) => d.dataset.checked === '1'),
+    toggleCheck: (i) => toggleListItem(i),
+    moveItem,
+    listGeom: { LIST_GUTTER, MARK_INSET, BULLET_D, MARK_RISE, MARK_GAP,
+                BOX_SIDE, BOX_STROKE, TICK_STROKE, LIST_STYLES },
     polishLines, blockText, lineFault, isolatedCount, raggedness, endsPhrase, TYPESET,
     geom: { W, H, BOX_W, BOX_LEFT, QUOTE_BOX_W, SAFE_TOP, TOP_LIMIT, CENTRE_X,
             GAP_QUOTE_SOURCE, GAP_SOURCE_CAPTION, GAP_QUOTE_LOGO,

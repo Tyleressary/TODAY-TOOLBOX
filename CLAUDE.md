@@ -390,8 +390,9 @@ so the whole team gets them, rather than in one person's browser.
   a font choice, which is what removed the one group that was out of
   sequence. Keep it that way when adding a row -- the supporting image is
   the one exception, and it says why where it is declared. The suite counts
-  the groups in panels that are not hidden, which is fourteen on a headline
-  card.
+  the groups in panels that are not hidden, which is fifteen on a headline
+  card; List style is a sixteenth and belongs to the text panel, so it is
+  not among them.
 - A style button never converts the selected card. A quote card and a
   headline card do not hold the same copy, so converting in place would
   either throw work away or leave fields the new layout cannot show. With a
@@ -619,7 +620,8 @@ so the whole team gets them, rather than in one person's browser.
   group may name the styles it appears on with `data-styles`; no attribute
   means all of them. A text card therefore has Logo, Font, Align — Align IS
   the centred/left layout selector — the shared Emphasis buttons, the
-  supporting image and its own Show, and no BACKGROUND photo (`ctl-image`,
+  supporting image, and its own Show and List style, and no BACKGROUND
+  photo (`ctl-image`,
   which is the full-bleed one), scrim, strength, height, text colour or
   place. The hidden groups need
   `.card-tools .control-group[hidden] { display: none; }`: `.control-group`
@@ -912,9 +914,13 @@ so the whole team gets them, rather than in one person's browser.
   headline card is bottom-anchored with the lockup under it, so there is
   genuinely nothing below its copy; the suite sets Place to Centre for that
   check and puts it back afterwards.
-- Listicle and Meme carry no supporting image because they carry no layout:
-  `carousel.js` has them `ready: false, phase: 'Phase 3'` and `setState`
-  accepts only headline, quote and text.
+- Meme carries no supporting image because it carries no layout:
+  `carousel.js` has it `ready: false, phase: 'Phase 3'` and `setState`
+  accepts only headline, quote and text. LISTICLE was beside it and is
+  GONE rather than finished -- a list is four formats of the Text card's
+  body, so there was nothing left for the button to start that the Text
+  card does not already start. `tests/card-delete.js` and
+  `tests/cooking-club.js` both name the styles and were updated with it.
 - The image group costs the toolbar ONE window size, 1366x768, and the
   simpler controls did not give it back: the group is a single collapsed row
   (43px) until a photograph is in it, and the column had twelve pixels of
@@ -925,6 +931,87 @@ so the whole team gets them, rather than in one person's browser.
   built from a snapshot of the start-up document — not in the workspace. The
   workspace used to enumerate the fields it copied, which is exactly the list
   that goes stale when a field is added to `getState()`.
+- The Text card's LIST is four formats of the one body block, never four
+  templates: `listStyle` is `plain | bullet | number | check`, a paragraph
+  is an item, and `plain` is exactly what the body has always been. That
+  last part is load-bearing in the same way `emFlags()` returning null is —
+  with no list every expression evaluates to the one it replaced, which is
+  what leaves every card made before this one where it was. Switching
+  formats touches the marker and the indent and nothing else, so the words
+  and their order cannot be lost in the swap.
+- The list's geometry is measured off the supplied bullet reference, which
+  is 1200x1500 and therefore in canvas pixels: the disc inks x 111–120, so
+  10px, with its centre 13px above a baseline at 499; the item text pens at
+  ~150 and a wrapped line pens there too. WHERE THE BLOCK SITS is measured
+  rather than assumed: the longest line inks to 1062, which greedy wrapping
+  puts in a measure of 910–955, i.e. a right edge on 1100 — the card's own
+  margin. So the list sits in the existing 1000px box and the marker column
+  is a gutter INSIDE it, not a hang into the margin. (The mock's headline
+  inks at 82, left of its own list; that is the design series' margin, the
+  same one whose 231 ink top the card already overrides with `TEXT_TOP`,
+  and it is not followed. The mock's body is 45px and the card's approved
+  65 with its floor of 52 is what ships, which was asked for.) Divided by
+  the mock's 45 those are the em factors in the file: `LIST_GUTTER` 1.111,
+  `MARK_INSET` 0.244, `BULLET_D` 0.222, `MARK_RISE` 0.289 — em, because the
+  fitting sweep moves the body and a 50px gutter stranded under 52px type
+  is the compression this repository never does.
+- ONE derived number for the marker column, the way `recipe.js` derives its
+  quantity column from the widest quantity on the card:
+  `max(LIST_GUTTER, MARK_INSET + widest + MARK_GAP)` in ems. A disc needs
+  0.966 and takes the gutter, which is what reproduces the reference; `10.`
+  needs more and gets it, and that is the whole of "consistent alignment
+  between numbers and text" — no second rule, and every marker left-aligned
+  at the same inset whatever it is.
+- The indent reaches the rest of the engine through `boxLeft(st)`, which
+  gained an `st.boxLeft` override beside the `st.boxW` one it already had.
+  The body is laid out in `{...BODY, boxW: BOX_W - indent, boxLeft:
+  BOX_LEFT + indent}`, so `wrap()`, `drawLine()`, `placeholderLines()`,
+  `textBoxes()` and the overlay's own `left`/`width` all follow with no
+  argument threaded through any of them. The derived object is memoised by
+  indent: `variants()` keys its cache on the style object, so a fresh one
+  each render would re-measure the emphasis faces every frame. Verified by
+  hit-test, as the body's wrapping always is: the caret lands within a
+  character of itself at all four styles.
+- Markers are DRAWN PATHS, never glyphs or emoji — the Food card's star
+  rule, for its reason: a font renders differently wherever the tool is
+  opened. A number is the one marker that is type, and it is the body's own
+  face at its own weight so it cannot read louder than the line. An EMPTY
+  item takes no marker and is not counted, so a blank line shows no stray
+  dot and the numbering does not spend one on it.
+- A checkbox's state is `data-checked="1"` ON THE PARAGRAPH, which is the
+  one place it survives being reordered, cut and pasted, or carried through
+  `getState()` — the markup is already the card's content. `sanitiseRich()`
+  strips every attribute from a kept element, which is why the flow gap is
+  a stylesheet rule; it now has ONE exception, that attribute on a direct
+  child of the block that declares `data-paras`, and the attribute is LEFT
+  in place rather than removed and written back, because `dirty` means "the
+  DOM under the caret was rewritten" and a checkbox list would report it on
+  every keystroke.
+- The checkbox's hit target is a rect in `#bubbleLayer` beside the bubbles'
+  circles and the frames' rects — hit-testing belongs to the overlay, and
+  it stands down while the dropper is armed, the trap both of those
+  document. It cannot steal a click from the copy, because the marker
+  column is outside the editable's own box: the overlay now starts at the
+  text. In the exported JPG the box is a graphic and nothing more, which is
+  what the brief asks for in those words.
+- In a list ENTER STARTS AN ITEM (`splitParagraph()`) and Shift+Enter
+  breaks the line inside one — the mapping every list editor uses, chosen
+  over the body's own two-press rule, which still governs plain copy. The
+  guard in front of both is unchanged, so Enter at an item's start or in an
+  empty one does nothing and the key cannot make an empty bullet however
+  hard it is hit. Alt+Up/Down moves the item the caret is in; the ITEM
+  moves, so the caret's own container and offset still mean what they meant
+  and the selection is simply put back. Numbering follows by construction —
+  a number is drawn from position, never stored.
+- Choosing a list puts the card on LEFT, in the Align control rather than
+  behind it. A marker hangs off a fixed left edge, so a centred list is not
+  a thing the card offers; the writer sees which alignment they are on and
+  can put it back.
+- WIDOWS in a list are deliberately not chased. The body is the one block
+  the overlay wraps for itself, so its breaks must be the greedy ones CSS
+  makes; `polishLines()` runs on the headline only and must go on doing so.
+  That is the answer to "prevent awkward widows where possible": not here,
+  not without moving the caret off the glyphs.
 
 ## The Food template — TODAY Cooking Club
 

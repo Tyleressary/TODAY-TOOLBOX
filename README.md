@@ -259,6 +259,42 @@ canvas and the same corner, in the brand's cream.
 - **One or two columns**, chosen by the user, with an 80px gutter and the
   columns balanced by rendered height rather than by count.
 
+#### Four list formats on the Text card
+
+One **List style** selector in the Text controls, four formats of the same
+body copy — and no separate Listicle template, because a list is what the
+Text card's paragraphs already are:
+
+| Format | Marker |
+|---|---|
+| **Plain text** | none — body copy as it has always been |
+| **Bullets** | a round disc in the margin column |
+| **Numbers** | `1.` `2.` `3.`, renumbered automatically |
+| **Checkboxes** | a square, empty or ticked, one state per item |
+
+- **A paragraph is an item.** Switching format never touches the words or
+  their order, and everything the body already does goes on working:
+  inline **Bold** and *Italic*, manual line breaks, the paragraph spacing,
+  an inset image dropped between two items.
+- **Proper hanging indents.** The marker sits in a column inside the card's
+  own margin and the copy is indented past it, so a wrapped line starts
+  under the first letter of its item rather than under the marker. The
+  column is derived from the widest marker on the card, which is what keeps
+  `9.` and `10.` in line, and it scales with the type.
+- **Enter starts the next item**, Shift+Enter breaks the line inside the
+  one you are in, and Enter at an item's start does nothing — so the key
+  cannot leave an empty bullet behind. **Alt+↑/↓** moves the item you are
+  in, and the numbering follows.
+- **Checkboxes tick on the card.** Click the box to fill it and click again
+  to clear it; the state belongs to the item, so it travels when the item
+  moves and comes back when the card is reopened. In the exported JPG it is
+  a graphic, not a control.
+- **The typography is the card's own.** Source Sans 3 at the approved 65px,
+  stepping down no further than 52 when the list grows, Libre Bodoni Bold
+  over it, and the lockup's margin protected. Choosing a list puts the card
+  on Left — a marker needs a left edge to hang from — which you can see in
+  the Align control.
+
 #### Four picture tools, four names
 
 | Feature | For | Shape |

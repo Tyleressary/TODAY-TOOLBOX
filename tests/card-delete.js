@@ -219,7 +219,7 @@ const ok = (c, m) => { console.log((c ? '  PASS  ' : '  FAIL  ') + m); if (!c) f
      `deleting the only card empties the carousel rather than refusing -> ${empty.count} cards`);
   ok(/no cards/i.test(empty.railLine || '') && empty.addCard,
      `the rail says so and still offers Add card -> "${empty.railLine}"`);
-  ok(empty.styles === 'headline,quote,text,listicle,meme' && empty.headlineLive,
+  ok(empty.styles === 'headline,quote,text,meme' && empty.headlineLive,
      'the style selector is intact, with Headline still selectable');
   ok(!empty.text.eyebrow && !empty.text.headline && !empty.text.dek,
      'the blank template carries no text at all, sample copy included');

@@ -335,6 +335,11 @@
 .card-stage.is-picking .image-hit,
 .card-stage.is-picking .image-hit-rect,
 .card-stage.is-picking .image-handle { pointer-events: none; }
+/* A checkbox is a graphic on the card, and this is the only thing about it
+   that is interactive -- in the editor, never in the JPG. */
+.check-hit { fill: transparent; pointer-events: all; cursor: pointer; }
+.card-stage.is-picking .check-hit { pointer-events: none; }
+
 .image-hit-rect { fill: transparent; stroke: none; }
 .image-hit.is-sel .image-hit-rect,
 .image-hit.is-adj .image-hit-rect {
@@ -363,6 +368,11 @@
 /* The text card's Show sits beside Align, on the row Align starts: that
    card has few enough controls that a row of its own would be a gap. */
 .card-tools .ctl-text-show { order: 11; grid-column: span 15; }
+/* A row of its own under Show. The FIRST group in a row declares
+   `1 / span n`: a bare span lets sparse placement fill forward along the
+   row above, which is what once put Text and Align in the empty half of
+   the Font row. */
+.card-tools .ctl-list { order: 12; grid-column: 1 / span 12; }
 
 /* The insertion guide: ONE rule across the measure, on the boundary a
    dragged picture would land on. The accent rather than the bubbles' white,

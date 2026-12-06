@@ -21,7 +21,10 @@
     { key: 'headline', name: 'Headline', ready: true },
     { key: 'quote', name: 'Quote', ready: true },
     { key: 'text', name: 'Text', ready: true },
-    { key: 'listicle', name: 'Listicle', ready: false, phase: 'Phase 3' },
+    // Listicle was here, waiting for Phase 3. It is gone rather than
+    // finished: a list is four formats of the Text card's body, not a
+    // template of its own, so there is nothing left for the button to
+    // start that the Text card does not already start.
     { key: 'meme', name: 'Meme', ready: false, phase: 'Phase 3' },
   ];
 
@@ -39,13 +42,16 @@
                                x.scaleMultiplier, x.panX, x.panY] : null);
     return JSON.stringify([
       st.cardStyle, st.text, st.headKey, st.align, st.ink, st.eyebrowInk, st.logoKey,
-      st.shown, st.grad, st.pickedColour, st.filename, panel(st.photo),
+      st.shown, st.grad, st.pickedColour, st.filename, panel(st.photo), st.listStyle,
       st.bubbles.map((b) => (b ? [panel(b), Math.round(b.cx), Math.round(b.cy)] : null)),
       // The supporting image, so adding, moving, resizing or reshaping one
       // commits a provisional card the way any other edit does.
-      st.image ? [panel(st.image), st.image.shape, st.image.at,
-                  Math.round(st.image.x), Math.round(st.image.y),
-                  Math.round(st.image.w)] : null,
+      // Both pictures. The screenshot was missed when the second slot was
+      // added, so a Social Comment put on a provisional card did not
+      // commit it and was dropped by the next selection.
+      ...[st.image, st.social].map((x) => (x
+        ? [panel(x), x.shape, x.at, Math.round(x.x), Math.round(x.y), Math.round(x.w)]
+        : null)),
     ]);
   }
 

@@ -18,6 +18,7 @@ node tests/card-delete.js
 node tests/card-quote.js
 node tests/card-temp.js
 node tests/card-text.js
+node tests/card-list.js
 node tests/food-card.js
 node tests/food-recipe.js
 node tests/cooking-club.js
@@ -156,6 +157,25 @@ BASE=http://localhost:9000 node tests/card-delete.js
   capped by the card's height and held with a warning that names it; and the
   export keeps every edge of its text (156 of 156 measured) and matches the
   canvas to within two levels.
+- **`card-list.js`** — the Text card's four list formats, against the
+  supplied bullet reference: the marker column is that mock's own gutter
+  with every disc inking at the same x and the copy indented by exactly it,
+  a wrapped line starts under its item's first letter, and the caret still
+  lands on the glyphs at all four styles once the measure has narrowed
+  (hit-tested, worst offset one character). Then the editing: numbers run in
+  order and renumber when an item is added, deleted or moved; Enter starts
+  an item and Shift+Enter breaks the line inside one; Enter at an item's
+  start cannot make an empty one; Alt+↑/↓ moves an item with the caret in
+  it; a two-digit list widens the column rather than crowding the text.
+  Checkboxes tick one at a time from their own hit targets, the tick is more
+  ink on the canvas, the state is an attribute on the item and so survives a
+  move, a change of format and a save. Switching format never touches the
+  words; Plain text draws no marker and reserves no column; choosing a list
+  puts the card on Left. And the card's existing limits, unchanged by any of
+  it: the type steps down to 52 and no further, an edit past the floor is
+  refused with the card unmoved, a card loaded with more than fits is
+  clipped and says so with no marker beside a line it did not draw, and the
+  marker in the export is the one on screen.
 - **`cooking-club.js`** — the workspace: it opens on a provisional card and
   commits on the first edit as the Builder does, Headline and Recipe cards
   live in one project each keeping its own content, duplicate inserts an
