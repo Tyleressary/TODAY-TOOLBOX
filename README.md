@@ -139,14 +139,20 @@ and the photo panel with its pan and zoom.
   and each line is centred on its own measured ink, so an all-caps line
   (which inks 62) and one with descenders (86) both sit evenly. The boxes and
   the gaps between them never move; only the type inside them does.
-- **The corner is fixed and the clearance is derived.** The triangle is a 45°
-  right isosceles flush to the top and **left** edges with 351px legs, and the
-  180px lockup inside it is placed by
-  `CORNER_CLEAR = (TRI − LOGO_W − LOGO_H × LOGO_DIAG_INK) / (2 + √2)` — the
-  arithmetic of fitting a lockup into a corner with the same clearance from
-  both edges and the diagonal, solved for the clearance rather than for the
-  triangle. (It ran the other way first, which is where 351 came from: a 150
-  logo at a 19px margin.) The clearance is measured to the **artwork**, not
+- **The corner is derived from the Instagram crop.** The triangle is a 45°
+  right isosceles flush to the top and **left** edges with **390px** legs, and
+  the 180px lockup inside it sits 20px from the top and 20px from the line
+  where the Instagram profile grid cuts the card — not from the card's own
+  edge, which is what used to clip it (see *Social safe areas* below). So
+  `LOGO_X` is `GRID_INSET + CORNER_CLEAR` = 58, and the triangle follows from
+  it:
+  `TRI = LOGO_X + LOGO_W + CLEAR + LOGO_H × LOGO_DIAG_INK + CLEAR × √2`. That
+  is the same equation that used to give the clearance from a fixed 351px
+  triangle, with the lockup's x no longer equal to its y — put 20 back in
+  for both and it returns 351.9, the corner it replaces. The triangle still
+  bleeds to the physical corner, because losing a slice of coral in the grid
+  costs nothing; only the lockup moved. The clearance is measured to the
+  **artwork**, not
   to its bounding box: whichever of the lockup's bottom corners faces the
   diagonal is empty, so its ink reaches only 0.6354 of the way down in the
   45° direction against the box's 1.0, and that is what lets the logo be 20%
@@ -1309,6 +1315,65 @@ More tools will be added to the toolbox over time, linked from the home page (`/
   background photo only, so clicking "on" a bubble picks what is behind it
   (correct — the gradient is a property of the background), and type sitting
   under a bubble cannot be clicked to edit, though Tab still reaches it.
+
+## Social safe areas
+
+A card is drawn once and then shown by a platform in a frame of some other
+shape. Two things can happen to it there: the platform **crops** it to fit, or
+it **contains** it and lays its own interface over the result. One shared
+system covers both for every template — `assets/safe-areas.js` for the
+geometry, `assets/safe-guides.js` for the screen — because there are two card
+engines and six layouts between them, and six separate ideas of a safe margin
+is exactly how a logo gets clipped.
+
+Which is what happened. The Cooking Club lockup's ink began 20px from the
+card's left edge; the Instagram profile grid draws a 4:5 card at 3:4, keeping
+the full height and taking 37.5px off each side. 17.5px of the official mark
+was cut off in the grid, on both cards that draw the coral corner. The fix is
+in the corner's own geometry above: the lockup is now placed 20px inside the
+**crop line** rather than the card edge, and the triangle grew to keep the
+same air around it.
+
+- **Six placements, and an honest line between them.** Instagram feed,
+  Instagram profile grid and Facebook feed are marked *exact*: their geometry
+  is arithmetic, from a documented aspect, and can be proved on paper.
+  Instagram Reels and Stories are marked *(assumed)* in the menu and carry a
+  note saying why — Meta publishes safe zones for **ads**, the third-party
+  guides restating them disagree with one another, so the most conservative
+  set is used and labelled rather than presented as specification. Nothing is
+  invented to fill the list out.
+- **The crop is derived, never typed.** `visible()` is a centre crop to the
+  placement's aspect computed from the card's own size, so the same table is
+  right for these 4:5 cards and for any shape the toolbox grows later: a
+  square card in the 3:4 grid loses its sides, a 9:16 card loses its top and
+  bottom. For a contained placement, `safe()` letterboxes the card into the
+  frame and maps the interface percentages back onto it, counting only the
+  part of each band that actually reaches the artwork.
+- **Everything on screen is overlay.** The dimmed crop bands, the dashed safe
+  edge and the ring round anything at risk are SVG over the stage, never a
+  drawing pass, so a guide cannot reach an exported JPG — the suite hashes
+  the canvas with the placement off, on the grid and on Stories and asserts
+  one number. The guides toggle off without changing anything else.
+- **The preview is the real crop**, not a shrunken card: a second canvas
+  copies the surviving pixels out of the card's own canvas at the placement's
+  aspect, so a 3:4 thumbnail shows what the grid shows. It sits in the
+  workspace column rather than under the card, because the card is sized off
+  the viewport and the invariant suite pins it at 504×630 with the download
+  row on screen at 1440×900 — a block under the stage either shrinks the card
+  or pushes the button off the page.
+- **The warning names the element.** Each engine hands over its own protected
+  rectangles with the names a writer would use, and the geometry is the
+  engine's own: the Social Card maps the same `textBoxes()` the bubbles keep
+  out of, plus the lockup, the bubbles and both insets, so a guide and a
+  keep-out can never disagree about where a line of type is. The cover's
+  headline rect is the tile inset by its own padding, not the tile — the tile
+  is a bleed graphic and the copy inside it is what must survive.
+- **Nothing is adjusted to suit a placement and nothing is silently
+  cropped.** A download asks first when something is at risk, naming it and
+  by how much, and goes straight through otherwise. No element is moved and
+  no type is shrunk; the chosen placement is remembered per browser and is
+  not part of a card's state, so it can never travel with a card or reach an
+  export.
 
 ## Proofreading
 

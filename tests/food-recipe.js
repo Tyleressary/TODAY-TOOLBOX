@@ -105,8 +105,8 @@ const big = (heading, n, reps) => S(heading, Array.from({ length: n }, (_, i) =>
   const titleBox = await T('box', 0, 150, 1200, 420);
   ok(near(titleBox.x0, geom.MARGIN_X, 2),
      `the title inks on the Social templates' own 100px margin -> ${titleBox.x0}`);
-  ok(near(titleBox.y0, geom.TOP_DEFAULT, 3),
-     `and starts at the mockup's top -> ${titleBox.y0} against ${geom.TOP_DEFAULT}`);
+  ok(near(titleBox.y0, geom.TOP_START, 3),
+     `and starts where the corner allows -> ${titleBox.y0} against ${geom.TOP_START}`);
   const titleWant = await T('measure', 'Ingredients', 900, 90);
   ok(near(titleBox.w, titleWant.ink, 4) && l.titleSize === 90,
      `set in Black at 90, which the mockup's own "Ingredients" solves to -> inks `
@@ -219,20 +219,23 @@ const big = (heading, n, reps) => S(heading, Array.from({ length: n }, (_, i) =>
   const five = await set([S('', [['1', 'pound Brussels sprouts, halved'],
     ['2', 'tablespoons olive oil'], ['1', 'teaspoon kosher salt'],
     ['½', 'teaspoon black pepper'], ['', 'Lemon wedges, to serve']])]);
-  ok(five.fits && five.row === 38 && five.top === geom.TOP_DEFAULT,
-     `a short recipe keeps the standard size and the mockup's framing -> ${five.row}px at `
+  ok(five.fits && five.row === 38 && five.top === geom.TOP_START,
+     `a short recipe keeps the standard size and the card's own framing -> ${five.row}px at `
      + `top ${five.top}`);
 
   // The rise is now bounded by the CORNER, not by the top safe margin. The
   // corner is top-left and this card sets its content on the left margin, so
   // the block cannot climb past the point where the title would reach the
-  // coral: TOP_CEIL, 291, where the old ceiling was TOP_MIN's 100. What that
-  // costs is the travel -- 200px of it, about four ingredient rows -- and
-  // the card answers by stepping the size down sooner instead.
-  ok(geom.TOP_CEIL > geom.TOP_MIN && geom.TOP_CEIL < geom.TOP_DEFAULT,
-     `the rise stops clear of the corner rather than at the page margin -> ceiling `
-     + `${geom.TOP_CEIL}, between the margin's ${geom.TOP_MIN} and the mockup's `
-     + `${geom.TOP_DEFAULT}`);
+  // coral: TOP_CEIL, where the old ceiling was TOP_MIN's 100. It was 291 at
+  // a 351 corner; growing the corner to 390, so the lockup clears the
+  // Instagram grid crop, put it at 330 -- BELOW the mockup's 300, so the
+  // ceiling now frames the default card as well as limiting its rise, and
+  // TOP_START says so in one place rather than leaving it to a clamp whose
+  // bounds have crossed over.
+  ok(geom.TOP_CEIL > geom.TOP_MIN && geom.TOP_START === geom.TOP_CEIL,
+     `the rise stops clear of the corner rather than at the page margin, and now sets `
+     + `the framing too -> ceiling ${geom.TOP_CEIL} against the margin's `
+     + `${geom.TOP_MIN} and the mockup's ${geom.TOP_DEFAULT}`);
 
   // and it is the corner that decides it: the ceiling clears the diagonal,
   // one pixel above it does not

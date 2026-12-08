@@ -1021,6 +1021,9 @@
       setClean(tidy);
       render();
     }
+    // Nothing is exported that the chosen placement would crop or cover
+    // without saying so first. Silent on a card that is fine there.
+    if (window.SafeGuides && !window.SafeGuides.confirmExport()) return;
     window.FoodCore.saveJPEG(canvas, filenameInput.value, 'cooking-club');
   });
 
@@ -1100,8 +1103,59 @@
 
   /* ---------- the suite's window on the card ---------- */
 
+  // What a platform must not cut off, whichever layout is live. The corner
+  // lockup is on every card that draws a corner and is the one this system
+  // was built for: its ink used to start 17.5px inside the Instagram grid's
+  // crop. The rest comes out of each layout's own geometry, so a guide and
+  // the card can never disagree.
+  function protectedRects() {
+    const out = [];
+    const core = window.FoodCore;
+    if (cardStyle !== 'cover') {
+      out.push({ name: 'the Cooking Club lockup',
+                 x0: core.LOGO_X, y0: core.CORNER_CLEAR,
+                 x1: core.LOGO_X + core.LOGO_W, y1: core.CORNER_CLEAR + core.LOGO_H });
+    }
+    if (cardStyle === 'headline') {
+      const l = chooseLayout();
+      for (const b of l.boxes) {
+        out.push({ name: 'the headline', x0: b.x, y0: b.y, x1: b.x + b.w, y1: b.y + b.h });
+      }
+      if (l.rateBox) {
+        out.push({ name: 'the rating', x0: l.rateBox.x, y0: l.rateBox.y,
+                   x1: l.rateBox.x + l.rateBox.w, y1: l.rateBox.y + l.rateBox.h });
+      }
+    } else if (cardStyle === 'recipe') {
+      // One rect for the copy column: the recipe sets every line in the
+      // same 1000px measure, so its own box IS the protected area, and a
+      // per-line rect would say nothing the column does not.
+      const l = window.RecipeCard.layout();
+      out.push({ name: 'the recipe copy', x0: l.margin, y0: l.top,
+                 x1: l.margin + l.measure, y1: l.bottom });
+    } else {
+      // The cover's type is centred inside its tile's PADDING, never out to
+      // the tile's own edge -- the tile is a coral block that may bleed, the
+      // copy inside it is what must survive. Taking the tile would warn
+      // about a card that is perfectly fine, which is the one thing a
+      // validator must not do.
+      const l = window.CoverCard.layout();
+      const g = window.CoverCard.geom;
+      const inner = { x0: l.tile.x + g.PAD_X, x1: l.tile.x + l.tile.w - g.PAD_X };
+      out.push({ name: 'the Cooking Club lockup', x0: l.logo.x, y0: l.logo.y,
+                 x1: l.logo.x + l.logo.w, y1: l.logo.y + l.logo.h });
+      out.push({ name: 'the cover headline', x0: inner.x0, y0: l.area.y,
+                 x1: inner.x1, y1: l.area.y + l.area.h });
+      if (l.date) {
+        out.push({ name: 'the date', x0: inner.x0, y0: l.date.baseline - l.date.size,
+                   x1: inner.x1, y1: l.date.baseline + 8 });
+      }
+    }
+    return out;
+  }
+
   window.__food = {
     getState,
+    protectedRects,
     setState,
     blankDoc,
     signature,

@@ -2741,6 +2741,37 @@
     return out;
   }
 
+  // What a platform must not cut off. The names are the ones a writer would
+  // use for them, because they are what the warning says out loud; the
+  // geometry is the SAME textBoxes() the bubbles keep out of, so a guide
+  // and a keep-out can never disagree about where a line of type is.
+  const BLOCK_NAMES = {
+    eyebrow: 'the eyebrow', headline: 'the headline', dek: 'the dek',
+    quote: 'the quote', source: 'the source', caption: 'the caption',
+    textHead: 'the headline', body: 'the body copy',
+  };
+  function protectedRects() {
+    const l = lastLayout;
+    if (!l) return [];
+    const out = textBoxes(l).map((b) => ({
+      name: BLOCK_NAMES[b.block] || 'the copy', x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1,
+    }));
+    const lg = logoRect();
+    out.push({ name: 'the TODAY lockup', x0: lg.x0, y0: lg.y0, x1: lg.x1, y1: lg.y1 });
+    bubbles.forEach((b, i) => {
+      if (!b) return;
+      out.push({ name: `bubble ${i + 1}`, x0: b.cx - BUBBLE_R, y0: b.cy - BUBBLE_R,
+                 x1: b.cx + BUBBLE_R, y1: b.cy + BUBBLE_R });
+    });
+    for (const kind of INSET_KINDS) {
+      const f = frameOf(insets[kind]);
+      if (!f) continue;
+      out.push({ name: kind === 'social' ? 'the social comment' : 'the inset image',
+                 x0: f.x0, y0: f.y0, x1: f.x1, y1: f.y1 });
+    }
+    return out;
+  }
+
   // True minimum distance from the circle to the rect, so inflating the rect
   // by pad gives a rounded keep-out -- "the ring stays pad away from the
   // ink", not "the bubble's bounding box stays away from it".
@@ -5177,6 +5208,11 @@
       if (!ok) return;
     }
 
+    // And nothing is exported that the chosen placement would crop or cover
+    // without saying so. Silent when the card is fine there, which is the
+    // common case; the card itself is never altered either way.
+    if (window.SafeGuides && !window.SafeGuides.confirmExport()) return;
+
     const raw = filenameInput.value.trim() || 'social-card';
     const safe = raw.replace(/[^a-z0-9-_ ]/gi, '').trim().replace(/\s+/g, '-') || 'social-card';
     const a = document.createElement('a');
@@ -5603,6 +5639,7 @@
     // wherever it can, and the pixels where only they will do.
     setListStyle,
     listStyle: () => listStyle,
+    protectedRects,
     listRows: () => ((lastLayout && lastLayout.listRows) || []).map((r) => ({ ...r })),
     listIndent: () => (lastLayout ? lastLayout.listIndent || 0 : 0),
     listChecks: () => [...EDIT.body.children].map((d) => d.dataset.checked === '1'),

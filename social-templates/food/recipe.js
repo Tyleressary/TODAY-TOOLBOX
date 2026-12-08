@@ -48,17 +48,25 @@ window.RecipeCard = (() => {
   // diagonal that the lockup itself keeps (k on each axis is k x sqrt(2)
   // perpendicular, the logo's own clearance).
   //
-  // 291 at TRI 351, a 100px margin and a 20px clearance. The default card's
-  // title ink top is 300 and so is untouched; what it costs is the TRAVEL,
-  // which was 300 down to 100 and is now 300 down to 291. A recipe long
-  // enough to have used that room reaches the ingredient floor, and spills
-  // onto a second card, sooner than it did.
+  // It was 291 at TRI 351. Growing the corner to 390, so the lockup clears
+  // the Instagram grid crop, pushes it to 330 -- and 330 is BELOW the
+  // mockup's 300, so the ceiling now sets the default card's framing too
+  // rather than only limiting its rise. That is a real cost of the bigger
+  // corner and it is recorded rather than hidden: see TOP_START.
   const TOP_CEIL = (() => {
     let y = TOP_MIN;
     while (y < TRI
            && hitsCorner({ x: MARGIN_X - CORNER_CLEAR, y: y - CORNER_CLEAR, w: 0, h: 0 })) y++;
     return y;
   })();
+
+  // Where a recipe that does not need the extra room starts. The mockup
+  // says 300; the corner now says no higher than 330, and the corner wins
+  // because a title printed on the coral is not a framing choice. Written
+  // out rather than left to clamp(v, 330, 300), which returns the right
+  // number only because Math.max runs last -- the intent has to be legible
+  // if the corner ever changes again.
+  const TOP_START = Math.max(TOP_DEFAULT, TOP_CEIL);
 
   // --amber-100, the brand's own cream. The mockup measures #F8F1E7, which
   // this matches to within seven levels. There is no other background: a
@@ -386,7 +394,7 @@ window.RecipeCard = (() => {
     for (let size = ROW.size; size >= ROW_MIN; size--) {
       const high = attempt(TOP_CEIL, size, t);
       if (!high || !high.fits) continue;
-      const top = clamp(FLOOR - high.used - t.block, TOP_CEIL, TOP_DEFAULT);
+      const top = clamp(FLOOR - high.used - t.block, TOP_CEIL, TOP_START);
       const a = attempt(top, size, t);
       return a && a.fits ? a : high;
     }
@@ -920,7 +928,7 @@ window.RecipeCard = (() => {
     setTitle: (t) => { model.title = t; syncControls(); host.render(); },
     rows: allRows,
     qtyWidth,
-    geom: { W, H, MARGIN_X, MEASURE, TOP_DEFAULT, TOP_MIN, TOP_CEIL, FLOOR, GUTTER, RULE_H,
+    geom: { W, H, MARGIN_X, MEASURE, TOP_DEFAULT, TOP_START, TOP_MIN, TOP_CEIL, FLOOR, GUTTER, RULE_H,
             CREAM, TITLE, TITLE_LEAD, TITLE_SIZES, HEADING, ROW, ROW_MIN, QTY_WEIGHT, QTY_GUTTER_EM,
             QTY_MIN_EM, BULLET_EM, SUP, INK, TRI: window.FoodCore.TRI },
   };

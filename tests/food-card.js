@@ -107,9 +107,13 @@ const near = (a, b, t) => Math.abs(a - b) <= t;
   //               bottom inset, so with 0.267em of gap and a 0.578em arrow
   //               no longer under it the type drops 76px and the last white
   //               box now sits on the 120px inset itself (bottom 1380).
+  //   3185385877  once the corner grew from 351 to 390 legs so the lockup
+  //               clears the Instagram profile grid's crop. Only the coral
+  //               and the lockup moved; the headline and the rating are
+  //               centred and placed Bottom, nowhere near either.
   const hash = await T('hash');
-  ok(hash === 3944407463,
-     `the default headline card is pixel-for-pixel what it was -> ${hash} against 3944407463`);
+  ok(hash === 3185385877,
+     `the default headline card is pixel-for-pixel what it was -> ${hash} against 3185385877`);
 
 
   // ---- the corner: 45 degrees, flush to the top and LEFT edges
@@ -165,24 +169,34 @@ const near = (a, b, t) => Math.abs(a - b) <= t;
     }
     return { x0, x1, y0, y1, reach };
   }, geom.TRI);
+  // The left clearance is measured from what a VIEWER sees, not from the
+  // card's edge: the Instagram profile grid draws a 4:5 card at 3:4 and
+  // takes 37.5px off each side, and the lockup's ink used to start at 20,
+  // so 17.5px of the official mark was cut off there. The top is not
+  // cropped, so it still measures from the card.
+  const crop = await page.evaluate(() => window.SafeAreas.visible('ig-grid', 1200, 1500).x0);
   const clearTop = logo.y0;
-  const clearLeft = logo.x0;
+  const clearLeft = logo.x0 - crop;
   const clearDiag = (geom.TRI - logo.reach) / Math.SQRT2;
+  ok(logo.x0 > crop,
+     `the lockup is wholly inside the profile grid's crop -> its ink starts at `
+     + `${logo.x0}, the crop line is ${crop}`);
   ok(near(clearTop, geom.CORNER_CLEAR, 1) && near(clearLeft, geom.CORNER_CLEAR, 1),
-     `the lockup clears the top and left edges by the same margin -> ${clearTop} and `
-     + `${clearLeft} against ${geom.CORNER_CLEAR}`);
+     `clearing the top edge and the VISIBLE left edge by the same margin -> `
+     + `${clearTop} and ${clearLeft.toFixed(1)} against ${geom.CORNER_CLEAR}`);
   ok(clearDiag > 0 && near(clearDiag, geom.CORNER_CLEAR, 2),
      `and no pixel of it reaches the diagonal, by as much again -> the nearest ink is `
      + `${clearDiag.toFixed(1)} off it, against ${geom.CORNER_CLEAR}`);
   ok(near(logo.x1 - logo.x0 + 1, geom.LOGO_W, 1) && geom.LOGO_W === 180,
      `the lockup is drawn at its own 180 -> ${logo.x1 - logo.x0 + 1}px wide, measured `
      + `to the ink rather than the box, which is what fits it in ${geom.TRI} legs`);
-  ok(near(geom.TRI, 351, 2),
-     `and the corner did NOT grow with it -> ${geom.TRI} legs, the size it was at a `
-     + '150 lockup');
+  ok(near(geom.TRI, 390, 2),
+     `and the corner grew to hold it there rather than the logo shrinking -> `
+     + `${geom.TRI} legs, from the 351 it was while the left clearance came off the `
+     + 'card edge');
   ok(near(clearTop, clearLeft, 2) && near(clearTop, clearDiag, 2),
-     `with one clearance all round: ${clearTop} top, ${clearLeft} left, `
-     + `${clearDiag.toFixed(1)} off the diagonal`);
+     `with one clearance all round still: ${clearTop} top, ${clearLeft.toFixed(1)} off `
+     + `the crop, ${clearDiag.toFixed(1)} off the diagonal`);
 
   // ---- one size, one scale, on every card that draws it
   // The brief asks for the lockup at identical dimensions everywhere. It is

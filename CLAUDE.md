@@ -1013,6 +1013,83 @@ so the whole team gets them, rather than in one person's browser.
   That is the answer to "prevent awkward widows where possible": not here,
   not without moving the caret off the glyphs.
 
+## Social safe areas
+
+- ONE implementation for every template, which is what the brief asked for in
+  those words: `assets/safe-areas.js` is the geometry and
+  `assets/safe-guides.js` is the screen, and both engines load the same two
+  files. The fault that started it is measured, not described — the Cooking
+  Club lockup's ink began at x 20 on a 1200x1500 card and the Instagram
+  profile grid's crop line is at 37.5, so 17.5px of the official mark was cut
+  off in the grid. Per-template fixes were the thing to avoid: there are two
+  card engines and six layouts between them, and six separate ideas of a safe
+  margin is how a lockup gets clipped in the first place.
+- A placement does one of two things to a card and the table says WHICH:
+  `fit: 'crop'` means the platform trims it to another aspect, `'contain'`
+  means it shows the whole card and lays its own interface over the frame
+  around it. `visible()` is a centre crop DERIVED from the card's own size,
+  so the same table is right for the 4:5 cards here and for anything the
+  toolbox grows later — a square card in the 3:4 grid loses its sides, a
+  9:16 card loses its top and bottom, and the suite checks both branches.
+  `safe()` maps a contained placement's interface percentages back onto the
+  card: the card is letterboxed into the frame, so only the part of each
+  interface band that actually reaches the artwork counts.
+- `exact: true` means the geometry is ARITHMETIC — a documented aspect, a
+  crop that follows from it, provable on paper. Instagram feed, Instagram
+  profile grid and Facebook feed are that. `exact: false` means the shape is
+  right but the interface insets rest on published figures that could not be
+  checked against a primary source: Meta publishes safe zones for ADS, and
+  the guides restating them disagree with each other, so Reels and Stories
+  take the most conservative set, carry a `note` saying exactly that, and are
+  labelled "(assumed)" in the menu. Do not promote either to `exact` without
+  a primary source, and do not invent a placement's numbers to fill the list
+  out — a labelled assumption is honest and a fabricated specification is
+  not.
+- EVERYTHING ON SCREEN IS OVERLAY. The guides are `<rect>`s in an SVG
+  `.safe-layer` over `#stage`, never a drawing pass, so a guide cannot reach
+  an exported JPG and no recorded hash can move — `tests/safe-areas.js`
+  hashes the canvas with the placement off, on the grid and on Stories and
+  asserts all three are the same number. The PREVIEW is a second canvas that
+  `drawImage`s the real crop out of the card's canvas, which is also what
+  makes it a preview rather than a thumbnail: it shows the pixels the
+  platform keeps, at the placement's own aspect.
+- Each engine hands over `protectedRects()` and nothing else, because only it
+  knows what its blocks are CALLED — the warning says the name out loud. The
+  geometry is the engine's own: the Social Card maps `textBoxes()`, the same
+  rects the bubbles keep out of, so a guide and a keep-out can never disagree
+  about where a line of type is, and adds the lockup, the bubbles and both
+  insets. The names are lower case ("the dek", "the recipe copy") and
+  `warning()` capitalises once, or a list of them reads "…and The date fall".
+- The cover's rect is the headline tile INSET BY ITS OWN `PAD_X`, not the
+  tile: the tile is a coral block that may bleed and the copy inside it is
+  what must survive. Taking the tile warned about a perfectly good card by
+  8px, which is the one thing a validator must not do.
+- The export gate is advisory and must stay that way: `confirmExport()`
+  returns true silently when nothing is wrong, and when something is it names
+  the element and asks. Nothing about the card is adjusted to suit a
+  placement — no element is moved, no type is shrunk, and the card is never
+  silently cropped. The one thing that DID change for a placement is the
+  Cooking Club corner, which was a design decision taken once and recorded,
+  not an automatic correction.
+- The placement control lives in `.rail-col`, the workspace column, and that
+  is measured rather than preferred: the card is
+  `calc((100vh - 270px) * 0.8)` and `tests/card-invariants.js` pins it at
+  504x630 with the download row on screen at 1440x900, so a block under the
+  stage either shrinks the card or pushes the download button off the page.
+  Both happened when it was there. The toolbar is no better — a 24-column
+  grid with about 59px of slack — and a workspace-level choice belongs beside
+  the card list anyway: this is where the graphic is GOING, not how it looks.
+- `safe-guides.js` MOUNTS ITSELF on `DOMContentLoaded`, after the page's
+  other scripts, and that is an ordering fact rather than a preference: the
+  engine boots before this file is parsed, and the workspace sets
+  `__cardRendered` after that, so a layer created any earlier would either
+  find no engine or have its hook overwritten by the rail's. It CHAINS that
+  hook rather than assigning it, for the same reason.
+- The chosen placement is remembered in `localStorage`, wrapped in
+  `try`/`catch` — a private window is not a reason for the toolbox to fail —
+  and it is a property of the person's session, never of the card: it is not
+  in `getState()`, so it cannot travel with a card or reach an export.
+
 ## The Food template — TODAY Cooking Club
 
 - `social-templates/food/` is its OWN engine, and that is the point. The
@@ -1085,14 +1162,34 @@ so the whole team gets them, rather than in one person's browser.
   `CORNER_CLEAR` on both, on every card that draws a corner, which is what
   "positioned consistently" means here. Mirroring it cost the headline card's
   recorded hash and nothing else: see the hash note below.
-- The corner is 351 legs and the clearance is what gets DERIVED, which is the
-  inverse of how it started. The triangle used to follow the logo —
-  `TRI = LOGO_W + LOGO_H + 2 x MARGIN + MARGIN x sqrt(2)`, the arithmetic of
+- The corner is 390 legs, `CORNER_CLEAR` is 20, and the TRIANGLE is what gets
+  derived — which is the second time that relationship has turned round. The
+  triangle first followed the logo
+  (`TRI = LOGO_W + LOGO_H + 2 x MARGIN + MARGIN x sqrt(2)`, the arithmetic of
   fitting a box into a 45-degree corner with the SAME clearance on the top
-  edge, the side edge and the diagonal, which gave 351 around a 150 logo at
-  a margin of 19 (and 440 before that, which took too much of the
-  photograph). The corner is now a fixed dimension and the logo is 180, so
-  the same equation is solved for the clearance instead.
+  edge, the side edge and the diagonal, which gave 351 around a 150 logo at a
+  margin of 19, and 440 before that, which took too much of the photograph);
+  then the triangle was fixed at 351 and the same equation was solved for the
+  clearance, which gave 20 at a 180 logo. Now the CLEARANCE is the constant
+  and the triangle follows the LOCKUP'S X, because that x is no longer 20.
+- THE LEFT CLEARANCE IS MEASURED FROM WHAT A VIEWER SEES, not from the card's
+  own edge, and that is the whole of the Instagram grid fix. The profile grid
+  draws a 4:5 card at 3:4, which keeps the full height and takes 37.5px off
+  each side; the lockup's ink started at 20, so 17.5px of the official mark
+  was cut off in the grid, on both cards that draw this corner. `GRID_INSET`
+  is `SafeAreas.visible('ig-grid', W, H).x0` — read from the shared table,
+  never typed — and `LOGO_X` is that plus the clearance, 58. The TRIANGLE
+  still bleeds to the card's physical corner, because it is a bleed graphic
+  and losing a slice of coral costs nothing; only the lockup moves, and the
+  triangle grows to keep the same air around it:
+  `TRI = LOGO_X + LOGO_W + CLEAR + LOGO_H x DIAG_INK + CLEAR x sqrt(2)`, 390.
+  That is the OLD equation with the lockup's x no longer equal to its y —
+  feeding `LOGO_X = CLEAR = 20` back in gives 351.9, the corner it replaces —
+  so it is the same rule, not a new one. Measured off the rendered canvas
+  afterwards: 20.5 off the crop line, 20 off the top, 20.1 off the diagonal.
+  Do not shrink the lockup to fit a smaller corner: 180 is the size every
+  Cooking Club card draws, and `tests/safe-areas.js` measures its ink inside
+  the crop rather than trusting the number.
 - The logo's clearance is measured to the ARTWORK, never to its bounding box,
   and that is the whole reason a 180 lockup fits a corner sized for a 150
   one. The binding corner of the LOGO's box is whichever one faces the
@@ -1353,15 +1450,18 @@ so the whole team gets them, rather than in one person's browser.
   with rather than written out as arithmetic again, testing the title's box
   grown by `CORNER_CLEAR` on both axes -- which gives the copy the same air
   off the diagonal that the lockup itself keeps, k on each axis being
-  k x sqrt(2) perpendicular. It comes to **291**.
-  The default card is untouched, because its title ink top is 300 and already
-  clears. What it costs is the TRAVEL, which was 300 down to 100 and is now
-  300 down to 291, and the card answers by stepping the size down sooner.
-  Measured, one column of plain rows: 20 ingredients still set at 38px as
-  before, 22 now at 35 where they were 38 at top 254, 24 at 31 where they
-  were 38 at top 164, and the overflow onto a second card begins at 26 where
-  it began past 30. About four rows of capacity, given up to keep the title
-  off the coral.
+  k x sqrt(2) perpendicular. It came to 291 at a 351 corner and is **330** at
+  the 390 one the Instagram grid fix gave it.
+  330 is BELOW the mockup's 300, so the ceiling now sets the default card's
+  framing as well as limiting its rise, and `TOP_START` — `max(TOP_DEFAULT,
+  TOP_CEIL)` — says so in one place rather than leaving it to
+  `clamp(v, 330, 300)`, which returns the right number only because
+  `Math.max` runs last. The default card therefore starts 30px lower than the
+  mockup, which is the real cost of the bigger corner and is recorded rather
+  than hidden; the CAPACITY is all but unchanged. Measured, one column of
+  plain rows: 20 ingredients still set at 38px, 22 at 34 where they were 35,
+  24 at 31 as before, 25 at the floor of 30, and the overflow onto a second
+  card still begins at 26.
 - Past the floor the card warns and the overflow CONTINUES ONTO A NEW CARD
   through the workspace -- `spill()` takes the rows that do not fit off this
   card and the adapter adds a Recipe card beside it holding them. There is no

@@ -23,6 +23,7 @@ node tests/food-card.js
 node tests/food-recipe.js
 node tests/cooking-club.js
 node tests/cover-card.js
+node tests/safe-areas.js
 ```
 
 Each script prints a `PASS` or `FAIL` line per check, ends with
@@ -216,6 +217,24 @@ BASE=http://localhost:9000 node tests/card-delete.js
   overlay box following it, the real italic face, emphasis kept per card
   through the rail and into the export, the placeholder on a block that now
   holds markup, and a card with no emphasis handing the canvas no flags.
+- **`safe-areas.js`** — the social safe areas, across both engines. The
+  arithmetic first, because it is the part that can be proved: the profile
+  grid keeping the full height and 1125 of the width, a square card and a
+  9:16 card taking the crop's other branch, a vertical placement
+  letterboxing rather than cropping while its interface covers the foot, and
+  the exact placements carrying no assumption while the two assumed ones
+  carry theirs. Then the fault it was built for, measured on the canvas: the
+  Cooking Club lockup's ink wholly inside the crop line, at the same
+  clearance off it as off the top, at its own 180px size, in a 390px corner.
+  Then the guides — mounted on both workspaces, in the rail column where
+  they cost the card no room, with every default layout passing the grid
+  with nothing flagged; the canvas hashing the same number with the
+  placement off, on the grid and on Stories, so no guide can reach an
+  export; the preview at the placement's own aspect and made of pixels
+  copied out of the card; and a bubble joining the protected elements when
+  it arrives. Finally the warning: an element in the cropped band flagged
+  with how far out it is and named in a sentence, a good card saying nothing
+  at all, and the download asking first only when something is at risk.
 - **`card-quote.js`** — the Quote card: the reference composition read off the
   rendered canvas, the automatic sizing from a short quote to one too long for
   the card, a long source, no caption, the quotation marks added on commit,

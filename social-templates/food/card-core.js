@@ -53,7 +53,6 @@ window.FoodCore = (() => {
   // supplied mockups agree: example 1 is a ~347 triangle around a logo
   // whose ink is 180x165, clearing 23, 21 and 14 off the diagonal.
   const LOGO_RATIO = 400 / 362;      // the pre-sized asset's own proportions
-  const TRI = 351;
   const LOGO_W = 180;
   const LOGO_H = Math.round(LOGO_W / LOGO_RATIO);
   // Measured off assets/food/cooking-club-*.png, which build-logos.py prints
@@ -68,8 +67,36 @@ window.FoodCore = (() => {
   // for k. 20 at 180 wide -- and 20 on either side, because the two reaches
   // differ by too little to move a rounded pixel (19.7 against 20.4), which
   // is why mirroring the corner needed no change to the lockup's size.
-  const CORNER_CLEAR = Math.round((TRI - LOGO_W - LOGO_H * LOGO_DIAG_INK)
-                                  / (2 + Math.SQRT2));
+  const CORNER_CLEAR = 20;
+
+  // THE LEFT CLEARANCE IS MEASURED FROM WHAT A VIEWER SEES, not from the
+  // card's own edge, and that is the whole of the Instagram grid fix. The
+  // profile grid draws a 4:5 card at 3:4, which keeps the full height and
+  // takes 37.5px off each side; the lockup's ink used to start at 20, so
+  // 17.5px of the official mark was cut off in the grid -- measured, on
+  // both cards that draw this corner.
+  //
+  // The triangle still bleeds to the card's physical corner, because it is
+  // a bleed graphic and losing a slice of coral costs nothing. Only the
+  // LOCKUP moves, and the triangle grows to keep the same air around it.
+  const GRID_INSET = window.SafeAreas.visible('ig-grid', W, H).x0;
+  const LOGO_X = Math.round(GRID_INSET + CORNER_CLEAR);
+
+  // ONE clearance still, the same off the top edge, off the VISIBLE left
+  // edge and off the diagonal, so the lockup sits optically centred in the
+  // corner exactly as it did. The equation is the old one with the
+  // lockup's x no longer equal to its y:
+  //
+  //   TRI = LOGO_X + LOGO_W + CLEAR + LOGO_H x DIAG_INK + CLEAR x sqrt(2)
+  //
+  // 390 at a 180 lockup, against the 351 it was while the left clearance
+  // was measured from the card's edge. Measured off the rendered canvas
+  // afterwards: 20.5 off the crop line, 20 off the top, 20.1 off the
+  // diagonal. Feeding the old numbers back in (LOGO_X = CLEAR = 20) gives
+  // 351.9, i.e. the corner this replaces -- the expression is the same one,
+  // not a new rule.
+  const TRI = Math.round(LOGO_X + LOGO_W + CORNER_CLEAR
+                         + LOGO_H * LOGO_DIAG_INK + CORNER_CLEAR * Math.SQRT2);
 
 
   // The SWIPE ARROW was here -- a shaft and head as one path, 124 wide at a
@@ -533,7 +560,7 @@ window.FoodCore = (() => {
       ctx.closePath();
       ctx.fill();
       ctx.restore();
-      drawLogo(CORNER_CLEAR, CORNER_CLEAR);
+      drawLogo(LOGO_X, CORNER_CLEAR);
     }
 
     // The lockup at its established size, wherever a card wants it. One
@@ -620,7 +647,7 @@ window.FoodCore = (() => {
   }
 
   return { W, H, EXPORT_Q, SANS, CORAL, INK, CAP, PAPER,
-           LOGO_RATIO, TRI, LOGO_W, LOGO_H, LOGO_DIAG_INK, CORNER_CLEAR,
+           LOGO_RATIO, TRI, LOGO_W, LOGO_H, LOGO_DIAG_INK, CORNER_CLEAR, LOGO_X,
            TYPESET, endsPhrase, lineFault, isolatedCount,
            create, onLogoReady, logoReady, hitsCorner, syncScale, saveJPEG, clamp };
 })();
