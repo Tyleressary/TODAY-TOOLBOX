@@ -2,7 +2,7 @@
  *
  * A third layout of the Cooking Club engine: app.js owns the canvas, the
  * card's state envelope and the render dispatch, and calls in here when the
- * live card is a cover. The photo panel, the arrow and the lockup are
+ * live card is a cover. The photo panel and the lockup are
  * card-core.js, the same code the headline card draws with.
  *
  * THE GRID IS CALCULATED, NOT PLACED. One margin and one gutter, and every
@@ -29,7 +29,9 @@
  * columns, and its logo touches the headline under it. What is taken from it
  * is the composition -- seven photographs around a coral tile in the middle
  * left -- the empty-tile grey it uses (189,189,189) and its stacking order
- * inside the tile: lockup, headline, date, arrow.
+ * inside the tile: lockup, headline, date. (The mockup also carries a
+ * swipe arrow under the date; it was removed from every Cooking Club card
+ * by request.)
  */
 window.CoverCard = (() => {
   'use strict';
@@ -73,8 +75,6 @@ window.CoverCard = (() => {
   const PAD_Y = 18;
   const GAP_LOGO = 22;              // under the lockup
   const GAP_DATE = 16;              // under the headline
-  const GAP_ARROW = 16;             // under the date
-  const ARROW_SIZE = 56;            // ~77 wide, 32 tall, by card-core's proportions
 
   /* ---------- mounted state ---------- */
 
@@ -87,7 +87,6 @@ window.CoverCard = (() => {
   const model = {
     headline: 'What To Cook Next Week',
     date: 'December 6–13',
-    arrow: true,
     photos: new Array(PHOTO_COUNT).fill(null),
   };
   let lastLayout = null;
@@ -160,13 +159,10 @@ window.CoverCard = (() => {
     const inner = tile.w - 2 * PAD_X;
     const dateBand = core.faceBand(DATE, DATE.size);
     const dateH = model.date ? dateBand.asc + dateBand.desc : 0;
-    const arrow = model.arrow ? core.arrowBox(ARROW_SIZE) : null;
-
     // Everything in the tile that is not the headline, so what is left is
     // what the headline has to fit into.
     const fixed = 2 * PAD_Y + LOGO_H + GAP_LOGO
-                + (model.date ? GAP_DATE + dateH : 0)
-                + (arrow ? GAP_ARROW + arrow.h : 0);
+                + (model.date ? GAP_DATE + dateH : 0);
     const room = tile.h - fixed;
 
     let size = HEAD.size;
@@ -180,8 +176,7 @@ window.CoverCard = (() => {
     // The stack is centred in whatever the tile has left over, so a short
     // headline sits in the middle of the tile rather than against its top.
     const stackH = LOGO_H + GAP_LOGO + Math.min(block.h, room)
-                 + (model.date ? GAP_DATE + dateH : 0)
-                 + (arrow ? GAP_ARROW + arrow.h : 0);
+                 + (model.date ? GAP_DATE + dateH : 0);
     let y = tile.y + Math.max(PAD_Y, (tile.h - stackH) / 2);
 
     const cx = tile.x + tile.w / 2;
@@ -211,15 +206,8 @@ window.CoverCard = (() => {
       date = { text: model.date, baseline: y + dateBand.asc, size: DATE.size };
       y += dateH;
     }
-    let arrowAt = null;
-    if (arrow) {
-      y += GAP_ARROW;
-      arrowAt = { x: cx - arrow.w / 2, cy: y + arrow.h / 2, w: arrow.w, h: arrow.h };
-      y += arrow.h;
-    }
-
     return { tile, tiles: tiles(), inner, size, lines: headBaselines, logo, date,
-             arrow: arrowAt, overflow, stackH, room, block: block.h, area, hidden,
+             overflow, stackH, room, block: block.h, area, hidden,
              allLines: block.lines,
              grid: { MARGIN, GUTTER, COL, ROW, HEAD_W } };
   }
@@ -298,8 +286,6 @@ window.CoverCard = (() => {
       ctx.restore();
     }
 
-    if (l.arrow) core.drawArrow(l.arrow.x, l.arrow.cy, ARROW_SIZE);
-
     report(l);
   }
 
@@ -308,9 +294,15 @@ window.CoverCard = (() => {
     if (l.overflow) {
       const n = l.hidden;
       sizeNote.className = 'size-note warn';
+      // The advice used to be "or hide the arrow to give it a line", and
+      // with the arrow gone it is no longer true in either direction:
+      // measured, a THREE-line headline now fits outright (66px with a
+      // date, 83 without, where it used to need the arrow hidden), and a
+      // four-line one is still 8px over even with the date cleared. So
+      // shortening it is the only thing left that works, and it is the
+      // only thing the message offers.
       sizeNote.innerHTML = '<span aria-hidden="true">⚠</span> The headline is too long for the '
-        + `tile${n ? ` — ${n} line${n === 1 ? '' : 's'} will not fit` : ''}. Shorten it, or `
-        + 'hide the arrow to give it a line.';
+        + `tile${n ? ` — ${n} line${n === 1 ? '' : 's'} will not fit` : ''}. Shorten it.`;
       sizeNote.title = `Set at the ${HEAD.min}px floor, the smallest the Social templates `
         + 'use for display type; the lockup and the date are not shrunk to make room.';
     } else {
@@ -592,7 +584,6 @@ window.CoverCard = (() => {
     return {
       headline: model.headline,
       date: model.date,
-      arrow: model.arrow,
       photos: model.photos.map((p) => (p ? { img: p.img, scaleMultiplier: p.scaleMultiplier,
                                              panX: p.panX, panY: p.panY,
                                              quarter: p.quarter || 0, fine: p.fine || 0 } : null)),
@@ -603,7 +594,6 @@ window.CoverCard = (() => {
     const s = st || blank();
     model.headline = s.headline || '';
     model.date = s.date || '';
-    model.arrow = s.arrow !== false;
     model.photos = new Array(PHOTO_COUNT).fill(null)
       .map((_, i) => (s.photos && s.photos[i] ? { ...s.photos[i] } : null));
     syncControls();
@@ -611,12 +601,12 @@ window.CoverCard = (() => {
   }
 
   function blank() {
-    return { headline: 'What To Cook Next Week', date: 'December 6–13', arrow: true,
+    return { headline: 'What To Cook Next Week', date: 'December 6–13',
              photos: new Array(PHOTO_COUNT).fill(null) };
   }
 
   function signature(st) {
-    return JSON.stringify([st.headline, st.date, st.arrow,
+    return JSON.stringify([st.headline, st.date,
       st.photos.map((p) => (p ? [p.img ? p.img.src.length : 0,
                                  p.img ? p.img.src.slice(-24) : '',
                                  p.scaleMultiplier, p.panX, p.panY, p.quarter, p.fine] : null))]);
@@ -626,12 +616,10 @@ window.CoverCard = (() => {
 
   let headInput = null;
   let dateInput = null;
-  let arrowToggle = null;
 
   function syncControls() {
     if (headInput) headInput.value = model.headline;
     if (dateInput) dateInput.value = model.date;
-    if (arrowToggle) arrowToggle.checked = model.arrow;
   }
 
   function smart(t) {
@@ -646,7 +634,6 @@ window.CoverCard = (() => {
     sizeNote = document.getElementById('sizeNote');
     headInput = document.getElementById('coverHeadline');
     dateInput = document.getElementById('coverDate');
-    arrowToggle = document.getElementById('coverArrow');
 
     if (headInput) {
       headInput.addEventListener('input', () => { model.headline = headInput.value; host.render(); });
@@ -662,12 +649,6 @@ window.CoverCard = (() => {
         host.render();
       });
     }
-    if (arrowToggle) {
-      arrowToggle.addEventListener('change', () => {
-        model.arrow = arrowToggle.checked;
-        host.render();
-      });
-    }
     setState(blank());
   }
 
@@ -678,7 +659,6 @@ window.CoverCard = (() => {
     setDropTarget, dropAt,
     setHeadline: (t) => { model.headline = t; syncControls(); host.render(); },
     setDate: (t) => { model.date = t; syncControls(); host.render(); },
-    setArrow: (on) => { model.arrow = !!on; syncControls(); host.render(); },
     setPhoto: (i, src) => new Promise((res, rej) => {
       const img = new Image();
       img.onload = () => { model.photos[i] = blankPanel(img); buildEditor(); host.render(); res(); };
@@ -697,7 +677,7 @@ window.CoverCard = (() => {
                                                  quarter: p.quarter, fine: p.fine } : null)),
     count: PHOTO_COUNT,
     geom: { W, H, MARGIN, GUTTER, COL, ROW, HEAD_W, TILE_BG, CORAL, LOGO_W, LOGO_H,
-            HEAD, DATE, LEAD, PAD_X, PAD_Y, GAP_LOGO, GAP_DATE, GAP_ARROW, ARROW_SIZE,
+            HEAD, DATE, LEAD, PAD_X, PAD_Y, GAP_LOGO, GAP_DATE,
             tiles, headTile },
   };
 })();

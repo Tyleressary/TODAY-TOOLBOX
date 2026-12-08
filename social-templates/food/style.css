@@ -225,7 +225,8 @@
 
 /* ---- the ingredient editor ---- */
 
-#sectionsEditor { width: 100%; display: flex; flex-direction: column; gap: 10px; }
+#sectionsEditor { width: 100%; display: flex; flex-direction: column; gap: 10px;
+                  position: relative; }
 
 .rx-section {
   border: 1px solid var(--border);
@@ -252,7 +253,7 @@
   padding: 6px 8px;
 }
 
-.rx-rows { display: flex; flex-direction: column; gap: 4px; }
+.rx-rows { display: flex; flex-direction: column; gap: 4px; position: relative; }
 
 /* The quantity field is the width of the widest quantity anyone types, not
    of the longest ingredient: two columns here mirror the two on the card. */
@@ -296,6 +297,45 @@
 
 .rx-icon:hover:not(:disabled) { color: var(--text); border-color: var(--text-dim); }
 .rx-icon:disabled { opacity: 0.3; cursor: default; }
+
+/* The drag handle, in place of the pair of arrows each row and each
+   heading used to carry. Subtle by design -- it is a grip, not a button
+   anyone is meant to look at -- and `touch-action: none` is what lets a
+   finger drag the row instead of scrolling the panel under it. */
+.rx-grip {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  line-height: 1;
+  color: var(--text-dim);
+  background: none;
+  border: 0;
+  border-radius: var(--radius-sm);
+  padding: 0;
+  cursor: grab;
+  opacity: 0.55;
+  touch-action: none;
+}
+.rx-grip:hover { opacity: 1; color: var(--text); }
+.rx-grip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; opacity: 1; }
+.rx-row.is-dragging,
+.rx-section.is-dragging { opacity: 0.45; cursor: grabbing; }
+
+/* Where it will land. A rule rather than a gap, so nothing below it
+   shifts while the hand is still moving. */
+.rx-drop {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+  pointer-events: none;
+}
 
 .rx-add {
   align-self: flex-start;

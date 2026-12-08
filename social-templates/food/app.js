@@ -75,11 +75,6 @@
   const GROUP_GAP_F = 0.5;     // of the rating size: label | stars | count
   const STAR_STROKE_F = 0.085; // of a star's width
 
-  // Where this card puts the arrow. Its proportions are card-core's, because
-  // the weekly cover draws the same one.
-  const ARROW_GAP_EM = 0.267;  // above it, when it sits below the headline
-  const ARROW_SIDE_EM = 0.167; // beside the last line's box
-
   const PLACEHOLDER = 'Click to add a headline';
 
   /* ---------- state ---------- */
@@ -93,7 +88,6 @@
 
   const align = { h: 'center', v: 'bottom' };   // bottom | center
   const rating = { show: true, value: 3.5, count: '75', showCount: true };
-  const arrow = { show: true, place: 'below' };  // below | beside
   let photo = null;                 // { img, scaleMultiplier, panX, panY }
   let dragState = null;
   let fileDragOver = false;
@@ -114,7 +108,7 @@
   const { setFont, setStyle, measureLine, faceBand, lineInk, metrics,
           baseSpace, wordAdvance, wordSpacingPx,
           breakOps, sliceLines, breakLongWord, wrap, wrapBalanced, drawCorner,
-          photoAngle, panelImageMetrics, drawPanelImage, drawArrow, arrowBox } = core;
+          photoAngle, panelImageMetrics, drawPanelImage } = core;
   window.FoodCore.onLogoReady(() => render());
 
   /* ---------- the editable overlay: ported ---------- */
@@ -567,14 +561,9 @@
 
     const rate = rating.show ? ratingLayout(size, padX, padY) : null;
     const rateGap = RATE_GAP_EM * size;
-    const arrowGap = ARROW_GAP_EM * size;
-    const ar = arrow.show ? arrowBox(size) : null;
-    const below = !!(ar && arrow.place === 'below');
-    const beside = !!(ar && arrow.place === 'beside');
 
     const groupH = (rate ? rate.h + rateGap : 0)
-                 + lines.length * boxH + (lines.length - 1) * gap
-                 + (below ? arrowGap + ar.h : 0);
+                 + lines.length * boxH + (lines.length - 1) * gap;
     const top = align.v === 'bottom'
       ? H - BOTTOM_INSET - groupH
       : Math.round((H - groupH) / 2);
@@ -606,32 +595,13 @@
       return b;
     });
 
-    let arrowAt = null;
-    if (below) {
-      // Flush with the WHITE RECTANGLE, not with the text inside it: the
-      // composition's outer edge is the box, so left puts the arrow's tail on
-      // it, right puts the arrow's tip on it, and centre centres the arrow
-      // under the box.
-      const last = boxes[boxes.length - 1];
-      const ax = align.h === 'left' ? last.x
-        : align.h === 'right' ? last.x + last.w - ar.w
-          : last.x + (last.w - ar.w) / 2;
-      arrowAt = { x: ax, cy: last.y + last.h + arrowGap + ar.h / 2, w: ar.w, h: ar.h };
-    } else if (beside) {
-      const last = boxes[boxes.length - 1];
-      const side = ARROW_SIDE_EM * size;
-      const ax = align.h === 'right' ? last.x - side - ar.w : last.x + last.w + side;
-      arrowAt = { x: ax, cy: last.y + last.h / 2, w: ar.w, h: ar.h };
-    }
-
     const all = (rateBox ? [rateBox] : []).concat(boxes);
     const widest = Math.max(...all.map((b) => b.w));
     const over = top < TOP_MIN
       || widest > W - 2 * SAFE
-      || all.some(hitsCorner)
-      || (arrowAt && (arrowAt.x < SAFE || arrowAt.x + arrowAt.w > W - SAFE));
+      || all.some(hitsCorner);
 
-    return { size, st, lines, boxes, rateBox, rate, arrow: arrowAt, blank,
+    return { size, st, lines, boxes, rateBox, rate, blank,
              padX, padY, gap, pitch, boxH, textLeft, textW, top, groupH, over };
   }
 
@@ -740,7 +710,6 @@
       if (b.line) drawTextLine(b.line, b.textX, b.textBaseline, l.st, l.size);
     }
 
-    if (l.arrow) drawArrow(l.arrow.x, l.arrow.cy, l.size);
 
     syncScale();
     placeEditable(l);
@@ -865,7 +834,6 @@
 
   wireSegmented(document.getElementById('alignX'), (v) => { align.h = v; });
   wireSegmented(document.getElementById('placeY'), (v) => { align.v = v; });
-  wireSegmented(document.getElementById('arrowPlace'), (v) => { arrow.place = v; });
 
   // Loading another card has to put the segmented buttons where that card
   // left them: the click handler above is the only thing that moved them
@@ -883,7 +851,6 @@
   function syncAlignBars() {
     markSegment('alignX', align.h);
     markSegment('placeY', align.v);
-    markSegment('arrowPlace', arrow.place);
   }
 
   const ratingRange = document.getElementById('ratingValue');
@@ -891,7 +858,6 @@
   const ratingToggle = document.getElementById('ratingToggle');
   const countInput = document.getElementById('reviewCount');
   const countToggle = document.getElementById('countToggle');
-  const arrowToggle = document.getElementById('arrowToggle');
 
   function syncRatingOut() {
     ratingOut.textContent = rating.value.toFixed(1).replace(/\.0$/, '');
@@ -916,22 +882,11 @@
     rating.showCount = countToggle.checked;
     render();
   });
-  arrowToggle.addEventListener('change', () => {
-    arrow.show = arrowToggle.checked;
-    syncArrowEnabled();
-    render();
-  });
 
   // A control that cannot do anything says so rather than sitting there live.
   function syncRatingEnabled() {
     [ratingRange, countInput, countToggle].forEach((c) => { c.disabled = !rating.show; });
   }
-  function syncArrowEnabled() {
-    [...document.querySelectorAll('#arrowPlace button')].forEach((b) => {
-      b.disabled = !arrow.show;
-    });
-  }
-
   /* ---------- the photograph, dragged on the card ---------- */
 
   function clientToCanvas(clientX, clientY) {
@@ -1082,7 +1037,6 @@
       headline: blockText(el),
       align: { ...align },
       rating: { ...rating },
-      arrow: { ...arrow },
       photo: photo ? { img: photo.img, scaleMultiplier: photo.scaleMultiplier,
                        panX: photo.panX, panY: photo.panY,
                        quarter: photo.quarter || 0, fine: photo.fine || 0 } : null,
@@ -1098,7 +1052,6 @@
     setClean(st.headline || '');
     Object.assign(align, st.align || {});
     Object.assign(rating, st.rating || {});
-    Object.assign(arrow, st.arrow || {});
     photo = st.photo ? { ...st.photo } : null;
     window.RecipeCard.setState(st.recipe);
     window.CoverCard.setState(st.cover);
@@ -1107,10 +1060,8 @@
     ratingToggle.checked = rating.show;
     countToggle.checked = rating.showCount;
     countInput.value = rating.count;
-    arrowToggle.checked = arrow.show;
     syncRatingOut();
     syncRatingEnabled();
-    syncArrowEnabled();
     buildUploadSlot();
     render();
   }
@@ -1132,7 +1083,7 @@
   // "The user started working on it", flattened to one comparison.
   function signature(st) {
     return JSON.stringify([
-      st.cardStyle, st.headline, st.align, st.rating, st.arrow,
+      st.cardStyle, st.headline, st.align, st.rating,
       st.photo ? [st.photo.img ? st.photo.img.src.length : 0,
                   st.photo.img ? st.photo.img.src.slice(-24) : '',
                   st.photo.scaleMultiplier, st.photo.panX, st.photo.panY,
@@ -1179,13 +1130,6 @@
       syncRatingEnabled();
       render();
     },
-    arrow: () => ({ ...arrow }),
-    setArrow: (patch) => {
-      Object.assign(arrow, patch);
-      arrowToggle.checked = arrow.show;
-      syncArrowEnabled();
-      render();
-    },
     setHeadline: (t) => { setClean(t); render(); },
     headline: () => blockText(el),
     rotation: () => (photo ? { quarter: photo.quarter || 0, fine: photo.fine || 0 } : null),
@@ -1220,7 +1164,6 @@
   buildUploadSlot();
   syncRatingOut();
   syncRatingEnabled();
-  syncArrowEnabled();
   wireProofreading();
 
   // The faces have to be in before anything is measured, or the first layout

@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="../../assets/toolbox.css?v=13">
 <link rel="stylesheet" href="../../assets/proofread.css?v=2">
 <link rel="stylesheet" href="../../assets/carousel.css?v=1">
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
   <header class="page-shell">
@@ -106,15 +106,6 @@
               </div>
               <label class="check-line"><input type="checkbox" id="countToggle" checked> Show review count</label>
             </div>
-
-            <div class="control-group ctl-arrow">
-              <span class="control-label" id="arrowLabel">Arrow</span>
-              <label class="check-line"><input type="checkbox" id="arrowToggle" checked> Show arrow</label>
-              <div class="segmented" id="arrowPlace" role="group" aria-labelledby="arrowLabel">
-                <button type="button" data-v="below" class="active">Below</button>
-                <button type="button" data-v="beside">Beside</button>
-              </div>
-            </div>
           </div>
 
           <!-- The recipe card is content and one layout choice. Its type
@@ -143,8 +134,8 @@
 
 
           <!-- The cover is a grid the template owns: seven photos,
-               a headline, a date and the arrow. No type or spacing
-               controls -- the layout decides all of it. -->
+               a headline and a date. No type or spacing controls -- the
+               layout decides all of it. -->
           <div class="tool-panel layout-panel" id="panelCover" data-style="cover" hidden>
             <div class="control-group">
               <label class="control-label" for="coverHeadline">Headline</label>
@@ -154,11 +145,6 @@
             <div class="control-group">
               <label class="control-label" for="coverDate">Date</label>
               <input type="text" id="coverDate" class="rx-field" autocomplete="off">
-            </div>
-
-            <div class="control-group">
-              <span class="control-label">Arrow</span>
-              <label class="check-line"><input type="checkbox" id="coverArrow" checked> Show arrow</label>
             </div>
 
             <div class="control-group">
@@ -186,10 +172,10 @@
   <script src="../../assets/smart-punctuation.js?v=19"></script>
   <script src="../../assets/proofreader.js?v=1"></script>
   <script src="../../assets/proofread-ui.js?v=1"></script>
-  <script src="card-core.js?v=3"></script>
-  <script src="recipe.js?v=3"></script>
-  <script src="cover.js?v=2"></script>
-  <script src="app.js?v=9"></script>
+  <script src="card-core.js?v=4"></script>
+  <script src="recipe.js?v=4"></script>
+  <script src="cover.js?v=3"></script>
+  <script src="app.js?v=10"></script>
   <script src="../../assets/carousel.js?v=1"></script>
   <script src="carousel.js?v=1"></script>
 </body>

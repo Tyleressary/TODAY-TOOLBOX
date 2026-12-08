@@ -355,6 +355,210 @@ const big = (heading, n, reps) => S(heading, Array.from({ length: n }, (_, i) =>
      `and the card is shorter for it -> ${Math.round(two.bottom)} against ${Math.round(one.bottom)}`);
   await page.evaluate(() => window.__food.recipe.setColumns(1));
 
+  /* ---- the title WRAPS, and shrinks only after the rows have ---- */
+
+  // The fault this replaced: the title was one fillText at a measured x,
+  // with the measure never consulted, so a long one ran off the right edge
+  // of the card. The four cases are the brief's own.
+  const titleCase = async (text) => {
+    await page.evaluate((t) => window.__food.recipe.setTitle(t), text);
+    await page.waitForTimeout(240);
+    const lay = await page.evaluate(() => {
+      const l = window.__food.recipe.layout();
+      return { size: l.titleSize, lines: l.titleLines.map((n) => n.text),
+               xs: l.titleLines.map((n) => Math.round(n.x)),
+               bases: l.titleLines.map((n) => Math.round(n.baseline)),
+               listTop: Math.round(l.listTop), head: l.head, row: l.row };
+    });
+    // the title's own ink, scanned above the list and clear of the corner
+    const ink = await page.evaluate((stop) => {
+      const d = document.getElementById('canvas').getContext('2d')
+        .getImageData(0, 0, 1200, stop).data;
+      let x0 = 1e9, x1 = -1, y0 = 1e9, y1 = -1;
+      for (let y = 180; y < stop; y++) {
+        for (let x = 0; x < 1200; x++) {
+          const i = (y * 1200 + x) * 4;
+          // the INK only: the coral corner is dark by luminance and is not type
+          if (!(d[i] < 110 && d[i + 1] < 110 && d[i + 2] < 120)) continue;
+          if (x < x0) x0 = x; if (x > x1) x1 = x;
+          if (y < y0) y0 = y; if (y > y1) y1 = y;
+        }
+      }
+      return { x0, x1, y0, y1 };
+    }, lay.listTop);
+    return { ...lay, ink };
+  };
+
+  await set([S('Roasted Pumpkin', [['1', 'small sugar pumpkin']]),
+             S('Garnish', [['', 'Whipped cream']])]);
+
+  const short = await titleCase('Ingredients');
+  ok(short.lines.length === 1 && short.size === 90,
+     `a short title is one line at the full 90 -> ${JSON.stringify(short.lines)}`);
+
+  const t2 = await titleCase('Pumpkin spice latte ingredients list');
+  ok(t2.lines.length === 2 && t2.size === 90,
+     `a longer one takes two lines rather than running off the card -> `
+     + `${JSON.stringify(t2.lines)}`);
+  ok(t2.bases[1] - t2.bases[0] === Math.round(geom.TITLE_LEAD * 90),
+     `at the leading the cover already uses for this face and size -> `
+     + `${t2.bases[1] - t2.bases[0]}px against ${Math.round(geom.TITLE_LEAD * 90)}`);
+
+  const t3 = await titleCase('Ingredients The ingredients list for this pumpkin spice latte');
+  ok(t3.lines.length === 3 && t3.size === 90,
+     `three lines, and the title keeps its size while the rows give first -> `
+     + `${t3.size}px with rows at ${t3.row}`);
+
+  // THE ORDER, which is the brief's: the ingredients give first and the
+  // title holds its size while they can. Thirteen long rows under the
+  // long title step the rows to 35 and leave the title at 90.
+  const LONG_TITLE =
+    'Ingredients The ingredients list for this very long pumpkin spice latte recipe that keeps going';
+  await set([big('Roasted Pumpkin', 13, 1)]);
+  const rowsFirst = await titleCase(LONG_TITLE);
+  ok(rowsFirst.size === 90 && rowsFirst.row < geom.ROW.size,
+     `the ingredients give first and the title holds its size -> rows at `
+     + `${rowsFirst.row}px under a ${rowsFirst.size}px title`);
+
+  // Eighteen of them, and the rows have nothing left to give: now the
+  // title steps, and stops at the floor.
+  await set([big('Roasted Pumpkin', 18, 1)]);
+  const four = await titleCase(LONG_TITLE);
+  const floor = geom.TITLE_SIZES[geom.TITLE_SIZES.length - 1];
+  ok(four.size < 90 && geom.TITLE_SIZES.includes(four.size),
+     `past that it steps down the ladder itself -> ${four.size}px of `
+     + `${JSON.stringify(geom.TITLE_SIZES)}`);
+  ok(four.size >= floor,
+     `and never below its floor -> ${four.size}px against ${floor}`);
+
+  // The thing the brief calls non-negotiable, checked on all four.
+  for (const [name, c] of [['short', short], ['two-line', t2],
+                           ['three-line', t3], ['long', four]]) {
+    ok(c.ink.x1 <= geom.MARGIN_X + geom.MEASURE,
+       `the ${name} title never passes the card's right margin -> inks to ${c.ink.x1} `
+       + `against ${geom.MARGIN_X + geom.MEASURE}`);
+    ok(c.ink.x0 >= geom.MARGIN_X - 2,
+       `and never starts left of its left one -> ${c.ink.x0}`);
+    ok(c.size > c.head,
+       `and stays larger than the section headings -> ${c.size} against ${c.head}`);
+  }
+  ok(four.lines.join(' ').replace(/\s+/g, ' ')
+     === 'Ingredients The ingredients list for this very long pumpkin spice latte recipe that keeps going',
+     'and not one word of it is dropped or clipped');
+
+  await page.evaluate(() => window.__food.recipe.setTitle('Ingredients'));
+  await page.waitForTimeout(220);
+
+  /* ---- reordering: one grip, dragged or arrowed ---- */
+
+  await set([S('Roasted Pumpkin', [['1', 'pumpkin'], ['2', 'olive oil'], ['3', 'spice']]),
+             S('Syrup', [['4', 'sugar'], ['5', 'water']]),
+             S('Garnish', [['6', 'cream']])]);
+
+  const controls = await page.evaluate(() => ({
+    sectionGrips: document.querySelectorAll('.rx-section-head .rx-grip').length,
+    rowGrips: document.querySelectorAll('.rx-rows .rx-grip').length,
+    icons: [...document.querySelectorAll('.rx-icon')].map((b) => b.textContent).join(''),
+  }));
+  ok(controls.sectionGrips === 3 && controls.rowGrips === 6,
+     `every row and every section head carries a grip -> ${controls.rowGrips} rows, `
+     + `${controls.sectionGrips} sections`);
+  ok(!/[↑↓]/.test(controls.icons),
+     `and the up/down buttons are gone -> the only icons left are "${controls.icons}"`);
+
+  // The order as the MODEL holds it, which is what a save carries.
+  // What the MODEL holds, which is what a save carries: the heading, and
+  // each row's quantity and words as one string so nothing can be read as
+  // having come apart.
+  const order = () => page.evaluate(() => window.__food.recipe.getState().sections
+    .map((x) => ({ head: x.heading, rows: x.rows.map((r) => r.qty + r.text) })));
+  const shape = async () => (await order()).map((x) => x.head + ':' + x.rows.join(',')).join(' / ');
+
+  // Dragged by PLACES rather than pixels: the pitch is measured off the
+  // two handles themselves, so the check cannot go stale against a change
+  // in the panel's own spacing.
+  const drag = async (sel, i, places) => {
+    const handles = await page.locator(sel).all();
+    await handles[i].scrollIntoViewIfNeeded();
+    const a0 = await handles[0].boundingBox();
+    const a1 = await handles[1].boundingBox();
+    const pitch = Math.abs(a1.y - a0.y);
+    const b = await handles[i].boundingBox();
+    const dy = places * pitch;
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2 + dy / 2, { steps: 5 });
+    const rule = await page.locator('.rx-drop').count();
+    const lifted = await page.locator('.is-dragging').count();
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2 + dy, { steps: 5 });
+    await page.mouse.up();
+    await page.waitForTimeout(220);
+    return { rule, lifted, pitch };
+  };
+
+  const down = await drag('.rx-rows .rx-grip', 0, 2.2);
+  ok(down.rule === 1 && down.lifted === 1,
+     'a drag lifts the row and shows one insertion rule where it will land');
+  ok((await shape()).startsWith('Roasted Pumpkin:2olive oil,3spice,1pumpkin'),
+     `an ingredient dragged down lands where it was dropped, quantity and words `
+     + `together -> ${(await shape()).split(' / ')[0]}`);
+
+  await drag('.rx-rows .rx-grip', 2, -2.2);
+  ok((await shape()).startsWith('Roasted Pumpkin:1pumpkin,2olive oil,3spice'),
+     `and dragging it back up undoes it -> ${(await shape()).split(' / ')[0]}`);
+
+  await drag('.rx-rows .rx-grip', 0, 1.2);
+  ok((await shape()).startsWith('Roasted Pumpkin:2olive oil,1pumpkin,3spice'),
+     `one place down drops it in the middle rather than at an end -> `
+     + `${(await shape()).split(' / ')[0]}`);
+
+  // A row cannot leave its section: a drag far past its end clamps to it.
+  await drag('.rx-rows .rx-grip', 0, 12);
+  const stayed = await order();
+  ok(stayed[0].rows.length === 3 && stayed[1].rows.join(',') === '4sugar,5water',
+     `and a drag past the section's end stays inside it -> `
+     + `${stayed[0].head}:${stayed[0].rows.join(',')}`);
+
+  await drag('.rx-section-head .rx-grip', 2, -4);
+  const heads2 = (await order()).map((x) => x.head);
+  ok(heads2.join(',') === 'Garnish,Roasted Pumpkin,Syrup',
+     `a whole section moves with its heading and its rows -> ${heads2.join(', ')}`);
+  const moved = (await order())[0];
+  ok(moved.rows.join(',') === '6cream', `in its own order, intact -> ${moved.rows.join(',')}`);
+
+  // The keyboard is the same control, which is why the buttons could go.
+  await page.evaluate(() => document.querySelectorAll('.rx-rows .rx-grip')[1].focus());
+  await page.keyboard.press('ArrowDown');
+  await page.waitForTimeout(220);
+  const afterKey = await page.evaluate(() => ({
+    order: window.__food.recipe.getState().sections[1].rows.map((r) => r.qty).join(','),
+    focus: document.activeElement && document.activeElement.className,
+  }));
+  ok(afterKey.focus === 'rx-grip',
+     'the grip keeps the focus through the rebuild a keyboard move causes');
+
+  const clean = await page.evaluate(() => ({
+    rules: document.querySelectorAll('.rx-drop').length,
+    lifted: document.querySelectorAll('.is-dragging').length,
+  }));
+  ok(clean.rules === 0 && clean.lifted === 0,
+     'and a finished drag leaves no rule and no lifted row behind');
+
+  // What the card draws follows the model, and so does a save.
+  const drawn = await L();
+  const first = drawn.lines.filter((x) => x.kind === 'head')[0];
+  ok(first && first.text === 'Garnish',
+     `the card is redrawn in the new order -> the first heading is "${first && first.text}"`);
+  const trip = await page.evaluate(() => {
+    const st = window.__food.recipe.getState();
+    window.__food.recipe.setRecipe([{ heading: 'Z', rows: [{ qty: '9', text: 'z' }] }]);
+    window.__food.recipe.setState(st);
+    return window.__food.recipe.getState().sections
+      .map((x) => x.heading + ' ' + x.rows.map((r) => r.qty).join(''));
+  });
+  ok(trip[0] === 'Garnish 6',
+     `and the new order survives a save and a reopen -> ${JSON.stringify(trip)}`);
+
   /* ---- punctuation, and the export ---- */
 
   await set([S('', [['1', 'cup of something']])]);

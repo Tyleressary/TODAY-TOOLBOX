@@ -240,12 +240,27 @@ const near = (a, b, t) => Math.abs(a - b) <= t;
   /* ---- the headline tile's copy ---- */
 
   const short = await page.evaluate(async () => {
+    window.__food.cover.setHeadline('Soup Season');
+    await new Promise((r) => setTimeout(r, 250));
+    const l = window.__food.cover.layout();
+    return { n: l.lines.length, size: l.size, over: l.overflow };
+  });
+  ok(short.n === 1 && short.size === 90 && !short.over,
+     `a short headline sets on one line at the full size -> ${short.size}px`);
+
+  // And one that is short but too wide for the tile KEEPS that size and
+  // takes a second line. With the swipe arrow under it there was 48px less
+  // room, so the sweep used to shrink this one to about 70 to hold it on a
+  // single line; the arrow is gone and the approved size wins instead.
+  const wideShort = await page.evaluate(async () => {
     window.__food.cover.setHeadline('Weeknight Dinners');
     await new Promise((r) => setTimeout(r, 250));
     const l = window.__food.cover.layout();
     return { n: l.lines.length, size: l.size, over: l.overflow };
   });
-  ok(short.n === 1 && !short.over, `a short headline sets on one line -> ${short.size}px`);
+  ok(wideShort.n === 2 && wideShort.size === 90 && !wideShort.over,
+     `a wider one keeps the 90px and breaks in two -> ${wideShort.n} lines at `
+     + `${wideShort.size}px`);
 
   const two = await page.evaluate(async () => {
     window.__food.cover.setHeadline('What To Cook Next Week');
@@ -259,7 +274,8 @@ const near = (a, b, t) => Math.abs(a - b) <= t;
      'and the break is balanced rather than greedy, so no word is left alone on a line');
 
   const long = await page.evaluate(async () => {
-    window.__food.cover.setHeadline('What To Cook Next Week Before The Holidays');
+    window.__food.cover.setHeadline(
+      'What To Cook Next Week And The Week After That And Also Later On');
     await new Promise((r) => setTimeout(r, 250));
     const l = window.__food.cover.layout();
     return { n: l.lines.length, size: l.size, over: l.overflow, hidden: l.hidden,
@@ -272,20 +288,21 @@ const near = (a, b, t) => Math.abs(a - b) <= t;
   ok(long.hidden >= 1,
      `dropping whole lines rather than cutting through one -> ${long.hidden} line(s) left out`);
 
-  const withoutArrow = await page.evaluate(async () => {
-    window.__food.cover.setArrow(false);
+  // A THREE-line headline now fits outright, which is the whole of what
+  // removing the arrow bought this tile: the warning used to offer hiding
+  // it to buy a third line, and there is no longer anything to hide.
+  const three = await page.evaluate(async () => {
+    window.__food.cover.setHeadline('What To Cook Next Week Before The Holidays');
     await new Promise((r) => setTimeout(r, 250));
     const l = window.__food.cover.layout();
-    return { n: l.lines.length, over: l.overflow, size: l.size, arrow: !!l.arrow };
+    return { n: l.lines.length, over: l.overflow, size: l.size, arrow: l.arrow };
   });
-  ok(!withoutArrow.arrow && withoutArrow.n === 3 && !withoutArrow.over,
-     `hiding the arrow gives the headline its third line, as the warning says -> `
-     + `${withoutArrow.n} lines at ${withoutArrow.size}px`);
-  await page.evaluate(() => { window.__food.cover.setArrow(true);
-                              window.__food.cover.setHeadline('What To Cook Next Week'); });
+  ok(three.n === 3 && !three.over && three.arrow === undefined,
+     `three lines fit with no arrow under them -> ${three.n} lines at ${three.size}px`);
+  await page.evaluate(() => window.__food.cover.setHeadline('What To Cook Next Week'));
   await page.waitForTimeout(300);
 
-  /* ---- the date, and the arrow ---- */
+  /* ---- the date ---- */
 
   const dates = [];
   for (const d of ['Dec 6', 'December 6–13', 'December 6–13, 2026 · Holiday Edition']) {
@@ -316,17 +333,6 @@ const near = (a, b, t) => Math.abs(a - b) <= t;
   await page.evaluate(() => window.__food.cover.setDate('December 6–13'));
   await page.waitForTimeout(250);
 
-  const arrowOn = await L();
-  await page.evaluate(() => window.__food.cover.setArrow(false));
-  await page.waitForTimeout(300);
-  const arrowOff = await L();
-  ok(arrowOn.arrow && !arrowOff.arrow,
-     'the arrow hides and shows on its own');
-  ok(near((arrowOn.arrow.x + arrowOn.arrow.w / 2), cx, 2),
-     `and is centred under the date -> ${Math.round(arrowOn.arrow.x + arrowOn.arrow.w / 2)} against ${cx}`);
-  await page.evaluate(() => window.__food.cover.setArrow(true));
-  await page.waitForTimeout(300);
-
   /* ---- nothing overlaps ---- */
 
   const stack = await page.evaluate(() => {
@@ -334,12 +340,11 @@ const near = (a, b, t) => Math.abs(a - b) <= t;
     const headTop = l.lines.length ? l.lines[0].baseline - l.size : l.area.y;
     return { logoBottom: l.logo.y + l.logo.h, headTop, areaTop: l.area.y,
              areaBottom: l.area.y + l.area.h, dateBaseline: l.date.baseline,
-             arrowTop: l.arrow ? l.arrow.cy - l.arrow.h / 2 : null,
              tileBottom: l.tile.y + l.tile.h, tileTop: l.tile.y };
   });
   ok(stack.logoBottom <= stack.areaTop && stack.areaBottom <= stack.dateBaseline
-     && stack.dateBaseline <= stack.arrowTop + 40 && stack.arrowTop < stack.tileBottom,
-     'the lockup, the headline, the date and the arrow stack without overlapping');
+     && stack.dateBaseline < stack.tileBottom,
+     'the lockup, the headline and the date stack without overlapping');
 
   /* ---- a photograph arrives: dropped, and previewed in its slot ---- */
 

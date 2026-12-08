@@ -57,14 +57,17 @@ BASE=http://localhost:9000 node tests/card-delete.js
   plus the same padding with the same height and gap, the boxes follow left,
   centre and right, the five stars are identical and evenly pitched with full,
   half and empty each painting the right colours, the count and the rating
-  hide, the arrow sits below or beside, one line to four keep the pitch, copy
+  hide, no arrow is laid out any more, one line to four keep the pitch, copy
   too long stops at the floor and warns, nothing crosses the corner, the photo
   reaches all four edges, and the exported JPG is the preview at 4:4:4. It
-  asserts the default card's canvas hash, `3020349958`, recorded before
-  `card-core.js` was extracted out of `app.js` and before the workspace was
-  built around it, which is what says neither move touched its pixels. And it
+  asserts the default card's canvas hash, `3944407463`. Two deliberate design
+  changes have moved that number and each was re-recorded with the change:
+  `3020349958` while the corner was top-right, `3769329051` once it moved to
+  the top-left, and this one once the swipe arrow was removed — which is the
+  only one of the three that moved the composition rather than just repainting
+  it. And it
   covers the photograph's rotation: the controls sitting in the image panel,
-  a quarter turn leaving the boxes, the rating, the arrow and the corner's own
+  a quarter turn leaving the boxes, the rating and the corner's own
   pixel count untouched, no angle leaving a corner of the canvas empty even
   with the pan dragged past the edge, zoom still biting on top of a turn, the
   rotation surviving a round trip through the workspace, Reset putting it
@@ -80,15 +83,28 @@ BASE=http://localhost:9000 node tests/card-delete.js
   owns being absent, the rise-then-shrink fitting in single pixels and its
   return to the standard size, the overflow continuing onto a new card, two
   columns balanced by height with a clear gutter, and the export matching
-  the preview.
+  the preview. Then the TITLE, in the brief's own four cases — short, long,
+  two lines, three lines — each measured off the canvas for a right edge
+  that never passes the margin, a left edge that never precedes it, not a
+  word dropped, and a size that stays above the section headings; with the
+  order of the fitting proved both ways round (thirteen long rows step the
+  rows and leave the title at 90; eighteen make the title itself step, down
+  its ladder and no further). And REORDERING: a grip on every row and every
+  heading with no up/down buttons left, a drag lifting the row and showing
+  one insertion rule, an ingredient dropped above, below and in the middle,
+  a drag past its section's end staying inside it, a whole section moving
+  with its heading and rows intact, the keyboard moving the same item and
+  keeping the focus, nothing left behind afterwards, and the new order in
+  the card, the model and a save-and-reopen.
 - **`cover-card.js`** — the Cover: the grid measured off the rendered
   canvas rather than off the layout (three columns of 360, three rows of
   460, 30px gutters and margins, the headline tile spanning exactly two
   columns), the lockup at the size the other cards draw it, seven
   photographs filling their tiles at any orientation and edited
   independently, an empty tile and a cleared one, balanced headline breaks,
-  the 65px floor with whole lines dropped and counted, the arrow buying a
-  third line, dates of three lengths staying inside the tile, nothing in the
+  the 65px floor with whole lines dropped and counted, three lines fitting
+  outright now that no arrow sits under them, dates of three lengths staying
+  inside the tile, nothing in the
   stack overlapping, a file dropped on a slot and on the card reaching the
   tile under the pointer and no other (with `tileAt()` checked at every
   tile's four corners), the slot preview showing the pixels its tile shows,

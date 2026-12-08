@@ -1032,9 +1032,10 @@ so the whole team gets them, rather than in one person's browser.
   that size), ink is the Charcoal already here (the mock reads 54,58,67), the
   text is inset 21 across and the line gap is 14, the stars are 54x49 at a 64
   pitch against a 31 cap, the brand coral is **#FF503C** exactly as the logo
-  artwork carries it, an empty star is outlined #CCCCCC, and the arrow is
-  white, ~124 wide, with a soft shadow. The box's HEIGHT is not the mockups'
-  94 — see below.
+  artwork carries it, and an empty star is outlined #CCCCCC. The box's
+  HEIGHT is not the mockups' 94 — see below. (The mockups also carry a white
+  swipe arrow, ~124 wide with a soft shadow, under the copy. It was removed
+  from every Cooking Club card by request — see the arrow note below.)
 - A box's height is the FACE's own ink band, never `Hg`. `Hg` measures the
   cap at 59 and the descender at 19, but real title-case copy inks **67**
   above the baseline, because the dot on an `i` or a `j` rises above the cap
@@ -1061,10 +1062,20 @@ so the whole team gets them, rather than in one person's browser.
 - All of it scales with the headline size, as em factors — PAD_X 0.2333,
   PAD_Y 0.0667, GAP 0.1556, the rating 0.53 — so shrinking the type keeps the
   proportions rather than stranding 21px of padding under 65px type.
-- The arrow is flush with the WHITE RECTANGLE, not with the text inside it:
-  the composition's outer edge is the box. Left puts its tail on the box's
-  left edge, right puts its tip on the right edge, centre centres it under
-  the box, and the gap above it is the same at every alignment.
+- THE SWIPE ARROW IS GONE, from all three Cooking Club cards, by request.
+  It was `drawArrow` / `arrowBox` in `card-core.js`, a Show-arrow checkbox
+  with Below/Beside on the headline card, and a checkbox on the cover; all
+  of it is removed, state and controls included, and the Recipe card never
+  had one. Two measured consequences, neither of them cosmetic:
+  the headline card's group is anchored to the BOTTOM inset, so with
+  0.267em of gap and a 0.578em arrow no longer under it the whole
+  composition DROPS 76px and the last white box now sits on the 120px inset
+  itself (bottom 1380) — which is what moved the recorded hash to
+  `3944407463`; and on the cover a THREE-line headline now fits outright
+  (66px with a date, 83 without, where it used to need the arrow hidden),
+  while a four-line one is still 8px over even with the date cleared, so
+  the warning's old advice to "hide the arrow to give it a line" was
+  re-derived rather than re-worded and now offers only shortening.
 - The corner is TOP-LEFT. It was top-right until the lockup was asked to sit
   top-left on every template; the triangle and the lockup moved together, as
   one device, because the logo is the corner's content and a lockup placed
@@ -1139,7 +1150,7 @@ so the whole team gets them, rather than in one person's browser.
   `BOX_W` and here it is an argument, because this headline's measure moves
   with the size sweep. No threshold was touched.
   It is GATED and must stay gated: it does nothing unless greedy wrapping
-  left a real fault, which is what leaves the default card's `3769329051`
+  left a real fault, which is what leaves the default card's hash
   byte-identical and is why wholesale rebalancing was rejected upstream --
   measured there, minimising line-length variance turned a clean descending
   rag into a zigzag. The suite pairs every rule with a near-miss it must not
@@ -1197,12 +1208,12 @@ so the whole team gets them, rather than in one person's browser.
 - At zero rotation every one of those expressions evaluates to the one it
   replaced -- `cos 0` and `sin 0` are exact, so there is no ulp to drift --
   and `drawPanelImage()` keeps the untransformed call for that case. That is
-  what leaves an upright card identical, hash `3769329051` included.
+  what leaves an upright card identical, its recorded hash included.
 - Rotation is the CARD's, not the page's: it rides in `getState()` and in
   `signature()`, so it survives switching cards in the workspace, lands in
   the thumbnail and the export, and a turn commits a provisional card the way
   any other edit does. Only the photograph turns -- the headline boxes, the
-  rating, the arrow and the corner are drawn after it, and the suite checks
+  rating and the corner are drawn after it, and the suite checks
   the corner's coral pixel count is identical before and after a quarter
   turn.
 - `card-core.js` is the machinery BOTH Food cards are built on, and it was
@@ -1212,18 +1223,20 @@ so the whole team gets them, rather than in one person's browser.
   `lineInk` / `metrics`, the greedy `wrap`, the corner in full and the
   quality-1 export; `FoodCore.create(ctx)` binds the measuring to one canvas
   and the geometry sits on `FoodCore` itself. It knows nothing about either
-  layout, which is the line: boxes, stars, arrows and ingredient rows belong
-  to a card. The headline card's default canvas hashes **3769329051** and
+  layout, which is the line: boxes, stars and ingredient rows belong
+  to a card. The headline card's default canvas hashes **3944407463** and
   `tests/food-card.js` asserts it.
-- That hash was **3020349958** while the corner was top-right, and it had
-  held since before `card-core.js` was extracted out of `app.js`. Moving the
-  corner to the top-left is a deliberate design change, so the number was
-  re-recorded with it in the same commit — the file and the test must agree,
-  and which is right matters more than making the test pass. The
-  COMPOSITION did not move: the default card is centre-aligned and placed
-  Bottom, nowhere near the corner, so only the triangle's own pixels changed
-  sides. Any later change meant to preserve the design must leave
-  `3769329051` byte-identical.
+- TWO deliberate design changes have moved that number, and each was
+  re-recorded in the commit that moved it — the file and the test must
+  agree, and which is right matters more than making the test pass:
+  **3020349958** while the corner was top-right, held since before
+  `card-core.js` was extracted out of `app.js`; **3769329051** once the
+  corner moved to the top-left, where the COMPOSITION did not move at all
+  (the default card is centre-aligned and placed Bottom, nowhere near the
+  corner, so only the triangle's own pixels changed sides); and
+  **3944407463** once the swipe arrow was removed, which DID move the
+  composition, by exactly what the arrow occupied. Any later change meant
+  to preserve the design must leave `3944407463` byte-identical.
 
 ## The Cooking Club workspace
 
@@ -1258,8 +1271,8 @@ so the whole team gets them, rather than in one person's browser.
   `blankDoc()` is built from a snapshot of the start-up document, so the
   workspace never enumerates the fields it copies -- that list is exactly
   what goes stale when a field is added. The headline card's canvas still
-  hashes `3769329051` inside the workspace, which is what says the merge did
-  not move it.
+  hashes its recorded number inside the workspace, which is what says the
+  merge did not move it.
 - `recipe.html` is a redirect. The Recipe card is a style of the workspace,
   not a page, because a project holds Headline and Recipe cards together.
 
@@ -1372,6 +1385,54 @@ so the whole team gets them, rather than in one person's browser.
   proofreader is wired to contenteditable overlays and is not on this card.
   `1/2` typed into a quantity is set as ½ and `1 1/2` as 1½ -- the same
   measurement in the glyph the design uses, and the field stays editable.
+- THE TITLE WRAPS. It was one `fillText` at a measured x with the measure
+  never consulted, so a long one ran straight off the right edge of the
+  card -- the fault the brief's screenshot showed. It is wrapped by the
+  same greedy `core.wrap` every other card in this engine uses, at the
+  card's own 1000px measure, with `optical()` applied PER LINE because each
+  line's first glyph has its own side bearing. `TITLE_LEAD` is **0.95**,
+  which is not a new number: `cover.js` already sets it for display type of
+  exactly this spec, Black 900 at 90 with a floor, so the two cards set a
+  wrapped display headline the same way. `titleFor(size)` returns the lines
+  and the height they reserve, and because the rise is already
+  `clamp(FLOOR - used - block, TOP_CEIL, TOP_DEFAULT)`, a two- or
+  three-line title pushes the list down and the block climbs toward the
+  corner's ceiling by itself -- no new geometry, and `TOP_CEIL` still keeps
+  the title's ink off the coral diagonal.
+- The title has a LADDER, `TITLE_SIZES = [90, 82, 74]`, and the floor is
+  what makes the hierarchy a rule rather than a hope: 74 is **1.42x** the
+  headings' 52, so the title can never read as one of them. The ORDER is
+  the brief's and it is the order this card already had: the title holds 90
+  and wraps, the block rises, the ingredients step 38 to 30, and ONLY THEN
+  does the title take a step and the whole sweep run again. Measured with a
+  long title over a long list: 13 rows step the rows to 35 with the title
+  still at 90, 15 move the title to 82, 18 to 74, and 22 spill onto a new
+  card. The worst case costs 6.2ms a render against the ~37ms keystroke
+  budget, so the three passes are affordable; the headings never move at
+  all.
+- Reordering is ONE GRIP, dragged or arrowed, where each row and each
+  heading used to carry a pair of up/down buttons. Pointer events rather
+  than HTML5 drag-and-drop, because `dragstart` does not fire on touch and
+  it is the pattern the Carousel Builder already drags its bubbles and its
+  image frames with; `touch-action: none` and a `preventDefault` on
+  pointerdown are what keep a drag from putting the caret in the field
+  beside it. The grip is a `<button>`, so Up/Down move the item from the
+  keyboard -- the one thing the arrows did that a drag cannot, kept on the
+  same control rather than as a second set of buttons, which is why the
+  old pair could go. A row moves within ITS OWN section and a section among
+  the sections, and in both cases it is the model object that moves, so the
+  quantity cannot come away from its words and a heading cannot come away
+  from its rows. `moveRow` / `moveSection` stay the one place either is
+  reordered, which is what puts the new order into `getState()` and so into
+  the save, the reload and the export.
+- The insertion rule is positioned ABSOLUTELY, and that is load-bearing
+  rather than tidy. As an ordinary child it added its own height and the
+  list's 4px gap, so every row below it shifted 8px down the moment it
+  appeared -- which moved the very midpoint the pointer was being judged
+  against, and a drop within 8px of a boundary landed one place short.
+  Measured, then fixed by taking it out of the flow: `.rx-rows` and
+  `#sectionsEditor` are `position: relative` and the rule is absolute, so
+  nothing moves but the rule.
 ## The Cover card
 
 - THE GRID IS CALCULATED, NOT PLACED, and `cover.js` derives every edge from
@@ -1391,7 +1452,8 @@ so the whole team gets them, rather than in one person's browser.
   heights, a headline tile wider than two columns, and a logo touching the
   headline under it. What IS taken from it is the composition, its
   empty-tile grey (189,189,189) and the order inside the tile: lockup,
-  headline, date, arrow.
+  headline, date. (The mockup also carries a swipe arrow under the date; it
+  went with every other Cooking Club arrow.)
 - The lockup is `card-core.js`'s `drawLogo()` at `LOGO_W`/`LOGO_H`, the same
   180x163 the corner treatment draws, because "the same size as the other
   Cooking Club cards" should be a fact rather than a number copied into a
@@ -1399,7 +1461,7 @@ so the whole team gets them, rather than in one person's browser.
 - The Cover keeps that lockup CENTRED IN ITS TILE and did not follow the
   corner to the top-left, which was asked for in those terms. This card has
   no corner treatment: the coral tile is its branding block, the mockup
-  composes it lockup-headline-date-arrow down the middle, and a lockup
+  composes it lockup-headline-date down the middle, and a lockup
   pushed into the tile's top-left would break that stack to match a device
   this card does not have. The SIZE is the thing that had to be consistent,
   and it already is -- one `drawLogo()`, one pair of numbers, asserted by
@@ -1413,12 +1475,14 @@ so the whole team gets them, rather than in one person's browser.
   is entered in a panel.
 - Leading is 0.95 for display type at this size (the mockup's own is 0.89),
   and the sweep steps the headline 90 down to the Social floor of 65 and no
-  further. One and two line headlines always fit; a third line needs the
-  arrow hidden, which the warning says in those words. Past that the
-  headline loses WHOLE LINES and reports how many -- clipping through the
-  middle of a row of letters looks like a bug, where a missing line with a
-  warning reads as a decision, which is the answer the Text card already
-  gives.
+  further. One, two and now THREE line headlines fit -- the third used to
+  need the arrow hidden, and removing the arrow is what gave it the room
+  (66px with a date, 83 without). Past that the headline loses WHOLE LINES
+  and reports how many -- clipping through the middle of a row of letters
+  looks like a bug, where a missing line with a warning reads as a
+  decision, which is the answer the Text card already gives. A four-line
+  one is still 8px over even with the date cleared, so the warning offers
+  shortening and nothing else.
 - The headline is clipped to its OWN AREA rather than to the tile, so an
   over-long one can never reach the lockup above it or the date below. The
   brief asks for no overlap; this is what guarantees it in the one case the

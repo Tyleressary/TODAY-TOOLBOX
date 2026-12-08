@@ -1,5 +1,5 @@
 // The Cooking Club headline card: the corner, the white line backgrounds,
-// the star rating and the arrow.
+// the star rating.
 //
 // Everything is read off the RENDERED CANVAS wherever it can be, because the
 // brief is a design one -- consistent padding, even spacing, a precise
@@ -86,7 +86,6 @@ const near = (a, b, t) => Math.abs(a - b) <= t;
     return { size: l.size, over: l.overflow, lines: l.lines,
              boxes: l.boxes.map((b) => ({ x: b.x, y: b.y, w: b.w, h: b.h })),
              rate: l.rateBox && { x: l.rateBox.x, y: l.rateBox.y, w: l.rateBox.w, h: l.rateBox.h },
-             arrow: l.arrow && { x: l.arrow.x, cy: l.arrow.cy, w: l.arrow.w, h: l.arrow.h },
              top: l.top, pad: l.padX, gap: l.gap, pitch: l.pitch, groupH: l.groupH };
   });
   const set = async (fn, ...a) => {
@@ -97,15 +96,20 @@ const near = (a, b, t) => Math.abs(a - b) <= t;
   const geom = await page.evaluate(() => window.__food.geom);
 
   // ---- the default card's pixels
-  // 3020349958 was this number while the corner was top-RIGHT, and it held
-  // from before card-core.js was extracted out of app.js. Moving the corner
-  // to the top-left is a deliberate design change, so the number was
-  // re-recorded with it: 3769329051. The COMPOSITION did not move -- the
-  // default card is centre-aligned and placed Bottom, nowhere near the
-  // corner -- only the triangle's own pixels changed sides.
+  // Two deliberate design changes have moved this number, and each was
+  // re-recorded in the commit that moved it:
+  //   3020349958  while the corner was top-RIGHT
+  //   3769329051  once it moved to the top-left -- only the triangle's own
+  //               pixels changed sides; the composition did not move
+  //   3944407463  once the swipe arrow was removed from every Cooking Club
+  //               card. This one DID move the composition, and by exactly
+  //               what the arrow occupied: the group is anchored to the
+  //               bottom inset, so with 0.267em of gap and a 0.578em arrow
+  //               no longer under it the type drops 76px and the last white
+  //               box now sits on the 120px inset itself (bottom 1380).
   const hash = await T('hash');
-  ok(hash === 3769329051,
-     `the default headline card is pixel-for-pixel what it was -> ${hash} against 3769329051`);
+  ok(hash === 3944407463,
+     `the default headline card is pixel-for-pixel what it was -> ${hash} against 3944407463`);
 
 
   // ---- the corner: 45 degrees, flush to the top and LEFT edges
@@ -423,47 +427,12 @@ const near = (a, b, t) => Math.abs(a - b) <= t;
   await set('setAlign', 'center', 'bottom');
   await set('setRating', { show: true });
 
-  // ---- the arrow, in both places
-  await set('setArrow', { show: true, place: 'below' });
-  const below = await L();
-  ok(below.arrow && below.arrow.cy > below.boxes[below.boxes.length - 1].y,
-     'the arrow sits below the headline when it is set to');
-
-  // Flush with the WHITE RECTANGLE's own edge, not with the text inside it,
-  // and the same distance under it however the headline is set.
-  const flush = {};
-  for (const h of ['left', 'center', 'right']) {
-    await set('setAlign', h, 'bottom');
-    const l = await L();
-    const last = l.boxes[l.boxes.length - 1];
-    flush[h] = {
-      left: l.arrow.x - last.x,
-      right: (last.x + last.w) - (l.arrow.x + l.arrow.w),
-      centre: (l.arrow.x + l.arrow.w / 2) - (last.x + last.w / 2),
-      gap: l.arrow.cy - l.arrow.h / 2 - (last.y + last.h),
-    };
-  }
-  ok(near(flush.left.left, 0, 0.6),
-     `left-aligned, the arrow's tail is flush with the box's left edge -> `
-     + `${flush.left.left.toFixed(1)}px off`);
-  ok(near(flush.right.right, 0, 0.6),
-     `right-aligned, its tip is flush with the box's right edge -> `
-     + `${flush.right.right.toFixed(1)}px off`);
-  ok(near(flush.center.centre, 0, 0.6),
-     `centred, it is centred under the box -> ${flush.center.centre.toFixed(1)}px off`);
-  const gapsA = Object.values(flush).map((f) => Math.round(f.gap));
-  ok(gapsA.every((g) => g === gapsA[0]),
-     `and the gap above it is the same at every alignment -> ${gapsA.join(', ')}`);
+  // The swipe ARROW was drawn under the headline until it was removed from
+  // every Cooking Club card by request. Its checks went with it; what is
+  // left is the one that says it is gone.
   await set('setAlign', 'center', 'bottom');
-  await set('setArrow', { place: 'beside' });
-  const beside = await L();
-  const last = beside.boxes[beside.boxes.length - 1];
-  ok(beside.arrow && beside.arrow.x > last.x + last.w
-     && near(beside.arrow.cy, last.y + last.h / 2, 1),
-     'and beside the last line, centred on it, when it is set to that');
-  await set('setArrow', { show: false });
-  ok(!(await L()).arrow, 'and goes away entirely when it is switched off');
-  await set('setArrow', { show: true, place: 'below' });
+  ok((await L()).arrow === undefined,
+     'no arrow is laid out under the headline any more');
 
   // ---- one line to four, and copy too long for the card
   await set('setAlign', 'center', 'bottom');
@@ -536,7 +505,7 @@ const near = (a, b, t) => Math.abs(a - b) <= t;
      && controls.zoom,
      'the rotate controls sit in the image panel beside the zoom, which is still there');
 
-  // what must NOT move: the lockup, the white boxes, the rating and the arrow
+  // what must NOT move: the lockup, the white boxes and the rating
   const still = async () => page.evaluate(() => {
     const g = document.getElementById('canvas').getContext('2d');
     const d = g.getImageData(0, 0, 1200, 1500).data;
@@ -550,14 +519,14 @@ const near = (a, b, t) => Math.abs(a - b) <= t;
     for (const bx of l.boxes) h = (h * 31 + Math.round(bx.x) + Math.round(bx.y)
                                    + Math.round(bx.w)) >>> 0;
     return { white, coral, boxes: h, rate: l.rateBox && Math.round(l.rateBox.y),
-             arrow: l.arrow && Math.round(l.arrow.cy) };
+             last: Math.round(l.boxes[l.boxes.length - 1].y) };
   });
   const before = await still();
   await page.evaluate(() => window.__food.setRotation({ quarter: 1 }));
   await page.waitForTimeout(300);
   const after = await still();
-  ok(after.boxes === before.boxes && after.rate === before.rate && after.arrow === before.arrow,
-     'rotating the photograph leaves the headline boxes, the rating and the arrow where they were');
+  ok(after.boxes === before.boxes && after.rate === before.rate && after.last === before.last,
+     'rotating the photograph leaves the headline boxes and the rating where they were');
   ok(Math.abs(after.coral - before.coral) < 40 && Math.abs(after.white - before.white) < 2500,
      `and the corner and the white of the boxes are the same ink -> coral `
      + `${before.coral} to ${after.coral}`);

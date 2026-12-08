@@ -27,6 +27,7 @@ window.FoodCore = (() => {
   const SANS = "'Source Sans 3 Canvas'";
   const CORAL = '#ff503c';     // the logo asset's own colour, sampled
   const INK = '#363b43';       // Charcoal, already the toolbox's; mock reads 54,58,67
+  const PAPER = '#ffffff';     // the headline card's boxes and the cover's tiles
 
   // The corner. The triangle is a right isosceles one flush to the top and
   // LEFT edges, and it is a FIXED dimension: the size that was approved.
@@ -71,16 +72,10 @@ window.FoodCore = (() => {
                                   / (2 + Math.SQRT2));
 
 
-  /* ---------- the swipe arrow ---------- */
-
-  // Measured off both headline mockups: 124 wide at a 90px headline. It is
-  // here rather than in one layout because two cards draw it now -- the
-  // headline card under its copy, and the weekly cover inside its tile.
-  const ARROW_W_EM = 1.378;
-  const ARROW_HEAD_W_EM = 0.5;
-  const ARROW_HEAD_H_EM = 0.578;
-  const ARROW_SHAFT_EM = 0.067;
-  const PAPER = '#ffffff';
+  // The SWIPE ARROW was here -- a shaft and head as one path, 124 wide at a
+  // 90px headline, drawn by the headline card under its copy and by the
+  // cover inside its tile. It was removed from all three Cooking Club
+  // cards by request; the headline card's recorded hash moved with it.
 
   /* ---------- the lockup ---------- */
 
@@ -616,46 +611,15 @@ window.FoodCore = (() => {
       ctx.restore();
     }
 
-    /* ---------- the arrow ---------- */
-
-    // Shaft and head as ONE path, so the soft shadow the mockups carry is cast
-    // by the arrow rather than by each piece over the other.
-    function drawArrow(x, cy, size) {
-      const w = ARROW_W_EM * size;
-      const hw = ARROW_HEAD_W_EM * size;
-      const hh = ARROW_HEAD_H_EM * size;
-      const sh = ARROW_SHAFT_EM * size;
-      ctx.save();
-      ctx.fillStyle = PAPER;
-      ctx.shadowColor = 'rgba(0, 0, 0, 0.35)';
-      ctx.shadowBlur = size * 0.13;
-      ctx.shadowOffsetY = size * 0.04;
-      ctx.beginPath();
-      ctx.moveTo(x, cy - sh / 2);
-      ctx.lineTo(x + w - hw, cy - sh / 2);
-      ctx.lineTo(x + w - hw, cy - hh / 2);
-      ctx.lineTo(x + w, cy);
-      ctx.lineTo(x + w - hw, cy + hh / 2);
-      ctx.lineTo(x + w - hw, cy + sh / 2);
-      ctx.lineTo(x, cy + sh / 2);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
-    }
-
-    function arrowBox(size) {
-      return { w: ARROW_W_EM * size, h: ARROW_HEAD_H_EM * size };
-    }
     return { setFont, setStyle, measureLine, faceBand, lineInk, metrics,
              baseSpace, wordAdvance, wordSpacingPx,
              breakOps, sliceLines, breakLongWord, wrap, wrapBalanced,
              polishLines, drawCorner,
-             photoAngle, panelImageMetrics, drawPanelImage, drawArrow, arrowBox,
+             photoAngle, panelImageMetrics, drawPanelImage,
              drawLogo };
   }
 
   return { W, H, EXPORT_Q, SANS, CORAL, INK, CAP, PAPER,
-           ARROW_W_EM, ARROW_HEAD_W_EM, ARROW_HEAD_H_EM, ARROW_SHAFT_EM,
            LOGO_RATIO, TRI, LOGO_W, LOGO_H, LOGO_DIAG_INK, CORNER_CLEAR,
            TYPESET, endsPhrase, lineFault, isolatedCount,
            create, onLogoReady, logoReady, hitsCorner, syncScale, saveJPEG, clamp };

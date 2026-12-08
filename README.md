@@ -139,9 +139,6 @@ and the photo panel with its pan and zoom.
   and each line is centred on its own measured ink, so an all-caps line
   (which inks 62) and one with descenders (86) both sit evenly. The boxes and
   the gaps between them never move; only the type inside them does.
-- **The arrow is flush with the rectangles, not the text:** tail on the left
-  edge when left-aligned, tip on the right edge when right-aligned, centred
-  under the box when centred, with the same gap above it every time.
 - **The corner is fixed and the clearance is derived.** The triangle is a 45°
   right isosceles flush to the top and **left** edges with 351px legs, and the
   180px lockup inside it is placed by
@@ -187,9 +184,6 @@ and the photo panel with its pan and zoom.
   times the stroke, which made the outlined stars 58px against the filled
   ones' 46. Value 0–5 in halves, an editable review count that can be hidden,
   and the whole block can be hidden.
-- **The arrow** is a vector shaft and head in white with the mockups' soft
-  shadow, below the headline or beside the last line, following the
-  alignment.
 - Place is Bottom or Centre, Align is Left, Centre or Right, and no
   combination can run into the corner: a box crossing `(W − x) + y < TRI`
   counts as overflow, so the fitting sweep moves away from it. Copy too long
@@ -203,8 +197,8 @@ and the photo panel with its pan and zoom.
   are both measured along the image's own axes rather than the card's. Zoom,
   drag-to-reposition and cropping work on top of it, and the rotation
   travels with the card into the thumbnail and the export. Only the
-  photograph turns: the headline, its white boxes, the rating, the arrow and
-  the corner are drawn over it.
+  photograph turns: the headline, its white boxes, the rating and the
+  corner are drawn over it.
 - **One workspace, shared with the Carousel Builder.** `assets/carousel.js`
   is the Builder's own rail, made configurable rather than copied: the
   styles, the state signature, the blank template and the element ids are
@@ -243,17 +237,33 @@ canvas and the same corner, in the brand's cream.
 - **A derived measurement column**, the widest quantity on the card plus a
   gutter, so every description — and every wrapped line — starts at the same
   x.
+- **The title wraps.** A long one breaks at word boundaries onto a second
+  or third line inside the card's own measure instead of running off the
+  right edge; nothing is clipped at either end, every line sits on the
+  100px margin, and the leading is the one the Cover card already uses for
+  this face and size.
 - **Sections and dividers.** Any number of sections with optional headings,
   rows added, deleted and reordered. A rule is drawn only between groups the
   reader can see and never after the last; a recipe with no headings is one
   continuous list.
-- **Fitting is two moves.** The block rises to use the height the card
-  already has, stopping where the title would reach the corner rather than
-  at the page margin; only then does the ingredient size step down a pixel
-  at a time to its 30px floor, and it climbs back when content is removed.
-  The title and headings never shrink. (The corner is top-left and this card
-  sets its copy on the left margin, so the two meet: the rise gives up about
-  four rows of capacity to keep the title off the coral.)
+- **Drag to reorder.** A subtle grip on every ingredient row and every
+  section heading: pick it up, drag it, and a coral rule shows where it
+  will land. An ingredient moves within its own section and carries its
+  quantity with it; a section carries its heading, its rows and their
+  order. Mouse and touch both work, the grip is in the tab order and the
+  arrow keys move the item from the keyboard, and what changes is the
+  recipe itself — the new order is in the save, the reopen and the
+  export.
+- **Fitting is three moves, in that order.** The block rises to use the
+  height the card already has, stopping where the title would reach the
+  corner rather than at the page margin; then the ingredient size steps
+  down a pixel at a time to its 30px floor, and climbs back when content is
+  removed; and only then does the title itself step 90 → 82 → 74 and no
+  further. The section headings never shrink at all, and the title is
+  never less than 1.42× them, so it cannot be mistaken for one. (The
+  corner is top-left and this card sets its copy on the left margin, so
+  the two meet: the rise gives up about four rows of capacity to keep the
+  title off the coral.)
   Past the floor the card warns and the overflow continues onto a new Recipe
   card in the carousel.
 - **One or two columns**, chosen by the user, with an 80px gutter and the
@@ -431,10 +441,10 @@ tile.
   any time, and each slot previews the one it holds at the tile's own
   proportion, so the panel reads at a glance.
 - **The headline tile** carries the real lockup at the size the other
-  Cooking Club cards use, an editable headline, an editable date and the
-  shared arrow, which can be hidden. The headline's line breaks are balanced
-  rather than greedy, so no word is left alone on a line, and the type steps
-  down to the Social floor of 65 before the card warns.
+  Cooking Club cards use, an editable headline and an editable date. The
+  headline's line breaks are balanced rather than greedy, so no word is
+  left alone on a line, and the type steps down to the Social floor of 65
+  before the card warns. One, two and three lines all fit.
 
 #### Social Card (`/social-templates/social-card/`)
 

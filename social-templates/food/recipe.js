@@ -66,6 +66,17 @@ window.RecipeCard = (() => {
   const CREAM = '#fff6ea';
 
   const TITLE = { family: SANS, weight: 900, size: 90, tracking: 0, wordSpace: null };
+  // The title WRAPS at the card's own measure rather than running off it,
+  // and the leading is not a new number: cover.js already sets 0.95 for
+  // display type of exactly this spec -- Black 900 at 90 with a floor --
+  // so the two cards set a wrapped display headline the same way.
+  const TITLE_LEAD = 0.95;
+  // A few controlled increments, about 9% apart, and the floor is what
+  // makes the hierarchy a rule rather than a hope: 74 is 1.42x the
+  // headings' 52, so the title can never read as one of them. It is taken
+  // only after the ingredients have reached their OWN floor -- the brief's
+  // order, and the order this card already had.
+  const TITLE_SIZES = [90, 82, 74];
   const HEADING = { family: SANS, weight: 700, size: 52, tracking: 0, wordSpace: null };
   const ROW = { family: SANS, weight: 400, size: 38, tracking: 0, wordSpace: null };
   const ROW_MIN = 30;                      // the smallest type in the Social system
@@ -334,41 +345,65 @@ window.RecipeCard = (() => {
     return greedy.left < bal.left ? greedy : bal;
   }
 
-  function titleBlock() {
-    const band = core.faceBand(TITLE, TITLE.size);
-    return band.asc + band.desc + TITLE_GAP;
+  // The title at one size: its lines, and the height the block of them
+  // reserves. Greedy wrapping, the same pass every other card in this
+  // engine uses, so the breaks fall on word boundaries and no character is
+  // dropped -- and because it is given the measure, a line can never reach
+  // the card's edge.
+  function titleFor(size) {
+    const lines = core.wrap(model.title || ' ', TITLE, size, MEASURE);
+    const band = core.faceBand(TITLE, size);
+    return { size, lines,
+             block: band.asc + (lines.length - 1) * TITLE_LEAD * size + band.desc + TITLE_GAP };
   }
 
-  function attempt(top, size) {
+  function attempt(top, size, t) {
     const width = model.columns === 2 ? (MEASURE - GUTTER) / 2 : MEASURE;
-    const listTop = top + titleBlock();
+    const listTop = top + t.block;
     const avail = FLOOR - listTop;
     const blocks = blocksFor(size);
     if (!blocks.length) {
-      return { top, size, listTop, avail, width, placed: [], left: 0, columns: 1, fits: true };
+      return { top, size, t, listTop, avail, width, placed: [], left: 0, columns: 1, fits: true };
     }
     const f = fill(blocks, model.columns, listTop, avail, size, width);
     if (!f) return null;
-    return { top, size, listTop, avail, width, placed: f.placed, left: f.left,
+    return { top, size, t, listTop, avail, width, placed: f.placed, left: f.left,
              used: f.used, columns: f.columns, fits: f.left === 0 };
   }
 
-  // Two moves, in order, and the spacing never compresses. First the block
-  // RISES -- the content uses the vertical space the card already has, by
-  // exactly as much as it needs, down to the top safe margin. Only then does
-  // the ingredient size step down, one pixel at a time, and it climbs back
-  // the moment the content allows. The title and the headings never move:
-  // the hierarchy is not what gives.
-  function layout() {
+  // Three moves, in order, and the spacing never compresses. First the
+  // block RISES -- the content uses the vertical space the card already
+  // has, by exactly as much as it needs, down to the corner's ceiling.
+  // Then the ingredient size steps down, one pixel at a time, and it
+  // climbs back the moment the content allows. ONLY THEN does the title
+  // take a step down the ladder and the whole sweep runs again.
+  //
+  // That order is the brief's -- the title's size is preserved wherever it
+  // can be -- and it is what leaves the old rule standing for every recipe
+  // that was already fitting: the headings never move at all, and the
+  // title moves last and only three times.
+  function sweep(t) {
     for (let size = ROW.size; size >= ROW_MIN; size--) {
-      const high = attempt(TOP_CEIL, size);
+      const high = attempt(TOP_CEIL, size, t);
       if (!high || !high.fits) continue;
-      const top = clamp(FLOOR - high.used - titleBlock(), TOP_CEIL, TOP_DEFAULT);
-      const a = attempt(top, size);
-      return finish(a && a.fits ? a : high);
+      const top = clamp(FLOOR - high.used - t.block, TOP_CEIL, TOP_DEFAULT);
+      const a = attempt(top, size, t);
+      return a && a.fits ? a : high;
     }
-    const last = attempt(TOP_CEIL, ROW_MIN);
-    return finish(last || { top: TOP_CEIL, size: ROW_MIN, listTop: TOP_CEIL + titleBlock(),
+    return null;
+  }
+
+  function layout() {
+    let t = null;
+    for (const size of TITLE_SIZES) {
+      t = titleFor(size);
+      const a = sweep(t);
+      if (a) return finish(a);
+    }
+    // Nothing fits even at the floor of both. The smallest title is what
+    // gives the overflow the most room before it spills onto a new card.
+    const last = attempt(TOP_CEIL, ROW_MIN, t);
+    return finish(last || { top: TOP_CEIL, size: ROW_MIN, t, listTop: TOP_CEIL + t.block,
                             avail: 0, width: MEASURE, placed: [], left: allRows().length,
                             columns: 1, fits: false });
   }
@@ -398,11 +433,20 @@ window.RecipeCard = (() => {
                      qty: i === 0 ? b.qty : '', qtyX: x0, qtyCol: b.qtyCol });
       });
     }
+    // One entry per line of the title, each with its OWN optical shift:
+    // a line's first glyph has its own side bearing, which is the same
+    // correction the section headings already get.
     const title = model.title;
-    return { ...a, lines, rules, title,
-             titleX: MARGIN_X + optical(title, TITLE, TITLE.size),
-             titleBase: a.top + core.faceBand(TITLE, TITLE.size).asc,
-             titleSize: TITLE.size, head: HEADING.size, row: a.size,
+    const tAsc = core.faceBand(TITLE, a.t.size).asc;
+    const titleLines = a.t.lines.map((text, i) => ({
+      text,
+      x: MARGIN_X + optical(text, TITLE, a.t.size),
+      baseline: a.top + tAsc + i * TITLE_LEAD * a.t.size,
+    }));
+    return { ...a, lines, rules, title, titleLines,
+             titleX: titleLines[0].x,
+             titleBase: titleLines[0].baseline,
+             titleSize: a.t.size, head: HEADING.size, row: a.size,
              margin: MARGIN_X, measure: MEASURE, floor: FLOOR, gutter: GUTTER,
              bottom: a.placed.length ? Math.max(...a.placed.map((b) => b.y + b.h)) : a.listTop };
   }
@@ -426,8 +470,8 @@ window.RecipeCard = (() => {
     ctx.textAlign = 'left';
     ctx.textBaseline = 'alphabetic';
 
-    core.setStyle(TITLE, TITLE.size);
-    ctx.fillText(l.title, l.titleX, l.titleBase);
+    core.setStyle(TITLE, l.titleSize);
+    for (const ln of l.titleLines) ctx.fillText(ln.text, ln.x, ln.baseline);
 
     for (const r of l.rules) ctx.fillRect(r.x, r.y, r.w, r.h);
 
@@ -525,6 +569,104 @@ window.RecipeCard = (() => {
 
   function blankSection(heading = '') { return { heading, rows: [{ qty: '', text: '' }] }; }
 
+  /* ---------- reordering: one grip, dragged or arrowed ---------- */
+
+  // A GRIP where there was a pair of arrows. It is a <button>, so it is in
+  // the tab order and Up/Down move the item from the keyboard -- the one
+  // thing the arrows did that a drag cannot do, kept on the same control
+  // rather than as a second set of buttons beside it.
+  function grip(label, move) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'rx-grip';
+    b.title = `${label} — drag, or use the arrow keys`;
+    b.setAttribute('aria-label', label);
+    b.textContent = '⠿';
+    b.addEventListener('keydown', (e) => {
+      if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+      e.preventDefault();
+      move(e.key === 'ArrowUp' ? -1 : 1);
+    });
+    return b;
+  }
+
+  // Pointer events rather than HTML5 drag-and-drop: `dragstart` does not
+  // fire on touch, and the brief asks for touch where it is practical.
+  // It is also the pattern the Carousel Builder already drags its bubbles
+  // and its image frames with.
+  let drag = null;
+
+  // Where the item would land, as an index into the list WITHOUT it --
+  // which is exactly the splice target once it has been taken out. Read
+  // off the siblings' midpoints, so the drop follows the pointer rather
+  // than the item's own travel.
+  function dropIndex(list, y, self) {
+    const kids = [...list.children].filter((k) => k !== self && k !== drag.mark);
+    let i = 0;
+    for (const k of kids) {
+      const r = k.getBoundingClientRect();
+      if (y > r.top + r.height / 2) i++;
+    }
+    return { index: i, before: kids[i] || null, last: kids[kids.length - 1] || null };
+  }
+
+  // The rule is placed ABSOLUTELY, and that is not decoration. Measured: as
+  // an ordinary child it added its own height and the list's 4px gap, so
+  // every row below it shifted 8px down the moment it appeared -- which
+  // moved the very midpoint the pointer was being judged against, and a
+  // drop within 8px of a boundary landed one place short. Out of the flow
+  // nothing moves but the rule.
+  function markAt(list, before, last) {
+    const lr = list.getBoundingClientRect();
+    const y = before ? before.getBoundingClientRect().top - lr.top
+      : (last ? last.getBoundingClientRect().bottom - lr.top : 0);
+    drag.mark.style.top = `${Math.round(y) - 1}px`;
+    if (drag.mark.parentNode !== list) list.appendChild(drag.mark);
+  }
+
+  function wireDrag(handle, item, list, commit) {
+    handle.addEventListener('pointerdown', (e) => {
+      if (e.button != null && e.button !== 0) return;
+      // The grip is the only drag surface, and it takes the gesture away
+      // from the fields beside it: no caret is placed, nothing is
+      // selected, and on touch the panel does not scroll under the hand.
+      e.preventDefault();
+      const from = [...list.children].indexOf(item);
+      const mark = document.createElement('div');
+      mark.className = 'rx-drop';
+      drag = { item, list, from, mark, to: from, moved: false };
+      item.classList.add('is-dragging');
+      try { handle.setPointerCapture(e.pointerId); } catch (err) { /* noop */ }
+    });
+    handle.addEventListener('pointermove', (e) => {
+      if (!drag || drag.item !== item) return;
+      drag.moved = true;
+      const { index, before, last } = dropIndex(list, e.clientY, item);
+      drag.to = index;
+      markAt(list, before, last);
+    });
+    const end = () => {
+      if (!drag || drag.item !== item) return;
+      const { from, to, moved } = drag;
+      drag.mark.remove();
+      item.classList.remove('is-dragging');
+      drag = null;
+      if (moved && to !== from) commit(from, to);
+    };
+    handle.addEventListener('pointerup', end);
+    handle.addEventListener('pointercancel', end);
+  }
+
+  // After a rebuild the DOM is new, so a keyboard move has to put the
+  // focus back on the grip it was made from.
+  function focusGrip(si, ri) {
+    const box = editor.querySelectorAll('.rx-section')[si];
+    if (!box) return;
+    const g = ri == null ? box.querySelector('.rx-section-head .rx-grip')
+                         : box.querySelectorAll('.rx-rows .rx-grip')[ri];
+    if (g) g.focus();
+  }
+
   function iconBtn(glyph, label, fn, disabled) {
     const b = document.createElement('button');
     b.type = 'button';
@@ -554,10 +696,11 @@ window.RecipeCard = (() => {
       hIn.setAttribute('aria-label', `Section ${si + 1} heading`);
       hIn.addEventListener('input', () => { sec.heading = hIn.value; host.render(); });
       hIn.addEventListener('blur', () => { hIn.value = sec.heading = smart(hIn.value); host.render(); });
+      const gs = grip(`Reorder section ${si + 1}`, (dir) => {
+        if (moveSection(si, si + dir)) focusGrip(si + dir, null);
+      });
+      head.appendChild(gs);
       head.appendChild(hIn);
-      head.appendChild(iconBtn('↑', 'Move section up', () => moveSection(si, -1), si === 0));
-      head.appendChild(iconBtn('↓', 'Move section down', () => moveSection(si, 1),
-                               si === model.sections.length - 1));
       head.appendChild(iconBtn('✕', 'Delete section', () => {
         model.sections.splice(si, 1);
         if (!model.sections.length) model.sections.push(blankSection());
@@ -567,8 +710,11 @@ window.RecipeCard = (() => {
 
       const rows = document.createElement('div');
       rows.className = 'rx-rows';
-      sec.rows.forEach((row, ri) => rows.appendChild(rowFields(sec, si, row, ri)));
+      sec.rows.forEach((row, ri) => rows.appendChild(rowFields(sec, si, row, ri, rows)));
       box.appendChild(rows);
+      // A section is dragged among the sections; its heading, its rows and
+      // their order travel with it because it IS the object that moves.
+      wireDrag(gs, box, editor, (from, to) => moveSection(from, to));
 
       const add = document.createElement('button');
       add.type = 'button';
@@ -585,9 +731,13 @@ window.RecipeCard = (() => {
     });
   }
 
-  function rowFields(sec, si, row, ri) {
+  function rowFields(sec, si, row, ri, list) {
     const line = document.createElement('div');
     line.className = 'rx-row';
+    const g = grip(`Reorder ingredient ${ri + 1}`, (dir) => {
+      if (moveRow(sec, ri, ri + dir)) focusGrip(si, ri + dir);
+    });
+    line.appendChild(g);
 
     const qty = document.createElement('input');
     qty.type = 'text';
@@ -617,31 +767,36 @@ window.RecipeCard = (() => {
 
     line.appendChild(qty);
     line.appendChild(text);
-    line.appendChild(iconBtn('↑', 'Move ingredient up', () => moveRow(sec, ri, -1), ri === 0));
-    line.appendChild(iconBtn('↓', 'Move ingredient down', () => moveRow(sec, ri, 1),
-                             ri === sec.rows.length - 1));
     line.appendChild(iconBtn('✕', 'Delete ingredient', () => {
       sec.rows.splice(ri, 1);
       if (!sec.rows.length) sec.rows.push({ qty: '', text: '' });
       buildEditor(); host.render();
     }));
+    // An ingredient moves WITHIN its own section, and the quantity cannot
+    // be separated from the words: the two are one object in the model and
+    // it is the object that moves.
+    wireDrag(g, line, list, (from, to) => moveRow(sec, from, to));
     return line;
   }
 
-  function moveRow(sec, ri, dir) {
-    const to = ri + dir;
-    if (to < 0 || to >= sec.rows.length) return;
-    const [r] = sec.rows.splice(ri, 1);
+  // The one place a row is reordered, and the one place a section is, both
+  // writing to the MODEL -- so what changed is the recipe rather than the
+  // look of the panel, and getState() carries it to the save, the reload
+  // and the export without being told.
+  function moveRow(sec, from, to) {
+    if (to === from || to < 0 || to >= sec.rows.length) return false;
+    const [r] = sec.rows.splice(from, 1);
     sec.rows.splice(to, 0, r);
     buildEditor(); host.render();
+    return true;
   }
 
-  function moveSection(si, dir) {
-    const to = si + dir;
-    if (to < 0 || to >= model.sections.length) return;
-    const [s] = model.sections.splice(si, 1);
+  function moveSection(from, to) {
+    if (to === from || to < 0 || to >= model.sections.length) return false;
+    const [s] = model.sections.splice(from, 1);
     model.sections.splice(to, 0, s);
     buildEditor(); host.render();
+    return true;
   }
 
   /* ---------- the engine's view of this layout ---------- */
@@ -766,7 +921,7 @@ window.RecipeCard = (() => {
     rows: allRows,
     qtyWidth,
     geom: { W, H, MARGIN_X, MEASURE, TOP_DEFAULT, TOP_MIN, TOP_CEIL, FLOOR, GUTTER, RULE_H,
-            CREAM, TITLE, HEADING, ROW, ROW_MIN, QTY_WEIGHT, QTY_GUTTER_EM,
+            CREAM, TITLE, TITLE_LEAD, TITLE_SIZES, HEADING, ROW, ROW_MIN, QTY_WEIGHT, QTY_GUTTER_EM,
             QTY_MIN_EM, BULLET_EM, SUP, INK, TRI: window.FoodCore.TRI },
   };
 })();
