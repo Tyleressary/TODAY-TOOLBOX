@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Bodoni:ital,wght@0,400..700;1,400..700&family=Source+Sans+3:wght@400;600;700;900&display=swap">
-<link rel="stylesheet" href="../assets/toolbox.css?v=14">
+<link rel="stylesheet" href="../assets/toolbox.css?v=15">
 </head>
 <body>
   <header class="page-shell">
@@ -22,13 +22,38 @@
     <ul class="card-grid">
       <li>
         <a class="template-tile fill-blue" href="social-card/index.html">
-          <span class="tile-label">Carousel<br>Builder</span>
+          <span class="tile-label">TODAY</span>
         </a>
       </li>
       <li>
         <a class="template-tile fill-coral" href="food/index.html">
-          <span class="tile-label">Cooking<br>Club</span>
+          <span class="tile-label">TODAY<br>Food</span>
         </a>
+      </li>
+      <!-- The three below have no template behind them yet, so they are
+           SPANS rather than anchors: with no href there is nothing to click,
+           nothing for Tab to land on and nothing to drag, and no empty page
+           had to be invented to link to. Same tile, the pale tint of its own
+           colour. The house precedent is the Builder's style bar, which
+           renders a disabled button for a style that has no layout rather
+           than a link to nowhere. -->
+      <li>
+        <span class="template-tile fill-purple is-soon" aria-disabled="true">
+          <span class="tile-label">Jenna &amp;<br>Sheinelle</span>
+          <span class="tile-soon">Coming soon</span>
+        </span>
+      </li>
+      <li>
+        <span class="template-tile fill-green is-soon" aria-disabled="true">
+          <span class="tile-label">Read with<br>Jenna</span>
+          <span class="tile-soon">Coming soon</span>
+        </span>
+      </li>
+      <li>
+        <span class="template-tile fill-amber is-soon" aria-disabled="true">
+          <span class="tile-label">TODAY<br>Parents</span>
+          <span class="tile-soon">Coming soon</span>
+        </span>
       </li>
     </ul>
 

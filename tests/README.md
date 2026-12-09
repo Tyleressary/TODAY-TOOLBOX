@@ -24,6 +24,7 @@ node tests/food-recipe.js
 node tests/cooking-club.js
 node tests/cover-card.js
 node tests/safe-areas.js
+node tests/landing.js
 ```
 
 Each script prints a `PASS` or `FAIL` line per check, ends with
@@ -235,6 +236,19 @@ BASE=http://localhost:9000 node tests/card-delete.js
   it arrives. Finally the warning: an element in the cropped band flagged
   with how far out it is and named in a sentence, a good card saying nothing
   at all, and the download asking first only when something is at risk.
+- **`landing.js`** — the landing pages: the Social Templates page carrying
+  five tiles, the two live ones reading TODAY and TODAY FOOD and still
+  opening the same two workspaces, and the three announced ones in the
+  brief's order. The part worth committing is the mechanism behind "not yet
+  available", because it is what regresses silently: each placeholder is a
+  span with no `href` and no anchor above it, Tab walks straight past all
+  three, and a forced click navigates nowhere — checked as behaviour rather
+  than as styling, though the tile is also measured against a live one for
+  size, colour and ink. Then the two workspace headers (the TODAY one
+  showing the lockup alone as its own heading, the Food one reading lockup +
+  "Food"), the Recipe redirect still landing in the workspace, and every
+  other page in the toolbox still rendering at the bumped stylesheet
+  version.
 - **`card-quote.js`** — the Quote card: the reference composition read off the
   rendered canvas, the automatic sizing from a short quote to one too long for
   the card, a long source, no caption, the quotation marks added on commit,

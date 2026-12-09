@@ -193,6 +193,26 @@ a { color: inherit; }
   display: block;
 }
 
+/* Where the page's name IS the wordmark -- the TODAY workspace -- the mark
+   carries the heading, so the h1 is a wrapper and must not contribute a box
+   of its own. A flex container, rather than the default block, because an
+   inline image leaves its baseline's descender space under it and the band
+   would grow by a few pixels. */
+.brand-band-title {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  /* A band takes its depth from the WORD beside the mark, which is taller
+     than the mark itself -- 48.6px against 37.4 at this viewport -- so
+     dropping the word would have made this one header 11px shallower than
+     it was. The word's own line box is therefore borrowed as a floor rather
+     than a number being invented, and the band is left at exactly the depth
+     it had. The workspace's own tighter padding (social-card/style.css,
+     which trims the header so the card and the download button share one
+     screen) still applies on top, as it did before. */
+  min-height: calc(var(--logo-h) / 0.77);
+}
+
 /* The page name, set in italic display type beside the wordmark. */
 .brand-word {
   margin: 0;
@@ -319,6 +339,39 @@ a { color: inherit; }
 .fill-purple { --fill: var(--purple-500); --tint: var(--purple-100);--label: #ffffff; }
 /* The TODAY Cooking Club coral, taken from the supplied logo artwork. */
 .fill-coral  { --fill: #ff503c;           --tint: #ffd9d3;          --label: #ffffff; }
+
+/* A template that is announced but not built yet. It is the same tile at the
+   same size in the same type, set in the PALE TINT its own colour already
+   declares above -- the token the home page's category cards use, so no new
+   grey was invented -- with the name in the body ink and "Coming soon"
+   under it. It is a <span> in the markup rather than an <a>, which is what
+   actually disables it: no href, so nothing to click, nothing for Tab to
+   reach and nothing to drag. The hover and active lifts are cancelled here
+   for the same reason -- a tile that rises under the pointer is promising
+   something it cannot do. */
+.template-tile.is-soon {
+  flex-direction: column;
+  gap: var(--space-1);
+  background: var(--tint);
+  --label: var(--text);
+  cursor: default;
+  user-select: none;
+}
+
+.template-tile.is-soon:hover,
+.template-tile.is-soon:active {
+  transform: none;
+}
+
+.tile-soon {
+  font-family: var(--font-ui);
+  font-weight: 700;
+  font-size: var(--text-xs);
+  letter-spacing: 0.045em;
+  text-transform: uppercase;
+  text-align: center;
+  color: var(--text-dim);
+}
 
 /* ===================================================================
    Home link — lavender pill with an editorial word

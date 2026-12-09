@@ -192,6 +192,31 @@ so the whole team gets them, rather than in one person's browser.
   placed both above and below centred text. At 75 or 100 there is nowhere legal
   to put one and the bubble appears frozen. Do not raise it without re-running
   the free-space count.
+- THE NAMES ON THE LANDING PAGE are the team's, and the pattern behind them
+  is one rule: a page's brand band is the TODAY lockup plus the word that
+  FOLLOWS "TODAY". The root reads lockup + "Toolbox", the Food workspace
+  lockup + "Food" = TODAY Food. The Carousel Builder is called simply TODAY,
+  so there is no word left and the lockup IS the page heading
+  (`h1.brand-band-title` wrapping the mark, whose alt text is already
+  "TODAY"). That heading carries a `min-height` of the word's own line box,
+  borrowed rather than invented, so dropping the word did not make that one
+  band 11px shallower than it was. Internal identifiers, folder names
+  (`social-card/`, `food/`), the export filename prefix `cooking-club` and
+  every comment still say the old names on purpose: a mechanical rename
+  would change the file every export is called and bury the change that
+  mattered.
+- A template that is ANNOUNCED BUT NOT BUILT is a `<span class="template-tile
+  is-soon">`, never an `<a>`, and that is the mechanism rather than the
+  styling: with no href there is nothing to click, nothing for Tab to reach,
+  nothing to open in a new tab and nothing to drag to the address bar, with
+  no JavaScript and no empty page invented to link to. It is the same rule
+  the Builder's style bar follows for a style that has no layout -- a
+  disabled button, not a link to nowhere. The tile is the pale `--tint` its
+  own `fill-*` class already declares (the token the home page's cards use,
+  so no new grey), the name in the body ink, `Coming soon` under it, and the
+  hover and active lifts cancelled, because a tile that rises under the
+  pointer is promising something it cannot do. `tests/landing.js` checks the
+  mechanism, not the look.
 - Tests live in `tests/`, committed, and are run against a local
   `python3 -m http.server` as plain `node tests/<name>.js` — no runner, no
   build step. They were kept in a temporary directory until it was cleared

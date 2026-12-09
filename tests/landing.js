@@ -1,0 +1,172 @@
+// The landing pages: the names the team sees, the links that must keep
+// working, and the three templates that are announced but not built.
+//
+// The placeholders are the part worth a committed test. "Do not allow users
+// to open or enter these sections" is a requirement that regresses silently
+// -- someone wraps a tile in an <a> to make the hover work again and the
+// page starts promising a template that does not exist. So this checks the
+// mechanism rather than the appearance: no href, no anchor ancestor, no Tab
+// stop, and a click that goes nowhere.
+const { chromium } = require('playwright');
+
+const BASE = process.env.BASE || 'http://localhost:8000';
+
+let fails = 0;
+const ok = (c, m) => { console.log((c ? '  PASS  ' : '  FAIL  ') + m); if (!c) fails++; };
+
+// A tile's label is written with a <br>, which contributes no character to
+// textContent -- "TODAY<br>Food" reads "TODAYFood". The break is a line in
+// the design, a space in the name.
+const LABEL = `(el) => el.innerHTML.replace(/<br\\s*\\/?>/g, ' ')
+  .replace(/&amp;/g, '&').replace(/\\s+/g, ' ').trim()`;
+
+(async () => {
+  const br = await chromium.launch();
+  const ctx = await br.newContext({ viewport: { width: 1440, height: 1000 } });
+  const page = await ctx.newPage();
+  const errs = [];
+  page.on('pageerror', (e) => errs.push('JS: ' + e.message));
+  page.on('console', (m) => { if (m.type() === 'error') errs.push('CON: ' + m.text()); });
+
+  const open = async (u) => {
+    await page.goto(BASE + u, { waitUntil: 'networkidle' });
+    await page.waitForTimeout(400);
+  };
+
+  /* ---- the Social Templates page ---- */
+
+  await open('/social-templates/index.html');
+  const tiles = await page.evaluate((src) => {
+    const label = eval(src);
+    return [...document.querySelectorAll('.card-grid > li')].map((li) => {
+      const t = li.querySelector('.template-tile');
+      const cs = getComputedStyle(t);
+      const r = t.getBoundingClientRect();
+      const note = li.querySelector('.tile-soon');
+      return {
+        tag: t.tagName, href: t.getAttribute('href'),
+        soon: t.classList.contains('is-soon'),
+        name: label(li.querySelector('.tile-label')),
+        note: note ? note.textContent.trim() : null,
+        inAnchor: t.tagName !== 'A' && !!t.closest('a'),
+        w: Math.round(r.width), h: Math.round(r.height),
+        bg: cs.backgroundColor, cursor: cs.cursor, select: cs.userSelect,
+        ink: getComputedStyle(li.querySelector('.tile-label')).color,
+      };
+    });
+  }, LABEL);
+
+  const live = tiles.filter((t) => !t.soon);
+  const soon = tiles.filter((t) => t.soon);
+
+  ok(tiles.length === 5 && live.length === 2 && soon.length === 3,
+     `five tiles, two live and three announced -> ${tiles.length} / ${live.length} / ${soon.length}`);
+  ok(live[0].name === 'TODAY' && live[0].href === 'social-card/index.html',
+     `the Carousel Builder is TODAY now and its link is untouched -> "${live[0].name}" `
+     + `-> ${live[0].href}`);
+  ok(live[1].name === 'TODAY Food' && live[1].href === 'food/index.html',
+     `Cooking Club is TODAY Food and its link is untouched -> "${live[1].name}" `
+     + `-> ${live[1].href}`);
+  ok(soon.map((t) => t.name).join(' | ')
+     === 'Jenna & Sheinelle | Read with Jenna | TODAY Parents',
+     `the three announced ones, in order -> ${soon.map((t) => t.name).join(' | ')}`);
+
+  // THE REQUIREMENT: there must be no way in.
+  ok(soon.every((t) => t.tag !== 'A' && t.href === null && !t.inAnchor),
+     'none of them is a link or sits inside one, so there is nothing to click, '
+     + 'open in a tab or drag to the address bar');
+  ok(soon.every((t) => /coming soon/i.test(t.note || '')),
+     `each says so out loud -> "${soon[0].note}"`);
+  ok(soon.every((t) => t.cursor === 'default' && t.select === 'none'),
+     `no pointer and no text selection -> ${soon[0].cursor} / ${soon[0].select}`);
+
+  // ... and it still has to look like part of the page.
+  ok(soon.every((t) => t.w === live[0].w && t.h === live[0].h),
+     `the same tile at the same size -> ${soon[0].w}x${soon[0].h} against `
+     + `${live[0].w}x${live[0].h}`);
+  ok(soon.every((t) => t.bg !== live[0].bg && t.bg !== live[1].bg && t.ink !== live[0].ink),
+     `pale rather than saturated, with the name in the body ink -> ${soon[0].bg} / ${soon[0].ink}`);
+  ok(new Set(soon.map((t) => t.bg)).size === 3,
+     'each in its own colour, as the live tiles are');
+
+  // Tab must walk straight past them.
+  const stops = [];
+  for (let i = 0; i < 8; i++) {
+    await page.keyboard.press('Tab');
+    stops.push(await page.evaluate(() => {
+      const a = document.activeElement;
+      if (a === document.body) return 'body';
+      return `${a.tagName}${a.classList.contains('is-soon') ? '.is-soon' : ''}`;
+    }));
+  }
+  ok(!stops.some((s) => s.includes('is-soon')),
+     `the keyboard never lands on one -> ${[...new Set(stops)].join(', ')}`);
+
+  const was = page.url();
+  await page.locator('.is-soon').first().click({ force: true });
+  await page.waitForTimeout(300);
+  ok(page.url() === was, 'and a click on one navigates nowhere at all');
+
+  /* ---- the links still go where they went ---- */
+
+  for (const [i, title] of [[0, 'TODAY | TODAY Toolbox'], [1, 'TODAY Food | TODAY Toolbox']]) {
+    await open('/social-templates/index.html');
+    await page.locator('.card-grid .template-tile[href]').nth(i).click();
+    await page.waitForLoadState('networkidle');
+    await page.waitForTimeout(1200);
+    const r = await page.evaluate(() => {
+      const b = document.querySelector('.brand-band');
+      const w = b.querySelector('.brand-word');
+      return {
+        title: document.title,
+        word: w ? w.textContent.trim() : null,
+        band: Math.round(b.getBoundingClientRect().height),
+        // the mark is on every page and keeps its own size whatever carries it
+        logo: Math.round(b.querySelector('.site-logo').getBoundingClientRect().height),
+        heading: (document.querySelector('h1') || {}).className,
+        // the workspace itself must still be there
+        canvas: !!document.getElementById('canvas'),
+      };
+    });
+    ok(r.title === title && r.canvas,
+       `tile ${i + 1} opens the same workspace, titled "${r.title}"`);
+    if (i === 0) {
+      // The band is the mark plus the word that FOLLOWS "TODAY", so this
+      // page has no word and the mark carries the heading itself.
+      ok(r.word === null && r.heading === 'brand-band-title',
+         'the TODAY workspace shows the lockup alone, and it is the page heading');
+    } else {
+      ok(r.word === 'Food' && r.heading === 'brand-word',
+         `the Food workspace reads lockup + "${r.word}", i.e. TODAY Food`);
+    }
+    ok(r.logo > 0 && r.band >= r.logo,
+       `with the mark at its own size inside the band -> ${r.logo} in ${r.band}`);
+  }
+
+  /* ---- and the Recipe stub still points at it ---- */
+
+  await open('/social-templates/food/recipe.html');
+  await page.waitForTimeout(600);
+  ok(/\/food\/index\.html$/.test(page.url()) || /\/food\/$/.test(page.url()),
+     `the Recipe redirect still lands in the workspace -> ${page.url().split('/').slice(-2).join('/')}`);
+
+  /* ---- every other page still renders ---- */
+
+  for (const u of ['/index.html', '/editorial-templates/index.html', '/split-image/index.html',
+                   '/editorial-templates/calendar/index.html']) {
+    await open(u);
+    const r = await page.evaluate(() => ({
+      v: [...document.querySelectorAll('link[href*="toolbox.css"]')]
+        .map((l) => (l.getAttribute('href').split('?')[1] || '')).join(),
+      styled: getComputedStyle(document.body).backgroundColor,
+      links: [...document.querySelectorAll('a[href]')].length,
+    }));
+    ok(r.v.startsWith('v=') && r.links > 0,
+       `${u} still styled at ${r.v}, ${r.links} links on it`);
+  }
+
+  ok(errs.length === 0, 'no js errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
+  console.log(fails ? `\nFAILURES: ${fails}` : '\nall checks passed');
+  await br.close();
+  process.exit(fails ? 1 : 0);
+})();

@@ -17,7 +17,7 @@ The home page lists categories; each category page lists its templates.
 ```
 /                             Toolbox home
 /editorial-templates/         Editorial Templates — 5 templates
-/social-templates/            Social Templates — Carousel Builder, Food
+/social-templates/            Social Templates — TODAY, TODAY Food
 ```
 
 The Split Image Generator lives at `/split-image/` and is listed under Editorial
@@ -107,6 +107,24 @@ Builds split-image graphics for social/promo use:
 New templates are added as subfolders here and linked from the hub page.
 
 ### Social Templates (`/social-templates/`)
+
+**What the page is called and what the code calls it.** A brand band is the
+TODAY lockup plus the word that follows *TODAY*, so the root reads lockup +
+"Toolbox" and `/social-templates/food/` reads lockup + "Food", i.e. **TODAY
+Food**. The Carousel Builder is called simply **TODAY**: no word is left, so
+the lockup is the page heading itself. The folders, the internal identifiers,
+the export filename prefix `cooking-club` and the engine notes below keep the
+original names on purpose — renaming them would change the name of every
+exported file and bury the changes that matter in a mechanical diff. Read
+"Cooking Club" below as the engine behind TODAY Food, and "Carousel Builder"
+as the one behind TODAY.
+
+Three more franchises are announced on the page and not built: **Jenna &
+Sheinelle**, **Read with Jenna** and **TODAY Parents**. Each is a tile in its
+own colour's pale tint with a *Coming soon* line, and each is a `<span>`
+rather than an `<a>` — with no `href` there is nothing to click, nothing for
+Tab to reach and nothing to drag, so no empty page had to be invented to link
+to. `tests/landing.js` checks that mechanism rather than the look of it.
 
 #### Food — Cooking Club Headline (`/social-templates/food/`)
 
