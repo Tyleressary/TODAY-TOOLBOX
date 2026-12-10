@@ -3,41 +3,60 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>TODAY Food | TODAY Toolbox</title>
+<title>TODAY Food | TODAY Artkit</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Bodoni:ital,wght@0,400..700;1,400..700&family=Source+Sans+3:wght@400;600;700;900&display=swap">
-<link rel="stylesheet" href="../../assets/toolbox.css?v=16">
+<link rel="stylesheet" href="../../assets/toolbox.css?v=17">
 <link rel="stylesheet" href="../../assets/proofread.css?v=2">
-<link rel="stylesheet" href="../../assets/carousel.css?v=1">
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="../../assets/carousel.css?v=2">
+<link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
-  <header class="page-shell">
-    <div class="brand-band">
-      <img src="../../assets/logo.png?v=3" alt="TODAY" class="site-logo">
-      <h1 class="brand-word">Food</h1>
+<body class="artkit">
+  <!-- THE ARTKIT HEADER. One bar on every editing page: the lockup, a way
+       home, and the one action that leaves the workspace. The mark still
+       carries the page heading, as it does on every other page -- the band
+       is the lockup plus the word that FOLLOWS "TODAY", and here that word
+       is the product's own. -->
+  <header class="app-header">
+    <div class="app-header-inner">
+      <h1 class="app-brand">
+        <img src="../../assets/logo.png?v=3" alt="TODAY" class="app-logo">
+        <span class="app-name">Artkit</span>
+      </h1>
+      <a class="app-home" href="../../index.html" aria-label="Artkit home" title="Artkit home">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="M3 11.2 12 4l9 7.2V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"
+                fill="none" stroke="currentColor" stroke-width="1.8"
+                stroke-linejoin="round"/>
+        </svg>
+      </a>
+      <button type="button" class="btn btn-ink app-export" id="exportBtn">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="btn-icon">
+          <path d="M12 3v12m0 0 4-4m-4 4-4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"
+                fill="none" stroke="currentColor" stroke-width="1.9"
+                stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        Export
+      </button>
     </div>
   </header>
 
   <main class="builder">
-    <!-- Card style. The same selector the Carousel Builder has, with the two
-         Cooking Club layouts. -->
-    <nav class="style-bar" id="styleBar" aria-label="Card style"></nav>
 
     <div class="builder-grid">
       <!-- Left: every card in the project. The selected one is live in the
            centre; the others are the last frame they rendered. This rail is
            assets/carousel.js, the Builder's own, with duplicate and reorder
            switched on. -->
-      <aside class="rail-col" aria-label="Cards">
+      <!-- Left: what a new card can BE. The thumbnails moved under the
+           canvas, where a carousel reads as the strip it is; this column
+           holds the one decision taken before a card exists. -->
+      <aside class="rail-col panel" aria-label="Card types">
         <h2 class="col-title">Cards</h2>
-        <div class="card-rail" id="cardRail"></div>
-        <p class="rail-undo" id="railUndo" hidden></p>
-        <button type="button" class="add-card" id="addCard">
-          <span class="add-card-plus" aria-hidden="true">+</span>
-          <span>Add card</span>
-        </button>
+        <p class="col-hint">Choose a card type to start your design.</p>
+        <nav class="style-bar" id="styleBar" aria-label="Card style"></nav>
       </aside>
 
       <section class="canvas-col" aria-label="Card">
@@ -58,11 +77,20 @@
         <p class="size-note" id="proofNote"></p>
         <button type="button" id="continueBtn" class="rx-continue" hidden>Continue on a new card</button>
 
-        <section class="export-panel" aria-label="Export">
-          <label for="filename">File name</label>
-          <input id="filename" type="text" placeholder="cooking-club" autocomplete="off">
-          <button type="button" id="downloadBtn">Download JPG</button>
-        </section>
+        <!-- THE CAROUSEL, under the card it belongs to. Same rail, same
+             component, same ids -- assets/carousel.js is unchanged by the
+             move, because it was always handed its container rather than
+             finding one. The Add button is the strip's trailing tile now,
+             which is what the reference draws and what a filmstrip wants:
+             the next card sits where the next card would go. -->
+        <div class="film-strip" aria-label="Cards in this carousel">
+          <div class="card-rail" id="cardRail"></div>
+          <button type="button" class="add-card" id="addCard" title="Add card">
+            <span class="add-card-plus" aria-hidden="true">+</span>
+            <span class="sr-only">Add card</span>
+          </button>
+        </div>
+        <p class="rail-undo" id="railUndo" hidden></p>
       </section>
 
       <!-- Right: the toolbar for whichever style is selected. One slot, one
@@ -166,8 +194,31 @@
   </main>
 
   <footer class="site-footer">
-    <p>TODAY Toolbox &mdash; internal team tools</p>
+    <p>TODAY Artkit &mdash; internal team tools</p>
   </footer>
+
+  <!-- EXPORT. The filename and the download were a panel under the canvas,
+       which spent the canvas's own height on a control used once a card.
+       A native <dialog> instead, so Escape, the backdrop and the focus trap
+       are the browser's rather than three more listeners to keep in step.
+       Opening it downloads nothing: the writer confirms the name first. -->
+  <dialog class="modal" id="exportModal" aria-labelledby="exportTitle">
+    <form method="dialog" id="exportForm">
+      <div class="modal-head">
+        <h2 class="modal-title" id="exportTitle">Export</h2>
+      </div>
+      <div class="modal-body">
+        <label class="modal-label" for="filename">File name</label>
+        <input id="filename" class="field" type="text" placeholder="cooking-club"
+               autocomplete="off" spellcheck="false">
+        <p class="modal-note">Saved as a JPG at 1200 x 1500.</p>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-quiet" id="exportCancel">Cancel</button>
+        <button type="button" class="btn btn-primary" id="downloadBtn">Download JPG</button>
+      </div>
+    </form>
+  </dialog>
 
   <script src="../../assets/smart-punctuation.js?v=19"></script>
   <script src="../../assets/proofreader.js?v=1"></script>
@@ -176,8 +227,9 @@
   <script src="card-core.js?v=5"></script>
   <script src="recipe.js?v=5"></script>
   <script src="cover.js?v=3"></script>
-  <script src="app.js?v=12"></script>
+  <script src="app.js?v=13"></script>
   <script src="../../assets/carousel.js?v=1"></script>
   <script src="carousel.js?v=1"></script>
+
 </body>
 </html>

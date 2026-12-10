@@ -1014,6 +1014,35 @@
 
   /* ---------- export ---------- */
 
+
+  /* THE EXPORT DIALOG. The filename and the download moved off the canvas
+     column into a native <dialog> opened from the header, which is what
+     gave the card its height back. Everything about the export itself is
+     unchanged -- the same handler, the same sanitising, the same quality --
+     so this is where the dialog is OPENED and CLOSED and nowhere else.
+     Opening it downloads nothing: the writer confirms the name first. */
+  const exportBtn = document.getElementById('exportBtn');
+  const exportModal = document.getElementById('exportModal');
+  const exportCancel = document.getElementById('exportCancel');
+  if (exportBtn && exportModal) {
+    exportBtn.addEventListener('click', () => {
+      // showModal() rather than show(): it is the one that brings the
+      // backdrop, traps focus and lets Escape close it.
+      if (!exportModal.open) exportModal.showModal();
+      filenameInput.focus();
+      filenameInput.select();
+    });
+    if (exportCancel) exportCancel.addEventListener('click', () => exportModal.close());
+    // Enter in the filename field means "download", not "submit a form that
+    // does not exist" -- the dialog's form is method="dialog" purely so
+    // Escape and the backdrop behave.
+    filenameInput.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter') return;
+      e.preventDefault();
+      downloadBtn.click();
+    });
+  }
+
   downloadBtn.addEventListener('click', () => {
     // Nothing leaves this tool with straight punctuation in it.
     const tidy = smartText(readEditable());
@@ -1022,6 +1051,8 @@
       render();
     }
     window.FoodCore.saveJPEG(canvas, filenameInput.value, 'cooking-club');
+    // The file is written; the writer goes back to the card they were on.
+    if (exportModal && exportModal.open) exportModal.close();
   });
 
   /* ---------- the card as a document ---------- */

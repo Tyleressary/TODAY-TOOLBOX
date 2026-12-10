@@ -61,7 +61,7 @@
 
 .layout-panel input[type="range"] {
   width: 132px;
-  accent-color: var(--accent);
+  accent-color: var(--select);
 }
 
 #canvas {
@@ -165,7 +165,7 @@
   cursor: pointer;
 }
 
-.toggle-row input { accent-color: var(--accent); }
+.toggle-row input { accent-color: var(--select); }
 
 /* ===================================================================
    Vertical rhythm -- the page is built to put the control bar, the
@@ -201,19 +201,20 @@
   gap: var(--space-2);
 }
 
-
 .builder-grid {
   display: grid;
   /* The toolbar column is 360 rather than 286 so its controls can sit two
      abreast. It costs the canvas nothing: the card is capped by the height
      left on screen, not by width, and the centre column had 322px of slack
      at 1440 -- the card measures 504x630 either way. */
-  grid-template-columns: 136px minmax(0, 1fr) 360px;
+  /* 200 rather than 136: the left column holds the card TYPES now, as two
+     columns of tiles. It costs the canvas nothing -- the card is capped by
+     the height left on screen, not by width, and the centre still has
+     hundreds of pixels of slack at 1440. */
+  grid-template-columns: 200px minmax(0, 1fr) 360px;
   gap: var(--space-3);
   align-items: start;
 }
-
-
 
 /* With no cards the canvas is a template rather than a card, so it says so
    quietly instead of looking like a card someone emptied. */
@@ -223,7 +224,6 @@
   content: " Start typing, or add a card.";
   color: var(--text-dim);
 }
-
 
 /* Centre column: the card, its notes, and the export row. */
 .canvas-col {
@@ -329,16 +329,13 @@
    blocked, and four corner handles that only show once it is selected. */
 /* The same trap the bubbles document: .bubble-layer is pointer-events:none,
    so a child has to re-enable it, and both must stand down while the colour
-   dropper is armed. */
+   colour dropper used to be armed; that control is gone. */
 .image-hit { cursor: move; }
 .image-hit-rect, .image-handle { pointer-events: all; }
-.card-stage.is-picking .image-hit,
-.card-stage.is-picking .image-hit-rect,
-.card-stage.is-picking .image-handle { pointer-events: none; }
+
 /* A checkbox is a graphic on the card, and this is the only thing about it
    that is interactive -- in the editor, never in the JPG. */
 .check-hit { fill: transparent; pointer-events: all; cursor: pointer; }
-.card-stage.is-picking .check-hit { pointer-events: none; }
 
 .image-hit-rect { fill: transparent; stroke: none; }
 .image-hit.is-sel .image-hit-rect,
@@ -434,6 +431,20 @@
     gap: var(--space-2);
   }
 
+  /* STACKED, THE CARD COMES FIRST. The left column holds the card types
+     now, and as a grid of tiles it is tall: left in source order it pushed
+     the canvas 1165px down a 1000px screen, which is the card gone from a
+     laptop in portrait. The order is the editing order either way -- what
+     you are working on, then what you could start, then the controls. */
+  .canvas-col { order: 1; }
+  .rail-col { order: 2; }
+  .card-tools { order: 3; }
+
+  /* and the chooser lies down, because across the full width a 2-column
+     grid of squares is a wall rather than a row of choices */
+  .style-bar { grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); }
+  .style-btn { aspect-ratio: auto; min-height: 56px; }
+
   .card-rail {
     flex-direction: row;
     max-height: none;
@@ -488,12 +499,17 @@
 }
 
 /* The frame hugs the card instead of running the full column width. */
-/* The stage was capped at 560px inside a centred wrapper. Here it is capped
-   by the room left on screen as well, because the workspace has to fit
-   without the download button falling below the fold: the card is 4:5, so
-   the height left over times 0.8 is the width it can take. 270px is the
-   chrome above and below it -- brand band, style bar, the grid's gap, the
-   edit hint and the export row -- measured, not guessed. */
+/* The stage is capped by the room left on screen as well as by 560px,
+   because the workspace has to fit without the filmstrip falling below the
+   fold: the card is 4:5, so the height left over times 0.8 is the width it
+   can take. The chrome below is MEASURED, not guessed, and the redesign
+   moved every term in it -- the style bar left the centre column (which
+   gives height back) and the filmstrip arrived under the canvas (which
+   takes more than the bar gave). The two cancel, and the constant comes
+   out at the 270 it already was: at 1440x900 the card is 504x630, exactly
+   the size it was before the redesign, with the filmstrip 81px clear of
+   the fold. That is the measurement the strip's 76px thumbnails were sized
+   against -- the move was made to cost the card nothing. */
 .canvas-col .card-stage {
   width: min(560px, 100%, calc((100vh - 270px) * 0.8));
   max-width: none;
@@ -501,15 +517,10 @@
 
 .canvas-col #canvas { max-width: none; }
 
-/* The side columns get the same budget, and scroll inside it. */
-.card-rail { max-height: calc(100vh - 400px); }
+/* The toolbar gets the same budget and scrolls inside it. The rail is a
+   horizontal strip now, so it is bounded by the page's width rather than
+   by the height left, and needs no cap of its own. */
 .card-tools { max-height: calc(100vh - 262px); }
-
-.canvas-col .export-panel {
-  margin-top: var(--space-1);
-  width: 100%;
-  max-width: 560px;
-}
 
 .home-link { margin-bottom: var(--space-3); }
 
@@ -539,141 +550,6 @@
   white-space: nowrap;
 }
 
-/* ===================================================================
-   Dropper -- pick the gradient colour off the image
-   =================================================================== */
-
-.colour-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-}
-
-.dropper-btn {
-  appearance: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
-  padding: 0;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--bg);
-  color: var(--text);
-  cursor: pointer;
-  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
-}
-
-.dropper-btn svg {
-  width: 19px;
-  height: 19px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.7;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.dropper-btn:hover:not(:disabled) { background: var(--band); }
-
-/* Armed: the pointer now means "pick", so the control says so. */
-.dropper-btn[aria-pressed="true"] {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #fff;
-}
-
-.dropper-btn:disabled { opacity: 0.45; cursor: not-allowed; }
-
-.colour-chip {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  height: 34px;
-  /* Wide enough for a hex, so the bar does not jump between Auto and a pick. */
-  min-width: 104px;
-  padding: 0 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--bg);
-  font-size: var(--text-sm);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.colour-dot {
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  /* Its own ring, so a pale colour still reads against the white chip. */
-  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.22);
-  background: var(--gray-300);
-}
-
-.colour-reset {
-  appearance: none;
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  border: none;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--text-dim);
-  font-size: 17px;
-  line-height: 1;
-  cursor: pointer;
-}
-
-.colour-reset:hover { background: var(--band); color: var(--text); }
-
-/* The crosshair belongs to the card only while the dropper is armed, and the
-   editable overlay has to stand aside or it would swallow every click that
-   lands on the text -- which is most of the lower half of the card. */
-.card-stage.is-picking #canvas { cursor: crosshair; }
-
-/* pointer-events:none on .edit-layer alone is not enough: .edit-text sets
-   pointer-events:auto, and a child that re-enables it stays hit-testable
-   however the parent is set. Both have to stand down, or every click over
-   the type -- most of the lower half of the card -- lands on the editable. */
-.card-stage.is-picking .edit-layer,
-.card-stage.is-picking .edit-text { pointer-events: none; }
-
-/* display:flex below outranks the UA stylesheet's [hidden] { display:none },
-   so the hidden attribute needs saying again here. */
-.loupe[hidden] { display: none; }
-
-.loupe {
-  position: absolute;
-  z-index: 3;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 3px;
-  pointer-events: none;
-}
-
-.loupe canvas {
-  display: block;
-  width: 90px;
-  height: 90px;
-  border-radius: 50%;
-  border: 3px solid #fff;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
-}
-
-.loupe-hex {
-  padding: 2px 7px;
-  border-radius: 4px;
-  background: rgba(20, 22, 26, 0.88);
-  color: #fff;
-  font-family: var(--font-ui);
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.02em;
-}
-
 /* Visible to screen readers only. */
 .sr-only {
   position: absolute;
@@ -701,18 +577,15 @@
   cursor: pointer;
 }
 
-.check-label input { accent-color: var(--accent); cursor: pointer; }
+.check-label input { accent-color: var(--select); cursor: pointer; }
 
 /* Off: the colour, strength and height controls mean nothing, so they say so.
    The picked colour is kept, and switching back restores it. */
-.grad-group.is-off .colour-row { opacity: 0.45; }
 
 .layout-panel input[type="range"]:disabled {
   opacity: 0.45;
   cursor: not-allowed;
 }
-
-.colour-reset:disabled { opacity: 0.45; cursor: not-allowed; }
 
 /* The six groups have to total under the bar's ~986px inner width, or the
    bar wraps to a second row and the page stops fitting one screen. */
@@ -776,15 +649,9 @@
   overflow: visible;
   /* Above the editable layer and above the proofreader's marks, by
      declaration rather than by DOM order, so a bubble stays grabbable
-     whatever else the page appends to the stage later. The loupe is 3. */
+     whatever else the page appends to the stage later. */
   z-index: 2;
 }
-
-/* Same trap as the edit layer: a child that re-enables pointer-events stays
-   hit-testable however the parent is set, so both have to stand down while
-   the dropper is armed. */
-.card-stage.is-picking .bubble-layer,
-.card-stage.is-picking .bubble-hit { pointer-events: none; }
 
 .bubble-hit {
   fill: transparent;

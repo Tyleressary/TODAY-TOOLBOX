@@ -411,6 +411,25 @@
   // scrim. One test here rather than at each call site.
   function gradientOn() { return !isText() && shown.gradient && gradSide() !== 'none'; }
   const NEUTRAL = [0x36, 0x3b, 0x43]; // --gray-600
+
+  // ONE GRADIENT COLOUR FOR THE WHOLE APPLICATION, which replaces a base
+  // that used to come from the photograph (Auto) or from an eyedropper.
+  // Both controls were removed by request; this is the colour that was
+  // left, not a new one.
+  //
+  // It is --blue-200, the card's own ground, and that is the WHOLE REASON
+  // this value and no other: with no photograph on it the card already
+  // blended its scrim from exactly this, so the reference design -- the one
+  // whose canvas hashes a14fcf56d18e9ea3 and whose export hashes
+  // dadee5dc637029f2 -- is byte-identical before and after the change.
+  // Measured at the design's own 0.70: rgb(98,112,122), the same number the
+  // suite has always asserted.
+  //
+  // What DID change is a card carrying a photograph: its scrim is this cool
+  // grey now rather than one sampled from the picture. That was the point
+  // of the request -- one approved colour everywhere -- and it is the only
+  // visible consequence of the removal.
+  const GRAD_BASE = [0xc9, 0xed, 0xfa];
   // Where the dense end goes at full Strength, and why there are two of
   // them. The scrim's colour used to stop at --gray-600 whatever the slider
   // said, so the control had no authority at its top: measured on the
@@ -512,16 +531,7 @@
   // touched it checks.
   const typesetToggle = document.getElementById('typesetToggle');
   const gradToggle = document.getElementById('gradToggle');
-  const dropperBtn = document.getElementById('dropperBtn');
-  const colourDot = document.getElementById('colourDot');
-  const colourText = document.getElementById('colourText');
-  const colourChip = document.getElementById('colourChip');
-  const colourReset = document.getElementById('colourReset');
   const colourLabel = document.getElementById('colourLabel');
-  const loupe = document.getElementById('loupe');
-  const loupeCanvas = document.getElementById('loupeCanvas');
-  const loupeCtx = loupeCanvas.getContext('2d');
-  const loupeHex = document.getElementById('loupeHex');
   const strengthRange = document.getElementById('gradStrength');
   const heightRange = document.getElementById('gradHeight');
   const eyebrowToggle = document.getElementById('eyebrowToggle');
@@ -576,11 +586,6 @@
   let fontsReady = false;
   const grad = { ...GRAD_DEFAULTS };
 
-  // Gradient colour source: null means derive it from the image (Auto),
-  // otherwise an [r, g, b] the dropper sampled.
-  let pickedColour = null;
-  let picking = false;
-  let photoLayer = null; // offscreen copy of the photo alone, for sampling
 
   // The two official lockups. Both files are 720x98, so logoRect() returns
   // the same box whichever is selected and switching cannot move, resize or
@@ -1167,7 +1172,7 @@
     return { drawW, drawH, panXpx, panYpx };
   }
 
-  // target defaults to the visible canvas; the dropper passes its offscreen
+  // target defaults to the visible canvas; a caller may pass its own
   // photo layer so the two can never drift apart.
   function drawPanelImage(panel, bbox, target) {
     const g = target || ctx;
@@ -1940,7 +1945,7 @@
 
   function onImageDown(kind, corner, e) {
     const el = insets[kind];
-    if (picking || !el || !frameOf(el)) return;
+    if (!el || !frameOf(el)) return;
     e.preventDefault();
     e.stopPropagation();
     select(-1);                       // one selection on the card at a time
@@ -3560,36 +3565,8 @@
 
   /* ---------- gradient ---------- */
 
-  function dominantColour() {
-    if (!photo || !photo.img) return [0xc9, 0xed, 0xfa]; // --blue-200, the reference's own image
-    const s = document.createElement('canvas');
-    s.width = 40; s.height = 40;
-    const sctx = s.getContext('2d', { willReadFrequently: true });
-    // Sample only the band the gradient actually covers, so the colour comes
-    // from what sits behind the text rather than the whole frame.
-    const bbox = getPanelRect();
-    const { drawW, drawH, panXpx, panYpx } = panelImageMetrics(photo, bbox);
-    const cx = W / 2 + panXpx, cy = H / 2 + panYpx;
-    const scale = drawW / photo.img.width;
-    // The band the scrim covers moves with it, so Auto keeps reading the
-    // part of the photo the gradient will sit on. With no gradient at all
-    // (centred text) the historical bottom band is kept, so the colour chip
-    // does not jump about while the control is disabled.
-    const bandTop = gradSide() === 'top' ? 0 : gradStart() * H;
-    const bandH = H - gradStart() * H;
-    const sx = (0 - (cx - drawW / 2)) / scale;
-    const sy = (bandTop - (cy - drawH / 2)) / scale;
-    const sw = W / scale, sh = bandH / scale;
-    try { sctx.drawImage(photo.img, sx, sy, sw, sh, 0, 0, 40, 40); }
-    catch (e) { return [0xc9, 0xed, 0xfa]; }
-    const d = sctx.getImageData(0, 0, 40, 40).data;
-    let r = 0, g = 0, b = 0, n = 0;
-    for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i+1]; b += d[i+2]; n++; }
-    return [r / n, g / n, b / n];
-  }
-
   function gradientColour() {
-    const base = pickedColour || dominantColour();
+    const base = GRAD_BASE;
     const t = gradNeutralise();
     const target = gradNeutral();
     // Rounded, as it always was, so below the pivot this returns the same
@@ -3725,7 +3702,6 @@
     }
 
     if (gradientOn()) drawGradient();
-    syncColour();
 
     // The supporting image sits ON the background and UNDER the type -- but
     // the two can never meet, because the type is laid out in an area the
@@ -3967,7 +3943,9 @@
   // The checkboxes' hit targets, one per checked-or-not item. They are in
   // the OVERLAY beside the bubbles' circles and the frames' rects, because
   // hit-testing belongs to the overlay rather than to the order things were
-  // painted in -- and they stand down while the dropper is armed, which is
+  // painted in. (They also used to stand down while the eyedropper was
+  // armed; that control is gone, and with it the one thing that could take
+  // the pointer away from them.) This is
   // the trap both of those document. Nothing here can steal a click from
   // the copy: the marker column is outside the editable's own box, which
   // now starts at the text.
@@ -4017,7 +3995,6 @@
   }
 
   function onBubbleDown(i, e) {
-    if (picking) return;
     const b = bubbles[i];
     if (!b) return;
     e.preventDefault();
@@ -4220,140 +4197,15 @@
     ctx.restore();
   }
 
-  /* ---------- dropper ---------- */
-
-  // The visible canvas is photo + gradient + text composited, so sampling it
-  // in the lower half would read a colour the gradient has already tinted and
-  // every further pick would drift greyer. Sample a layer holding the photo
-  // alone, drawn through the same transform the card uses.
-  function buildPhotoLayer() {
-    photoLayer = null;
-    if (!photo || !photo.img) return;
-    const c = document.createElement('canvas');
-    c.width = W; c.height = H;
-    const g = c.getContext('2d', { willReadFrequently: true });
-    try { drawPanelImage(photo, getPanelRect(), g); }
-    catch (e) { return; }
-    photoLayer = { canvas: c, ctx: g };
-  }
-
-  // Averages a 5x5 box, the way a real dropper's "sample size" does: a single
-  // raw pixel on a JPEG picks up compression noise.
-  function sampleAt(x, y) {
-    if (!photoLayer) return null;
-    const half = 2;
-    const left = clamp(Math.round(x) - half, 0, W - 1);
-    const top = clamp(Math.round(y) - half, 0, H - 1);
-    const w = Math.min(half * 2 + 1, W - left);
-    const h = Math.min(half * 2 + 1, H - top);
-    let d;
-    try { d = photoLayer.ctx.getImageData(left, top, w, h).data; }
-    catch (e) { return null; }
-    let r = 0, g = 0, b = 0, n = 0;
-    for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; n++; }
-    return n ? [Math.round(r / n), Math.round(g / n), Math.round(b / n)] : null;
-  }
+  /* ---------- colour helpers ---------- */
 
   function hex(rgb) {
     return '#' + rgb.map((c) => clamp(Math.round(c), 0, 255).toString(16).padStart(2, '0')).join('');
   }
 
-  function setPicking(on) {
-    picking = on && !!(photo && photo.img);
-    if (picking) buildPhotoLayer();
-    stage.classList.toggle('is-picking', picking);
-    dropperBtn.setAttribute('aria-pressed', String(picking));
-    if (picking) {
-      // Leave no caret sitting in the text while the pointer means "pick".
-      Object.values(EDIT).forEach((el) => { if (document.activeElement === el) el.blur(); });
-    } else {
-      hideLoupe();
-      photoLayer = null;
-    }
-  }
-
-  function hideLoupe() { loupe.hidden = true; }
-
-  function showLoupe(clientX, clientY, x, y) {
-    const rgb = sampleAt(x, y);
-    if (!rgb) { hideLoupe(); return; }
-    const SRC = 15, Z = 6;                       // 15x15 source pixels at 6x
-    const size = loupeCanvas.width;              // 90 = 15 * 6
-    loupeCtx.imageSmoothingEnabled = false;
-    loupeCtx.clearRect(0, 0, size, size);
-    loupeCtx.fillStyle = '#ffffff';
-    loupeCtx.fillRect(0, 0, size, size);
-    loupeCtx.drawImage(photoLayer.canvas,
-      Math.round(x) - (SRC - 1) / 2, Math.round(y) - (SRC - 1) / 2, SRC, SRC, 0, 0, size, size);
-    // The cell actually under the crosshair.
-    const c = ((SRC - 1) / 2) * Z;
-    loupeCtx.strokeStyle = 'rgba(0, 0, 0, 0.85)';
-    loupeCtx.lineWidth = 2;
-    loupeCtx.strokeRect(c - 1, c - 1, Z + 2, Z + 2);
-    loupeCtx.strokeStyle = 'rgba(255, 255, 255, 0.95)';
-    loupeCtx.lineWidth = 1;
-    loupeCtx.strokeRect(c - 0.5, c - 0.5, Z + 1, Z + 1);
-
-    loupeHex.textContent = hex(rgb);
-    loupe.hidden = false;
-
-    // Position in stage-relative CSS pixels, clamped inside the stage, which
-    // is overflow:hidden.
-    const sr = stage.getBoundingClientRect();
-    const lw = loupe.offsetWidth || 100, lh = loupe.offsetHeight || 120;
-    const lx = clamp(clientX - sr.left - lw / 2, 2, Math.max(2, sr.width - lw - 2));
-    const ly = clamp(clientY - sr.top - lh - 14, 2, Math.max(2, sr.height - lh - 2));
-    loupe.style.left = `${lx}px`;
-    loupe.style.top = `${ly}px`;
-  }
-
-  function commitPick(x, y) {
-    const rgb = sampleAt(x, y);
-    if (!rgb) return;
-    pickedColour = rgb;
-    setPicking(false);
-    syncColour();
-    render();
-  }
-
-  // The dot shows the colour that actually lands on the card -- the source
-  // pulled toward the neutral by Strength -- so it tracks the Strength slider.
-  function syncColour() {
-    const resulting = gradientColour();
-    colourDot.style.background = hex(resulting);
-    colourText.textContent = pickedColour ? hex(pickedColour) : 'Auto';
-    colourChip.title = pickedColour
-      ? `Picked ${hex(pickedColour)} — renders as ${hex(resulting)} at this strength`
-      : `Derived from the image — renders as ${hex(resulting)} at this strength`;
-    colourReset.hidden = !pickedColour;
-  }
-
-  function syncDropperEnabled() {
-    const has = !!(photo && photo.img);
-    const usable = has && gradientOn();
-    dropperBtn.disabled = !usable;
-    dropperBtn.title = gradSide() === 'none'
-      ? 'Centred text has no gradient to pick a colour for'
-      : !shown.gradient
-      ? 'Turn the gradient on to pick a colour for it'
-      : has ? 'Pick a colour from the image'
-            : 'Upload an image to pick a colour from it';
-    if (!usable && picking) setPicking(false);
-  }
-
-  dropperBtn.addEventListener('click', () => setPicking(!picking));
-
-  colourReset.addEventListener('click', () => {
-    pickedColour = null;
-    syncColour();
-    render();
-    dropperBtn.focus();
-  });
-
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
-    // In order: cancel the dropper, then leave adjust mode, then deselect.
-    if (picking) { e.preventDefault(); setPicking(false); return; }
+    // In order: leave adjust mode, then deselect.
     if (adjusting) { e.preventDefault(); setAdjust(false); render(); return; }
     if (selected >= 0) { e.preventDefault(); select(-1); render(); }
   });
@@ -4449,11 +4301,7 @@
     img.onload = () => {
       photo = { img, scaleMultiplier: 1, panX: 0, panY: 0 };
       URL.revokeObjectURL(url);
-      // A colour picked out of the previous image means nothing in this one.
-      pickedColour = null;
-      setPicking(false);
       buildUploadSlot();
-      syncDropperEnabled();
       render();
     };
     img.onerror = () => URL.revokeObjectURL(url);
@@ -4859,11 +4707,8 @@
     colourLabel.title = centred ? 'Centred text is shown on the bare image' : '';
     strengthRange.disabled = !on;
     heightRange.disabled = !on;
-    colourReset.disabled = !on;
     stage.classList.toggle('no-gradient', !on);
     document.querySelector('.grad-group').classList.toggle('is-off', !on);
-    if (!on && picking) setPicking(false);
-    syncDropperEnabled();
   }
 
   strengthRange.addEventListener('input', (e) => { grad.strength = parseFloat(e.target.value); render(); });
@@ -5097,49 +4942,25 @@
   }
 
   canvas.addEventListener('pointerdown', (e) => {
-    if (picking) {
-      // One path for mouse and touch: a desktop click is a down and up in the
-      // same place, so it reads as click-to-pick; on touch you drag to aim and
-      // lift to commit, which is the only way to aim without a hover state.
-      e.preventDefault();
-      const { x, y } = clientToCanvas(e.clientX, e.clientY);
-      showLoupe(e.clientX, e.clientY, x, y);
-      canvas.setPointerCapture(e.pointerId);
-      return;
-    }
     if (!photo || !photo.img) return;
     const { x, y } = clientToCanvas(e.clientX, e.clientY);
     dragState = { startX: x, startY: y, startPanX: photo.panX, startPanY: photo.panY };
     canvas.setPointerCapture(e.pointerId);
   });
   canvas.addEventListener('pointermove', (e) => {
-    if (picking) {
-      const { x, y } = clientToCanvas(e.clientX, e.clientY);
-      showLoupe(e.clientX, e.clientY, x, y);
-      return;
-    }
     if (!dragState || !photo) return;
     const { x, y } = clientToCanvas(e.clientX, e.clientY);
     photo.panX = (dragState.startPanX * W + (x - dragState.startX)) / W;
     photo.panY = (dragState.startPanY * H + (y - dragState.startY)) / H;
     render();
   });
-  canvas.addEventListener('pointerleave', () => { if (picking) hideLoupe(); });
   function endDrag(e) {
     if (dragState && e && e.pointerId !== undefined) {
       try { canvas.releasePointerCapture(e.pointerId); } catch (err) { /* noop */ }
     }
     dragState = null;
   }
-  canvas.addEventListener('pointerup', (e) => {
-    if (picking) {
-      try { canvas.releasePointerCapture(e.pointerId); } catch (err) { /* noop */ }
-      const { x, y } = clientToCanvas(e.clientX, e.clientY);
-      commitPick(x, y);
-      return;
-    }
-    endDrag(e);
-  });
+  canvas.addEventListener('pointerup', endDrag);
   canvas.addEventListener('pointercancel', endDrag);
 
   canvas.addEventListener('dragover', (e) => {
@@ -5152,6 +4973,35 @@
     loadFile(e.dataTransfer.files && e.dataTransfer.files[0]);
     render();
   });
+
+
+  /* THE EXPORT DIALOG. The filename and the download moved off the canvas
+     column into a native <dialog> opened from the header, which is what
+     gave the card its height back. Everything about the export itself is
+     unchanged -- the same handler, the same sanitising, the same quality --
+     so this is where the dialog is OPENED and CLOSED and nowhere else.
+     Opening it downloads nothing: the writer confirms the name first. */
+  const exportBtn = document.getElementById('exportBtn');
+  const exportModal = document.getElementById('exportModal');
+  const exportCancel = document.getElementById('exportCancel');
+  if (exportBtn && exportModal) {
+    exportBtn.addEventListener('click', () => {
+      // showModal() rather than show(): it is the one that brings the
+      // backdrop, traps focus and lets Escape close it.
+      if (!exportModal.open) exportModal.showModal();
+      filenameInput.focus();
+      filenameInput.select();
+    });
+    if (exportCancel) exportCancel.addEventListener('click', () => exportModal.close());
+    // Enter in the filename field means "download", not "submit a form that
+    // does not exist" -- the dialog's form is method="dialog" purely so
+    // Escape and the backdrop behave.
+    filenameInput.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter') return;
+      e.preventDefault();
+      downloadBtn.click();
+    });
+  }
 
   downloadBtn.addEventListener('click', () => {
     // Nothing leaves this tool with straight punctuation in it. Blur normally
@@ -5183,6 +5033,8 @@
     a.href = canvas.toDataURL('image/jpeg', EXPORT_Q);
     a.download = `${safe}.jpg`;
     document.body.appendChild(a); a.click(); a.remove();
+    // The file is written; the writer goes back to the card they were on.
+    if (exportModal && exportModal.open) exportModal.close();
   });
 
   /* ---------- proofreading ---------- */
@@ -5379,7 +5231,7 @@
   /* ---------- the card as a document ---------- */
 
   // Everything that makes this card THIS card, and nothing transient: no
-  // drag, no selection, no dropper arming. A host can hold one of these per
+  // drag, no selection. A host can hold one of these per
   // card and swap them through the single live engine. Images are kept as
   // the decoded Image objects they already are -- nothing is re-encoded, so
   // a round trip through here cannot cost a card any quality.
@@ -5400,7 +5252,7 @@
       align: { ...base.align },
       shown: { ...base.shown },
       grad: { ...base.grad },
-      pickedColour: null, photo: null, bubbles: [null, null],
+      photo: null, bubbles: [null, null],
       image: null, social: null, filename: '',
     };
     if (kind === 'text') {
@@ -5467,7 +5319,6 @@
       logoKey,
       shown: { ...shown },
       grad: { ...grad },
-      pickedColour: pickedColour ? pickedColour.slice() : null,
       photo: panelState(photo),
       bubbles: bubbles.map((b) => (b ? { ...panelState(b), cx: b.cx, cy: b.cy, thumb: b.thumb } : null)),
       image: imageState('photo'),
@@ -5510,9 +5361,7 @@
     Object.assign(grad, st.grad);
     strengthRange.value = String(grad.strength);
     heightRange.value = String(grad.height);
-    pickedColour = st.pickedColour ? st.pickedColour.slice() : null;
     photo = st.photo ? { ...st.photo } : null;
-    photoLayer = null;
     bubbles[0] = st.bubbles[0] ? { ...st.bubbles[0] } : null;
     bubbles[1] = st.bubbles[1] ? { ...st.bubbles[1] } : null;
     // A card saved under the band model has no y and names a band instead of
@@ -5549,7 +5398,6 @@
     selected = -1;
     adjusting = false;
     bubbleDrag = null;
-    picking = false;
     filenameInput.value = st.filename || '';
     // The colour and eyebrow setters each repaint; call them before the
     // rebuilds so the controls are marked from the state that is now live.
@@ -5567,8 +5415,6 @@
     buildUploadSlot();
     buildBubbleControls();
     syncGradientEnabled();
-    syncColour();
-    syncDropperEnabled();
     render();
   }
 
@@ -5578,9 +5424,7 @@
     blankDoc,
     cardStyle: () => cardStyle,
     setCardStyle,
-    layout: chooseLayout, grad, gradientColour, sampleAt,
-    picked: () => (pickedColour ? pickedColour.slice() : null),
-    picking: () => picking,
+    layout: chooseLayout, grad, gradientColour,
     headStyle: () => ({ ...headStyle(), key: headKey }),
     shown,
     styles: { EYEBROW, DEK, HEAD_STYLES, QUOTE, SOURCE, CAPTION, BODY },
@@ -5765,7 +5609,6 @@
   };
 
   syncGradientEnabled();
-  syncColour();
 
   if (window.ResizeObserver) new ResizeObserver(syncScale).observe(canvas);
   window.addEventListener('resize', syncScale);

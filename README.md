@@ -1,4 +1,4 @@
-# TODAY Toolbox
+# TODAY Artkit
 
 Internal web-based tools for the TODAY show multimedia/production team. No build step — plain HTML/CSS/JS, deployable as-is (e.g. GitHub Pages).
 
@@ -9,6 +9,52 @@ python3 -m http.server 8000
 ```
 
 Then open `http://localhost:8000/`.
+
+## The interface
+
+**TODAY Artkit** is the name on screen; the repository, the folders and the
+internal identifiers still say toolbox, which is deliberate — a mechanical
+rename would churn every file and bury the changes that matter.
+
+The design system is `assets/toolbox.css` and nothing else: the grounds,
+surfaces, one shadow and a set of control primitives, all derived from the
+colour ramps already there, so the interface cannot drift from the palette
+the graphics are made from. The primitives style elements the tools already
+use — a bare range input, a checkbox, a button — which is how the redesign
+reached the five editorial tools and Split Image without touching one of
+their layouts.
+
+- **Selection is purple, action is coral.** `--select` means "this is the one
+  you are on"; `--accent` means "this does something". Named by role, so a
+  new control needs no decision.
+- **One shadow.** Depth is a white panel on the lavender ground, not stacked
+  shadows.
+- **Both workspaces share a header**: the lockup, a way home, and Export hard
+  right. The card types sit in the left column and the thumbnails are a
+  filmstrip under the canvas — the arrangement the supplied mockup draws.
+  Both come from `assets/carousel.js` and `assets/carousel.css`, so the move
+  was one change for two workspaces.
+- **The card did not shrink.** The strip's 76px thumbnails were measured
+  against the height budget: the Builder's card is still 504×630 at
+  1440×900 and the Cooking Club card still 480×600. The style bar leaving
+  the centre column, the filmstrip arriving and the download row leaving for
+  the header cancel each other out exactly.
+- **Export is a native `<dialog>`** opened from the header, so Escape, the
+  backdrop and the focus trap are the browser's. The download handler inside
+  it is untouched: all six default cards export byte-identical through the
+  dialog to the files they produced before the redesign.
+- **The gradient has one colour.** The eyedropper and the Auto chip are gone;
+  `GRAD_BASE` is `--blue-200`, which is the colour the reference card
+  already blended its scrim from — so the reference design is byte-identical
+  and still renders rgb(98,112,122) at the design's strength. A card with a
+  photograph now gets that same cool grey rather than one sampled from the
+  picture, which is what one approved colour means. The switch, Strength and
+  Height are unchanged, as is the Place-derived placement.
+
+Three things the redesign brief asked to preserve do not exist and were not
+built: there is no autosave or saved project (nothing survives a reload), so
+no old card can carry a picked gradient colour, and there is no
+full-carousel export. Each is a separate piece of work.
 
 ## Structure
 

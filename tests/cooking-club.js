@@ -203,6 +203,42 @@ const ok = (c, m) => { console.log((c ? '  PASS  ' : '  FAIL  ') + m); if (!c) f
   ok(otherErrs.length === 0, 'no js errors there either'
      + (otherErrs.length ? ': ' + otherErrs.join(' | ') : ''));
 
+  /* ---- the Artkit shell, on BOTH workspaces ----
+     The redesign is shared, so the thing worth checking is that it reached
+     both: one header, one Export dialog, the card types on the left and
+     the filmstrip under the canvas, with no inline download row left on
+     either page. */
+  for (const [name, p] of [['Cooking Club', page], ['Carousel Builder', other]]) {
+    const shell = await p.evaluate(async () => {
+      const q = (s) => document.querySelector(s);
+      const dlg = document.getElementById('exportModal');
+      const before = dlg.open;
+      document.getElementById('exportBtn').click();
+      await new Promise((r) => setTimeout(r, 200));
+      const opened = dlg.open;
+      document.getElementById('exportCancel').click();
+      await new Promise((r) => setTimeout(r, 200));
+      const typesBox = q('.rail-col .style-bar');
+      const filmBox = q('.canvas-col .film-strip');
+      return {
+        header: !!q('.app-header-inner'), name: q('.app-name') && q('.app-name').textContent.trim(),
+        before, opened, closed: !dlg.open,
+        inlinePanel: !!q('.export-panel'),
+        typesLeft: !!typesBox, filmUnderCanvas: !!filmBox,
+        // and the strip really is below the card, not beside it
+        belowCard: filmBox && q('#canvas')
+          ? filmBox.getBoundingClientRect().top >= q('#canvas').getBoundingClientRect().bottom - 1
+          : false,
+      };
+    });
+    ok(shell.header && shell.name === 'Artkit',
+       `${name}: the Artkit header`);
+    ok(!shell.before && shell.opened && shell.closed && !shell.inlinePanel,
+       'Export opens a dialog and closes it, with no inline download row left under the canvas');
+    ok(shell.typesLeft && shell.filmUnderCanvas && shell.belowCard,
+       'card types on the left, the filmstrip under the card');
+  }
+
   console.log(fails ? `\nFAILURES: ${fails}` : '\nall checks passed');
   await br.close();
   process.exit(fails ? 1 : 0);

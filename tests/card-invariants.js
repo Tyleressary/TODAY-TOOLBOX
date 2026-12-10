@@ -93,6 +93,46 @@ const ok = (c, m) => { console.log((c ? '  PASS  ' : '  FAIL  ') + m); if (!c) f
      `and full strength reaches near-black -> rgb(${scrim[1]}), where it stopped at 54,59,67`);
   ok(scrim.lum[0] > scrim.lum[1] && scrim.lum[1] > scrim.lum[2],
      `darkening all the way up the slider, not in a step -> ${scrim.lum.join(' > ')}`);
+
+  // ---- ONE GRADIENT COLOUR, and no way to choose another
+  // The eyedropper and the Auto chip were removed by request. The colour
+  // that was left is the one the reference card already used, which is why
+  // the hashes above are untouched -- but the check that matters is that a
+  // card WITH a photograph now gets the same colour as one without, since
+  // that is the half of the behaviour that changed.
+  const before = await page.evaluate(() => window.__card.gradientColour().slice());
+  // A photograph the old sampler would have read a strong colour from,
+  // uploaded through the card's own file input rather than an engine hook,
+  // so this is the path a writer actually takes.
+  await page.setInputFiles('#file-0', {
+    name: 'green.png', mimeType: 'image/png',
+    buffer: Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mN0+c/wHwAFBQIAX8jx0gAAAABJRU5ErkJggg==',
+      'base64'),
+  });
+  await page.waitForTimeout(600);
+  const oneColour = await page.evaluate(async () => {
+    return {
+      after: window.__card.gradientColour().slice(),
+      photoOn: !!window.__card.bgPan(),
+      controls: ['dropperBtn', 'colourDot', 'colourText', 'colourChip', 'colourReset', 'loupe']
+        .filter((id) => document.getElementById(id)),
+      api: ['picked', 'picking', 'sampleAt'].filter((k) => typeof window.__card[k] === 'function'),
+      stillHasGradient: !!document.getElementById('gradToggle'),
+      stillHasSliders: !!document.getElementById('gradStrength') && !!document.getElementById('gradHeight'),
+    };
+  });
+  ok(oneColour.photoOn && String(before) === String(oneColour.after),
+     `a photograph no longer changes the scrim's colour -> rgb(${oneColour.after}) with an `
+     + `image on the card, the same as without one`);
+  ok(oneColour.controls.length === 0 && oneColour.api.length === 0,
+     `and there is nothing left to choose a colour with -> ${oneColour.controls.length} controls, `
+     + `${oneColour.api.length} engine hooks`);
+  ok(oneColour.stillHasGradient && oneColour.stillHasSliders,
+     'while the switch, Strength and Height are all still there');
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.waitForFunction(() => window.__card && window.__card.layout().headBaselines.length);
+  await page.waitForTimeout(600);
   ok(Math.abs(scrim.foot100[0] - 12) <= 2 && Math.abs(scrim.foot70[0] - 99) <= 2,
      `the card's foot goes rgb(${scrim.foot70}) at the design's strength to `
      + `rgb(${scrim.foot100}) at full`);
@@ -138,21 +178,46 @@ const ok = (c, m) => { console.log((c ? '  PASS  ' : '  FAIL  ') + m); if (!c) f
   await page.waitForTimeout(700);
 
   // ---- the workspace fits, and the card keeps its shape
+  // The thing that must stay above the fold is the FILMSTRIP now. It was
+  // the download row, which the redesign moved into the header's Export
+  // dialog; the strip took its place under the canvas and is what the
+  // card's height budget is measured against.
   for (const [w, h] of [[1440, 900], [1280, 900], [1100, 800]]) {
     await page.setViewportSize({ width: w, height: h });
     await page.waitForTimeout(300);
     const fit = await page.evaluate(() => {
       const stage = document.querySelector('.card-stage').getBoundingClientRect();
-      const ex = document.querySelector('.export-panel').getBoundingClientRect();
+      const film = document.querySelector('.film-strip').getBoundingClientRect();
       return {
         aspect: +(stage.width / stage.height).toFixed(3),
-        exportBottom: Math.round(ex.bottom), vh: window.innerHeight,
+        filmBottom: Math.round(film.bottom), vh: window.innerHeight,
         overflowX: document.documentElement.scrollWidth > window.innerWidth + 1,
+        inlinePanel: !!document.querySelector('.export-panel'),
       };
     });
-    ok(Math.abs(fit.aspect - 0.8) < 0.01 && fit.exportBottom <= fit.vh && !fit.overflowX,
-       `${w}x${h}: card still 4:5, download row on screen (${fit.exportBottom} of ${fit.vh}), no sideways scroll`);
+    ok(Math.abs(fit.aspect - 0.8) < 0.01 && fit.filmBottom <= fit.vh && !fit.overflowX
+       && !fit.inlinePanel,
+       `${w}x${h}: card still 4:5, the filmstrip on screen (${fit.filmBottom} of ${fit.vh}), ` +
+       `no sideways scroll, no inline download row`);
   }
+
+  // ---- and the Export dialog is the only way to a file now
+  const dlgCheck = await page.evaluate(async () => {
+    const dlg = document.getElementById('exportModal');
+    const open0 = dlg.open;
+    document.getElementById('exportBtn').click();
+    await new Promise(r => setTimeout(r, 200));
+    const afterOpen = dlg.open;
+    const focused = document.activeElement && document.activeElement.id;
+    document.getElementById('exportCancel').click();
+    await new Promise(r => setTimeout(r, 200));
+    return { open0, afterOpen, afterCancel: dlg.open, focused,
+             name: document.getElementById('filename').placeholder };
+  });
+  ok(!dlgCheck.open0 && dlgCheck.afterOpen && !dlgCheck.afterCancel,
+     'the Export button opens the dialog and Cancel closes it');
+  ok(dlgCheck.focused === 'filename' && dlgCheck.name === 'social-card',
+     `with the filename focused and defaulted -> "${dlgCheck.name}"`);
 
   // ---- the toolbar fits beside the card on a desktop
   // It held 840px of controls in 630px of column and had to be scrolled.

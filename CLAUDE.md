@@ -235,6 +235,96 @@ so the whole team gets them, rather than in one person's browser.
   `main` catches up, not where the work is done. And still ask first for a
   change whose shape the user has not seen — anything they said they want
   to look at, or work deliberately left half-finished.
+## The Artkit interface
+
+- THE PRODUCT IS **TODAY ARTKIT** on screen -- every title, the home page's
+  heading, both workspace headers and the footers. The repository, the
+  folders and the internal identifiers still say toolbox, deliberately: a
+  mechanical rename would churn every file and bury the changes that matter.
+- THE DESIGN SYSTEM IS `assets/toolbox.css` AND NOTHING ELSE. The grounds,
+  surfaces, the one shadow and the control primitives live in its token
+  block and the `THE ARTKIT CONTROL PRIMITIVES` section at the foot. Every
+  value is DERIVED FROM THE RAMPS ALREADY THERE -- the lavender ground is
+  the brand's own purple a few per cent over white -- so the interface
+  cannot drift away from the palette the graphics are made from.
+  The primitives style elements the tools ALREADY USE: a bare
+  `input[type="range"]`, a checkbox, a `<button>` carrying `.btn`. That is
+  what let the redesign reach the five editorial tools and Split Image
+  without touching one of their layouts: they were already using the
+  elements, so they inherited the look for nothing.
+- SELECTION IS PURPLE AND ACTION IS CORAL, and that is the whole of the
+  colour logic: `--select` says "this is the one you are on", `--accent`
+  says "this does something". They are named by ROLE rather than by hue, so
+  a control reads its meaning. Five rules used to tick checkboxes in coral
+  and were changed; if a new control needs a selected state, it takes
+  `--select` and no decision is required.
+- ONE SHADOW, `--shadow`, and no second heavier one to reach for. Depth in
+  this interface is carried by GROUND AGAINST SURFACE -- a white panel on
+  the lavender wash -- which is what the reference asks for and what keeps
+  it from looking like a dashboard.
+- SLIDERS WERE NEVER STYLED until the redesign: every range in the toolbox
+  was the browser's own control, which is why the gradient pair looked
+  unrelated to the buttons beside them. One rule now, and WebKit needs its
+  thumb declared separately and takes no shorthand, so there are two blocks
+  rather than one.
+- THE SEGMENTED CONTROL IS A TRAY WITH A PILL IN IT, not a row of divided
+  cells, and its padding is **2px with 1px between pills** rather than
+  anything roomier. That is load-bearing: the Headline toolbar's 24-column
+  grid was derived from what these controls RENDER at (Place 160, Align
+  98), so a tray that costs more pushes Place past its column. Measured at
+  170 with a 3px tray, 166 with this one.
+- THE HEADER IS ONE BAR ON BOTH WORKSPACES: the lockup, a way home, and
+  Export hard right. It follows the same rule every page's band does -- the
+  mark plus the word that FOLLOWS "TODAY" -- and here that word is the
+  product's own. It WRAPS at phone width rather than overflowing.
+- THE LEFT COLUMN HOLDS THE CARD TYPES and the thumbnails are a FILMSTRIP
+  under the canvas, which is the supplied reference's arrangement and not
+  the one the brief's own section 3 described; the reference won, by
+  request. Both are `assets/carousel.js` and `assets/carousel.css`, shared,
+  so the move was one change for two workspaces -- the component was always
+  handed its container rather than going to look for one, which is what
+  made that possible.
+  The strip's thumbnails are **76px**, and that number is measured against
+  the height budget rather than chosen: the strip costs the canvas its own
+  height, and at 76 the strip is 112px tall and the card is 504x630 at
+  1440x900 -- EXACTLY what it was before the redesign. The Cooking Club
+  card is likewise still 480x600. The move was made to cost the card
+  nothing and it does.
+- The card's height budget is `calc((100vh - 270px) * 0.8)` on the Builder
+  and 300 on Cooking Club, and both constants came out UNCHANGED by the
+  redesign for a reason worth knowing: the style bar left the centre column
+  (which gives height back), the filmstrip arrived under the canvas (which
+  takes it), and the download row left for the header (which gives it
+  back). They cancel. What must stay above the fold is the FILMSTRIP now,
+  where it used to be the download row.
+- STACKED, THE CARD COMES FIRST. Below 1040px the three columns stack, and
+  in source order the card-type panel -- tall, now that it is a grid of
+  tiles -- pushed the canvas 1165px down a 1000px screen. `order` on the
+  three columns puts the canvas first: what you are working on, then what
+  you could start, then the controls.
+- THE EXPORT IS A NATIVE `<dialog>`, opened from the header. Escape, the
+  backdrop and the focus trap are the browser's rather than three more
+  listeners to keep in step. It MUST SIT ABOVE THE SCRIPT TAGS in the
+  markup -- the engine reads `#filename` at boot, and with the dialog after
+  the scripts it found null and the whole workspace failed to start.
+  Opening it downloads nothing; the download handler itself is untouched,
+  so the same sanitising, the same quality 1 and the same clipped-copy
+  confirm all still run. Verified the way it matters: all six default cards
+  export BYTE-IDENTICAL through the dialog to the files they produced
+  before the redesign.
+- THE GRADIENT HAS ONE COLOUR, `GRAD_BASE`, and the eyedropper and the Auto
+  chip that used to choose it are gone by request. The value is
+  `--blue-200`, the card's own ground, and that is the whole reason it is
+  this value and no other: with no photograph the card ALREADY blended its
+  scrim from exactly this, so the reference design is byte-identical before
+  and after -- rgb(98,112,122) at the design's 0.70, the number the suite
+  has always asserted. What did change is a card carrying a photograph: its
+  scrim is that cool grey now rather than one sampled from the picture,
+  which is what "one approved colour" means. `gradNeutral()`,
+  `gradSoftness()`, `gradOpacity()` and the Place-derived placement are all
+  untouched. There is no saved project anywhere in the toolbox, so no old
+  card can carry a picked colour; `setState()` simply ignores one.
+
 - Tests live in `tests/`, committed, and are run against a local
   `python3 -m http.server` as plain `node tests/<name>.js` — no runner, no
   build step. They were kept in a temporary directory until it was cleared

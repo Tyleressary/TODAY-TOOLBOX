@@ -231,6 +231,12 @@ BASE=http://localhost:9000 node tests/card-delete.js
   placement panel removed by request has not come back: no control and no
   guide layer on either workspace, and the Carousel Builder not loading the
   table at all, having no use for it.
+- The redesign's own checks live in the suites they belong to rather than in
+  a suite of their own: `card-invariants.js` carries the filmstrip above the
+  fold, the Export dialog opening and closing, and the gradient's single
+  colour (a photograph uploaded through the card's real file input no longer
+  moves the scrim); `cooking-club.js` checks the shared shell reached BOTH
+  workspaces; `landing.js` checks the Artkit header on each.
 - **`card-quote.js`** — the Quote card: the reference composition read off the
   rendered canvas, the automatic sizing from a short quote to one too long for
   the card, a long source, no caption, the quotation marks added on commit,

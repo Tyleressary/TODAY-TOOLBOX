@@ -21,13 +21,13 @@
    give. */
 .builder-grid {
   display: grid;
-  grid-template-columns: 136px minmax(0, 1fr) 420px;
+  /* 200 rather than 136: the left column holds the card types now. */
+  grid-template-columns: 200px minmax(0, 1fr) 420px;
   gap: var(--space-3);
   align-items: start;
 }
 
 .rail-col { min-width: 0; }
-.card-rail { max-height: calc(100vh - 360px); }
 
 .canvas-col {
   display: flex;
@@ -42,6 +42,10 @@
    be visible without scrolling, which is the same rule the Carousel
    Builder's workspace follows. 0.8 is the card's 4:5 the other way up. */
 .canvas-col .card-stage {
+  /* Re-derived with the redesign: the style bar left the centre column and
+     the filmstrip arrived under the canvas, and the download row left for
+     the header's Export. They cancel: the constant is the 300 it already
+     was, and the card is the 480x600 it already was. */
   width: min(560px, 100%, calc((100vh - 300px) * 0.8));
 }
 
@@ -171,7 +175,7 @@
   color: var(--text);
 }
 
-.check-line input[type="checkbox"] { accent-color: var(--accent); }
+.check-line input[type="checkbox"] { accent-color: var(--select); }
 
 .rating-row {
   display: flex;
@@ -183,7 +187,7 @@
 .rating-row input[type="range"] {
   flex: 1 1 auto;
   min-width: 0;
-  accent-color: #ff503c;
+  accent-color: var(--select);
 }
 
 .rating-out {
@@ -268,14 +272,29 @@
 
 .rx-row .rx-text { flex: 1 1 auto; min-width: 0; }
 
-.rx-row input {
+/* The panel's inputs take the shared field's shape. `.rx-field` -- the card
+   title -- had no rule at all and was rendering as the browser's own box,
+   which is what made it the one square-cornered control left in the
+   interface. Both are declared here rather than in the primitive, because
+   toolbox.css has no business knowing what a recipe row is. */
+.rx-row input,
+.rx-field {
   font: inherit;
   font-size: var(--text-sm);
   color: var(--text);
-  background: var(--bg-elevated);
+  background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  padding: 6px 8px;
+  border-radius: var(--radius-ctl);
+  padding: 6px 10px;
+}
+
+.rx-field { width: 100%; min-height: var(--control-h); }
+
+.rx-row input:focus,
+.rx-field:focus {
+  outline: none;
+  border-color: var(--select);
+  box-shadow: 0 0 0 3px var(--select-tint);
 }
 
 .rx-icon {
@@ -380,6 +399,16 @@
    start squeezing the card below its own aspect. */
 @media (max-width: 1040px) {
   .builder-grid { grid-template-columns: minmax(0, 1fr); }
+
+  /* STACKED, THE CARD COMES FIRST -- the left column holds the card types
+     now, and a tall grid of tiles above the canvas pushed the card off a
+     1000px screen. The Builder's rule, for the Builder's reason. */
+  .canvas-col { order: 1; }
+  .rail-col { order: 2; }
+  .card-tools { order: 3; }
+
+  .style-bar { grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); }
+  .style-btn { aspect-ratio: auto; min-height: 56px; }
   .card-rail {
     flex-direction: row;
     max-height: none;

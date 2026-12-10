@@ -109,38 +109,35 @@ const LABEL = `(el) => el.innerHTML.replace(/<br\\s*\\/?>/g, ' ')
 
   /* ---- the links still go where they went ---- */
 
-  for (const [i, title] of [[0, 'TODAY | TODAY Toolbox'], [1, 'TODAY Food | TODAY Toolbox']]) {
+  for (const [i, title] of [[0, 'TODAY | TODAY Artkit'], [1, 'TODAY Food | TODAY Artkit']]) {
     await open('/social-templates/index.html');
     await page.locator('.card-grid .template-tile[href]').nth(i).click();
     await page.waitForLoadState('networkidle');
     await page.waitForTimeout(1200);
     const r = await page.evaluate(() => {
-      const b = document.querySelector('.brand-band');
-      const w = b.querySelector('.brand-word');
+      // The editing pages carry the ARTKIT HEADER now -- the mark, the way
+      // home, and Export -- where they used to carry the same brand band
+      // the landing pages have. The rule behind it is the same one: the
+      // mark plus the word that follows "TODAY", which here is the
+      // product's own.
+      const h = document.querySelector('.app-header-inner');
       return {
         title: document.title,
-        word: w ? w.textContent.trim() : null,
-        band: Math.round(b.getBoundingClientRect().height),
-        // the mark is on every page and keeps its own size whatever carries it
-        logo: Math.round(b.querySelector('.site-logo').getBoundingClientRect().height),
+        name: h ? h.querySelector('.app-name').textContent.trim() : null,
+        logo: h ? Math.round(h.querySelector('.app-logo').getBoundingClientRect().height) : 0,
         heading: (document.querySelector('h1') || {}).className,
+        home: h ? h.querySelector('.app-home').getAttribute('href') : null,
+        exportBtn: !!document.getElementById('exportBtn'),
         // the workspace itself must still be there
         canvas: !!document.getElementById('canvas'),
       };
     });
     ok(r.title === title && r.canvas,
        `tile ${i + 1} opens the same workspace, titled "${r.title}"`);
-    if (i === 0) {
-      // The band is the mark plus the word that FOLLOWS "TODAY", so this
-      // page has no word and the mark carries the heading itself.
-      ok(r.word === null && r.heading === 'brand-band-title',
-         'the TODAY workspace shows the lockup alone, and it is the page heading');
-    } else {
-      ok(r.word === 'Food' && r.heading === 'brand-word',
-         `the Food workspace reads lockup + "${r.word}", i.e. TODAY Food`);
-    }
-    ok(r.logo > 0 && r.band >= r.logo,
-       `with the mark at its own size inside the band -> ${r.logo} in ${r.band}`);
+    ok(r.name === 'Artkit' && r.heading === 'app-brand' && r.logo > 0,
+       `with the Artkit header carrying the page heading -> "${r.name}", mark ${r.logo}px`);
+    ok(r.exportBtn && /index\.html$/.test(r.home || ''),
+       `an Export button and a way home -> ${r.home}`);
   }
 
   /* ---- and the Recipe stub still points at it ---- */
