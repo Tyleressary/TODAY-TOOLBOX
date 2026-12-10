@@ -1038,82 +1038,44 @@ so the whole team gets them, rather than in one person's browser.
   That is the answer to "prevent awkward widows where possible": not here,
   not without moving the caret off the glyphs.
 
-## Social safe areas
+## Social placements
 
-- ONE implementation for every template, which is what the brief asked for in
-  those words: `assets/safe-areas.js` is the geometry and
-  `assets/safe-guides.js` is the screen, and both engines load the same two
-  files. The fault that started it is measured, not described — the Cooking
-  Club lockup's ink began at x 20 on a 1200x1500 card and the Instagram
-  profile grid's crop line is at 37.5, so 17.5px of the official mark was cut
-  off in the grid. Per-template fixes were the thing to avoid: there are two
-  card engines and six layouts between them, and six separate ideas of a safe
-  margin is how a lockup gets clipped in the first place.
-- A placement does one of two things to a card and the table says WHICH:
-  `fit: 'crop'` means the platform trims it to another aspect, `'contain'`
-  means it shows the whole card and lays its own interface over the frame
-  around it. `visible()` is a centre crop DERIVED from the card's own size,
-  so the same table is right for the 4:5 cards here and for anything the
-  toolbox grows later — a square card in the 3:4 grid loses its sides, a
-  9:16 card loses its top and bottom, and the suite checks both branches.
-  `safe()` maps a contained placement's interface percentages back onto the
-  card: the card is letterboxed into the frame, so only the part of each
-  interface band that actually reaches the artwork counts.
-- `exact: true` means the geometry is ARITHMETIC — a documented aspect, a
-  crop that follows from it, provable on paper. Instagram feed, Instagram
-  profile grid and Facebook feed are that. `exact: false` means the shape is
-  right but the interface insets rest on published figures that could not be
-  checked against a primary source: Meta publishes safe zones for ADS, and
-  the guides restating them disagree with each other, so Reels and Stories
-  take the most conservative set, carry a `note` saying exactly that, and are
-  labelled "(assumed)" in the menu. Do not promote either to `exact` without
-  a primary source, and do not invent a placement's numbers to fill the list
-  out — a labelled assumption is honest and a fabricated specification is
-  not.
-- EVERYTHING ON SCREEN IS OVERLAY. The guides are `<rect>`s in an SVG
-  `.safe-layer` over `#stage`, never a drawing pass, so a guide cannot reach
-  an exported JPG and no recorded hash can move — `tests/safe-areas.js`
-  hashes the canvas with the placement off, on the grid and on Stories and
-  asserts all three are the same number. The PREVIEW is a second canvas that
-  `drawImage`s the real crop out of the card's canvas, which is also what
-  makes it a preview rather than a thumbnail: it shows the pixels the
-  platform keeps, at the placement's own aspect.
-- Each engine hands over `protectedRects()` and nothing else, because only it
-  knows what its blocks are CALLED — the warning says the name out loud. The
-  geometry is the engine's own: the Social Card maps `textBoxes()`, the same
-  rects the bubbles keep out of, so a guide and a keep-out can never disagree
-  about where a line of type is, and adds the lockup, the bubbles and both
-  insets. The names are lower case ("the dek", "the recipe copy") and
-  `warning()` capitalises once, or a list of them reads "…and The date fall".
-- The cover's rect is the headline tile INSET BY ITS OWN `PAD_X`, not the
-  tile: the tile is a coral block that may bleed and the copy inside it is
-  what must survive. Taking the tile warned about a perfectly good card by
-  8px, which is the one thing a validator must not do.
-- The export gate is advisory and must stay that way: `confirmExport()`
-  returns true silently when nothing is wrong, and when something is it names
-  the element and asks. Nothing about the card is adjusted to suit a
-  placement — no element is moved, no type is shrunk, and the card is never
-  silently cropped. The one thing that DID change for a placement is the
-  Cooking Club corner, which was a design decision taken once and recorded,
-  not an automatic correction.
-- The placement control lives in `.rail-col`, the workspace column, and that
-  is measured rather than preferred: the card is
-  `calc((100vh - 270px) * 0.8)` and `tests/card-invariants.js` pins it at
-  504x630 with the download row on screen at 1440x900, so a block under the
-  stage either shrinks the card or pushes the download button off the page.
-  Both happened when it was there. The toolbar is no better — a 24-column
-  grid with about 59px of slack — and a workspace-level choice belongs beside
-  the card list anyway: this is where the graphic is GOING, not how it looks.
-- `safe-guides.js` MOUNTS ITSELF on `DOMContentLoaded`, after the page's
-  other scripts, and that is an ordering fact rather than a preference: the
-  engine boots before this file is parsed, and the workspace sets
-  `__cardRendered` after that, so a layer created any earlier would either
-  find no engine or have its hook overwritten by the rail's. It CHAINS that
-  hook rather than assigning it, for the same reason.
-- The chosen placement is remembered in `localStorage`, wrapped in
-  `try`/`catch` — a private window is not a reason for the toolbox to fail —
-  and it is a property of the person's session, never of the card: it is not
-  in `getState()`, so it cannot travel with a card or reach an export.
+- `assets/safe-areas.js` says where a platform CUTS a card, in the card's
+  own coordinates, and it exists for a single caller: `card-core.js` places
+  the Cooking Club lockup against `visible('ig-grid', W, H).x0` rather than
+  against the card's own edge. That is what makes the corner's 58 and 390
+  self-documenting instead of a bare 37.5 copied into the Food engine. A
+  crop is a centre crop to the placement's aspect DERIVED from the card's
+  own size, so both branches are right for any shape: the grid's 3:4 is
+  PORTRAIT, so a 4:5 card and a square card lose their sides and only a
+  card taller than 3:4 loses its top and bottom.
+- THERE IS NO ON-SCREEN PLACEMENT CONTROL, and that is a decision rather
+  than an omission. `assets/safe-guides.js` added one — a placement
+  dropdown, a guides checkbox, dimmed crop bands over the canvas, a crop
+  preview and a question before a download — and it was REMOVED BY REQUEST.
+  Do not re-add it as a missing feature. It went whole: the file, both
+  `<script>` tags, the `confirmExport()` call in each engine's download
+  handler, both engines' `protectedRects()` (whose only job was naming
+  blocks for that warning), and the `.safe-layer` / `.placement-*` styles.
+  `safe()`, `check()` and `warning()` went from the module with it, as did
+  the Reels and Stories entries, whose interface insets rested on published
+  figures that could not be checked against a primary source and were
+  labelled as assumptions. All of it is in the history; if the guides are
+  ever wanted back, recover them from there rather than rebuilding them
+  from memory.
+- The module is still SHARED rather than folded into the Food engine, even
+  though only that engine reads it, because the crop arithmetic belongs in
+  one named place. The Carousel Builder no longer loads it at all, having
+  no use for it, and `tests/safe-areas.js` checks that both pages stay that
+  way — no placement control, no guide layer, nothing drawn over either
+  card.
+- THE LOGO FIX IS IN THE CARD, NOT IN ANY PANEL. It is the corner geometry
+  recorded under the Food template below, and it is what the suite measures:
+  the lockup's ink inside the grid's cut line at the same 20px it keeps off
+  the top, at its own 180px size, in a 390px corner. Removing the panel left
+  every recorded hash byte-identical — `3185385877`, `a14fcf56d18e9ea3` and
+  `dadee5dc637029f2` — and the six default exports byte-identical too, which
+  is what says a guide never reached a canvas.
 
 ## The Food template — TODAY Cooking Club
 

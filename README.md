@@ -161,7 +161,7 @@ and the photo panel with its pan and zoom.
   right isosceles flush to the top and **left** edges with **390px** legs, and
   the 180px lockup inside it sits 20px from the top and 20px from the line
   where the Instagram profile grid cuts the card — not from the card's own
-  edge, which is what used to clip it (see *Social safe areas* below). So
+  edge, which is what used to clip it (see *Social placements* below). So
   `LOGO_X` is `GRID_INSET + CORNER_CLEAR` = 58, and the triangle follows from
   it:
   `TRI = LOGO_X + LOGO_W + CLEAR + LOGO_H × LOGO_DIAG_INK + CLEAR × √2`. That
@@ -1334,64 +1334,38 @@ More tools will be added to the toolbox over time, linked from the home page (`/
   (correct — the gradient is a property of the background), and type sitting
   under a bubble cannot be clicked to edit, though Tab still reaches it.
 
-## Social safe areas
+## Social placements
 
 A card is drawn once and then shown by a platform in a frame of some other
-shape. Two things can happen to it there: the platform **crops** it to fit, or
-it **contains** it and lays its own interface over the result. One shared
-system covers both for every template — `assets/safe-areas.js` for the
-geometry, `assets/safe-guides.js` for the screen — because there are two card
-engines and six layouts between them, and six separate ideas of a safe margin
-is exactly how a logo gets clipped.
+shape. `assets/safe-areas.js` says where each placement **cuts** one, in the
+card's own coordinates, and it exists for a single caller: the Cooking Club
+corner.
 
-Which is what happened. The Cooking Club lockup's ink began 20px from the
-card's left edge; the Instagram profile grid draws a 4:5 card at 3:4, keeping
-the full height and taking 37.5px off each side. 17.5px of the official mark
-was cut off in the grid, on both cards that draw the coral corner. The fix is
-in the corner's own geometry above: the lockup is now placed 20px inside the
-**crop line** rather than the card edge, and the triangle grew to keep the
-same air around it.
+That corner is the fix for the fault that prompted all of this. The lockup's
+ink began 20px from the card's left edge; the Instagram profile grid draws a
+4:5 card at 3:4, keeping the full height and taking 37.5px off each side, so
+17.5px of the official mark was cut off in the grid on both cards that draw
+the coral corner. `card-core.js` now places the lockup against
+`visible('ig-grid', W, H).x0` instead, which is what makes its 58 and its
+390-leg triangle say *why* they are what they are rather than carrying a
+copied 37.5.
 
-- **Six placements, and an honest line between them.** Instagram feed,
-  Instagram profile grid and Facebook feed are marked *exact*: their geometry
-  is arithmetic, from a documented aspect, and can be proved on paper.
-  Instagram Reels and Stories are marked *(assumed)* in the menu and carry a
-  note saying why — Meta publishes safe zones for **ads**, the third-party
-  guides restating them disagree with one another, so the most conservative
-  set is used and labelled rather than presented as specification. Nothing is
-  invented to fill the list out.
 - **The crop is derived, never typed.** `visible()` is a centre crop to the
   placement's aspect computed from the card's own size, so the same table is
-  right for these 4:5 cards and for any shape the toolbox grows later: a
-  square card in the 3:4 grid loses its sides, a 9:16 card loses its top and
-  bottom. For a contained placement, `safe()` letterboxes the card into the
-  frame and maps the interface percentages back onto it, counting only the
-  part of each band that actually reaches the artwork.
-- **Everything on screen is overlay.** The dimmed crop bands, the dashed safe
-  edge and the ring round anything at risk are SVG over the stage, never a
-  drawing pass, so a guide cannot reach an exported JPG — the suite hashes
-  the canvas with the placement off, on the grid and on Stories and asserts
-  one number. The guides toggle off without changing anything else.
-- **The preview is the real crop**, not a shrunken card: a second canvas
-  copies the surviving pixels out of the card's own canvas at the placement's
-  aspect, so a 3:4 thumbnail shows what the grid shows. It sits in the
-  workspace column rather than under the card, because the card is sized off
-  the viewport and the invariant suite pins it at 504×630 with the download
-  row on screen at 1440×900 — a block under the stage either shrinks the card
-  or pushes the button off the page.
-- **The warning names the element.** Each engine hands over its own protected
-  rectangles with the names a writer would use, and the geometry is the
-  engine's own: the Social Card maps the same `textBoxes()` the bubbles keep
-  out of, plus the lockup, the bubbles and both insets, so a guide and a
-  keep-out can never disagree about where a line of type is. The cover's
-  headline rect is the tile inset by its own padding, not the tile — the tile
-  is a bleed graphic and the copy inside it is what must survive.
-- **Nothing is adjusted to suit a placement and nothing is silently
-  cropped.** A download asks first when something is at risk, naming it and
-  by how much, and goes straight through otherwise. No element is moved and
-  no type is shrunk; the chosen placement is remembered per browser and is
-  not part of a card's state, so it can never travel with a card or reach an
-  export.
+  right for any shape. The grid's 3:4 is portrait, so a 4:5 card and a square
+  card both lose their sides; only a card taller than 3:4 loses its top and
+  bottom. The suite checks both branches.
+- **There is no placement control on screen, by request.** An earlier version
+  added one — a dropdown, a guides checkbox, dimmed crop bands over the
+  canvas, a crop preview and a question before a download — and it was
+  removed whole, along with the module's `safe()`, `check()` and `warning()`
+  and the Reels and Stories entries that only those used. It is in the git
+  history if it is ever wanted back. The card itself was never touched by it:
+  removing it left every recorded hash and all six default exports
+  byte-identical.
+- **The protection that remains is structural**, which is the kind that
+  cannot be forgotten: the corner is placed against the crop, so the lockup
+  clears the grid on every card that draws one, with nothing to switch on.
 
 ## Proofreading
 

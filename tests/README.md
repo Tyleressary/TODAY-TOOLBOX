@@ -218,37 +218,19 @@ BASE=http://localhost:9000 node tests/card-delete.js
   overlay box following it, the real italic face, emphasis kept per card
   through the rail and into the export, the placeholder on a block that now
   holds markup, and a card with no emphasis handing the canvas no flags.
-- **`safe-areas.js`** — the social safe areas, across both engines. The
-  arithmetic first, because it is the part that can be proved: the profile
-  grid keeping the full height and 1125 of the width, a square card and a
-  9:16 card taking the crop's other branch, a vertical placement
-  letterboxing rather than cropping while its interface covers the foot, and
-  the exact placements carrying no assumption while the two assumed ones
-  carry theirs. Then the fault it was built for, measured on the canvas: the
-  Cooking Club lockup's ink wholly inside the crop line, at the same
-  clearance off it as off the top, at its own 180px size, in a 390px corner.
-  Then the guides — mounted on both workspaces, in the rail column where
-  they cost the card no room, with every default layout passing the grid
-  with nothing flagged; the canvas hashing the same number with the
-  placement off, on the grid and on Stories, so no guide can reach an
-  export; the preview at the placement's own aspect and made of pixels
-  copied out of the card; and a bubble joining the protected elements when
-  it arrives. Finally the warning: an element in the cropped band flagged
-  with how far out it is and named in a sentence, a good card saying nothing
-  at all, and the download asking first only when something is at risk.
-- **`landing.js`** — the landing pages: the Social Templates page carrying
-  five tiles, the two live ones reading TODAY and TODAY FOOD and still
-  opening the same two workspaces, and the three announced ones in the
-  brief's order. The part worth committing is the mechanism behind "not yet
-  available", because it is what regresses silently: each placeholder is a
-  span with no `href` and no anchor above it, Tab walks straight past all
-  three, and a forced click navigates nowhere — checked as behaviour rather
-  than as styling, though the tile is also measured against a live one for
-  size, colour and ink. Then the two workspace headers (the TODAY one
-  showing the lockup alone as its own heading, the Food one reading lockup +
-  "Food"), the Recipe redirect still landing in the workspace, and every
-  other page in the toolbox still rendering at the bumped stylesheet
-  version.
+- **`safe-areas.js`** — where a platform cuts a card, and the corner placed
+  against it. The arithmetic first, because it is the part that can be
+  proved: the profile grid keeping the full height and 1125 of the width,
+  and both branches of the crop — a square card losing its sides in the same
+  3:4 grid, a 9:16 card losing its top and bottom. Then the fault it was
+  built for, measured on the canvas rather than described: the Cooking Club
+  lockup's ink wholly inside the crop line, at the same clearance off it as
+  off the top, at its own 180px size, in a 390px corner — with the corner's
+  own expression re-evaluated at the pre-fix inset to show it returns the
+  corner it replaced, so the rule is the same one. Finally, that the
+  placement panel removed by request has not come back: no control and no
+  guide layer on either workspace, and the Carousel Builder not loading the
+  table at all, having no use for it.
 - **`card-quote.js`** — the Quote card: the reference composition read off the
   rendered canvas, the automatic sizing from a short quote to one too long for
   the card, a long source, no caption, the quotation marks added on commit,
