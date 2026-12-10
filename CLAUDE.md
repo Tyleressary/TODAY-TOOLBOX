@@ -217,6 +217,24 @@ so the whole team gets them, rather than in one person's browser.
   hover and active lifts cancelled, because a tile that rises under the
   pointer is promising something it cannot do. `tests/landing.js` checks the
   mechanism, not the look.
+- FINISHED WORK IS PUBLISHED WITHOUT BEING ASKED. `main` is the branch
+  GitHub Pages serves, and the team sees nothing until a commit reaches it.
+  So when work is committed on the working branch and the suite is green,
+  fast-forward `main` to it, push, and say so — do not ask first. This was
+  asked for after the same question had been answered the same way four
+  times running.
+  FINISHED MEANS TESTED: the whole of `tests/`, green, immediately before
+  the push. A push to `main` is the one step in this repository that cannot
+  be taken back quietly, so a red or skipped suite stops the publish and is
+  reported instead of being pushed past.
+  ONLY EVER A FAST-FORWARD. If `main` has moved and the push is no longer
+  one, stop and say so rather than reconciling it: never force-push `main`,
+  never rebase it, never rewrite anything on it.
+  Nothing else changes. Work still lands on the working branch first and
+  still raises no pull request unless one is asked for; this says when
+  `main` catches up, not where the work is done. And still ask first for a
+  change whose shape the user has not seen — anything they said they want
+  to look at, or work deliberately left half-finished.
 - Tests live in `tests/`, committed, and are run against a local
   `python3 -m http.server` as plain `node tests/<name>.js` — no runner, no
   build step. They were kept in a temporary directory until it was cleared
