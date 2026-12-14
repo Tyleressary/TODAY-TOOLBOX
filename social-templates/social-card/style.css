@@ -371,6 +371,77 @@
    the Font row. */
 .card-tools .ctl-list { order: 12; grid-column: 1 / span 12; }
 
+/* The meme card's own groups. On a meme card the only shared controls are
+   the lockup, Emphasis and Align -- 9 + 7 + 8 of the 24 columns, so they
+   share one row -- and these follow under them, each starting a row of its
+   own. */
+.card-tools .ctl-meme-layout { order: 11; grid-column: 1 / span 12; }
+.card-tools .ctl-meme-photos { order: 12; grid-column: 1 / -1; }
+.card-tools .ctl-meme-show   { order: 13; grid-column: 1 / -1; }
+.card-tools .ctl-meme-cap    { order: 14; grid-column: 1 / -1; }
+.card-tools .ctl-meme-logo   { order: 15; grid-column: 1 / -1; }
+
+.meme-photo-rows { display: flex; flex-direction: column; gap: 6px; width: 100%; }
+.meme-slots { display: flex; flex-wrap: wrap; gap: 6px; }
+.meme-slot { display: inline-flex; }
+
+/* A panel's slot: the photograph it holds, or its number while it is empty.
+   The picker is opened by the button, so the input itself is not shown --
+   the bubbles' own pattern. */
+.meme-slot .file-input { display: none; }
+.meme-btn {
+  width: 42px;
+  height: 42px;
+  border-radius: 8px;
+  border: 2px dashed var(--gray-400);
+  background: #ffffff center / cover no-repeat;
+  color: var(--gray-600);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0;
+}
+.meme-btn.has-image { border-style: solid; border-color: #ffffff; box-shadow: 0 0 0 1px var(--gray-400); }
+.meme-btn.is-sel { box-shadow: 0 0 0 2px var(--select); }
+.meme-btn:hover, .meme-btn.drag-over { border-color: var(--select); }
+
+/* The selected panel's options, and only while one IS selected -- the rule
+   the two inset groups already follow, and what keeps the toolbar from
+   growing a row per panel. */
+.meme-options { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.meme-options input[type="range"] { width: 110px; }
+.meme-cap-controls { display: flex; flex-wrap: wrap; gap: 6px; }
+/* `Caption 1` is a name, so it does not break across two lines. */
+.card-tools .ctl-meme-show label { white-space: nowrap; }
+
+/* The panels' and the captions' hit targets, in the same SVG layer as the
+   bubbles and the inset frames: .bubble-layer is pointer-events: none, so
+   each child has to re-enable it. A panel is fixed, so the only drag inside
+   one pans the photograph; a caption's rect is both its drag handle and
+   what a writer clicks to type, which is decided on the way up. */
+.meme-hit {
+  fill: transparent;
+  pointer-events: all;
+  cursor: grab;
+  stroke: transparent;
+  stroke-width: 3;
+  vector-effect: non-scaling-stroke;
+}
+.meme-hit.is-empty { cursor: pointer; }
+.meme-hit:hover { stroke: rgba(255, 255, 255, 0.55); }
+.meme-hit.is-sel { stroke: var(--select); }
+/* An empty panel says so on the canvas and nowhere near the export: this is
+   editing feedback in the overlay, which cannot reach toDataURL. */
+.meme-hit.is-empty { stroke: rgba(54, 59, 67, 0.28); stroke-dasharray: 16 12; }
+.meme-hit.is-empty.is-sel { stroke: var(--select); }
+
+.meme-cap-hit { fill: transparent; pointer-events: all; cursor: move; }
+.meme-cap-hit.is-drag { cursor: grabbing; }
+/* While that caption is being edited its rect stands down entirely, so the
+   type selects, double-clicks and drags the way text does. */
+.meme-cap-hit.is-off { pointer-events: none; }
+
 /* The insertion guide: ONE rule across the measure, on the boundary a
    dragged picture would land on. The accent rather than the bubbles' white,
    because this marks a place in the COPY and not a keep-out. */

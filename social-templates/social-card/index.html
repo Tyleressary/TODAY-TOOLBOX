@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="../../assets/toolbox.css?v=18">
   <link rel="stylesheet" href="../../assets/proofread.css?v=2">
   <link rel="stylesheet" href="../../assets/carousel.css?v=2">
-  <link rel="stylesheet" href="style.css?v=48">
+  <link rel="stylesheet" href="style.css?v=50">
 </head>
 <body class="artkit">
   <!-- THE ARTKIT HEADER. One bar on every editing page: the lockup, a way
@@ -89,6 +89,27 @@
           <div class="edit-text edit-rich" id="edBody" contenteditable="true" data-rich="1" data-paras="1"
                role="textbox" aria-multiline="true" aria-label="Body copy"
                data-placeholder="Click to add body copy" hidden><div>Use Source Sans 3 regular for all body copy to maintain a clean and highly readable layout.</div><div>You can bold important phrases or italicize supporting details to create emphasis, establish hierarchy, and guide the reader’s attention naturally through the content.</div><div>Consistent typography choices will help keep the overall composition polished and cohesive.</div></div>
+          <!-- THE MEME CARD. A fixed pool of five captions: one per panel
+               and the card's own centred one. They carry data-paras, which
+               is what allows Enter -- a caption keeps the writer's own line
+               breaks, and with a zero paragraph gap a paragraph here is
+               simply a line. Which of them a card shows is the layout's
+               business, not this file's. -->
+          <div class="edit-text edit-rich" id="edMeme0" contenteditable="true" data-rich="1" data-paras="1"
+               role="textbox" aria-multiline="true" aria-label="Caption 1"
+               data-placeholder="Caption 1" hidden></div>
+          <div class="edit-text edit-rich" id="edMeme1" contenteditable="true" data-rich="1" data-paras="1"
+               role="textbox" aria-multiline="true" aria-label="Caption 2"
+               data-placeholder="Caption 2" hidden></div>
+          <div class="edit-text edit-rich" id="edMeme2" contenteditable="true" data-rich="1" data-paras="1"
+               role="textbox" aria-multiline="true" aria-label="Caption 3"
+               data-placeholder="Caption 3" hidden></div>
+          <div class="edit-text edit-rich" id="edMeme3" contenteditable="true" data-rich="1" data-paras="1"
+               role="textbox" aria-multiline="true" aria-label="Caption 4"
+               data-placeholder="Caption 4" hidden></div>
+          <div class="edit-text edit-rich" id="edMemeCentre" contenteditable="true" data-rich="1" data-paras="1"
+               role="textbox" aria-multiline="true" aria-label="Centre caption"
+               data-placeholder="Click to add meme text" hidden></div>
         </div>
         <!-- Bubble chrome and hit targets. Deliberately an SVG over the canvas
              rather than canvas drawing: selection rings and guides can then
@@ -205,7 +226,7 @@
            on the card itself, the way a bubble is. Laid out last by its
            order, so it is the one group whose source position is not its
            grid position: it was appended to the reference's six rows. -->
-      <div class="control-group ctl-support" id="imageGroup">
+      <div data-styles="headline quote text" class="control-group ctl-support" id="imageGroup">
         <div class="image-rows" role="group" aria-labelledby="imageLabel">
           <div class="image-row">
             <span class="control-label" id="imageLabel">Inset image</span>
@@ -235,7 +256,7 @@
            rather than from a preset, which is why it has a width where the
            inset image has three shapes. Its options appear only while it is
            selected, like the inset image's. -->
-      <div class="control-group ctl-social" id="socialGroup">
+      <div data-styles="headline quote text" class="control-group ctl-social" id="socialGroup">
         <div class="image-rows" role="group" aria-labelledby="socialLabel">
           <div class="image-row">
             <span class="control-label" id="socialLabel">Social comment</span>
@@ -313,6 +334,42 @@
               </select>
             </div>
           </div>
+          <!-- The meme card's own. ONE editor for six arrangements: the
+               arrangement, the panels' photographs, the captions and where
+               the lockup goes. Everything that is NOT here is shared -- the
+               White/Black lockup, Align and the Emphasis pair -- because a
+               second binding to the engine's ids is a second thing to keep
+               in step. -->
+          <div class="tool-panel layout-panel" id="panelMeme" data-style="meme" hidden>
+            <div class="control-group ctl-meme-layout">
+              <label class="control-label" for="memeLayoutSelect">Layout</label>
+              <select class="select-control" id="memeLayoutSelect"></select>
+            </div>
+            <div class="control-group ctl-meme-photos meme-panel-group">
+              <span class="control-label" id="memePhotoLabel">Photos</span>
+              <div class="meme-photo-rows" id="memePhotoRow" role="group"
+                   aria-labelledby="memePhotoLabel"></div>
+            </div>
+            <div class="control-group ctl-meme-show">
+              <span class="control-label" id="memeShowLabel">Captions</span>
+              <div class="toggle-row" id="memeShowRow" role="group"
+                   aria-labelledby="memeShowLabel"></div>
+            </div>
+            <div class="control-group ctl-meme-cap" id="memeCapGroup">
+              <span class="control-label" id="memeCapLabel">Caption</span>
+              <div class="meme-cap-controls" id="memeCapRow" role="group"
+                   aria-labelledby="memeCapLabel"></div>
+            </div>
+            <div class="control-group ctl-meme-logo">
+              <span class="control-label" id="memeLogoLabel">Logo position</span>
+              <div class="segmented" id="memeLogoRow" role="group"
+                   aria-labelledby="memeLogoLabel">
+                <button type="button" data-pos="auto" class="active">Auto</button>
+                <button type="button" data-pos="bottom">Bottom</button>
+                <button type="button" data-pos="topleft">Top left</button>
+              </div>
+            </div>
+          </div>
           <div class="tool-panel is-stub" id="panelStub" data-style="stub" hidden>
             <p class="stub-note" id="stubNote"></p>
           </div>
@@ -358,9 +415,9 @@
   <script src="../../assets/smart-punctuation.js?v=19"></script>
   <script src="../../assets/proofreader.js?v=1"></script>
   <script src="../../assets/proofread-ui.js?v=1"></script>
-  <script src="app.js?v=53"></script>
+  <script src="app.js?v=55"></script>
   <script src="../../assets/carousel.js?v=1"></script>
-  <script src="carousel.js?v=8"></script>
+  <script src="carousel.js?v=9"></script>
 
 </body>
 </html>

@@ -1082,13 +1082,13 @@ so the whole team gets them, rather than in one person's browser.
   headline card is bottom-anchored with the lockup under it, so there is
   genuinely nothing below its copy; the suite sets Place to Centre for that
   check and puts it back afterwards.
-- Meme carries no supporting image because it carries no layout:
-  `carousel.js` has it `ready: false, phase: 'Phase 3'` and `setState`
-  accepts only headline, quote and text. LISTICLE was beside it and is
-  GONE rather than finished -- a list is four formats of the Text card's
-  body, so there was nothing left for the button to start that the Text
-  card does not already start. `tests/card-delete.js` and
-  `tests/cooking-club.js` both name the styles and were updated with it.
+- Meme carries no supporting image, and now it is because its PANELS are
+  its pictures rather than because it had no layout: `carousel.js` has it
+  `ready: true` and `setState` accepts all four styles. LISTICLE was beside
+  it and is GONE rather than finished -- a list is four formats of the Text
+  card's body, so there was nothing left for the button to start that the
+  Text card does not already start. `tests/card-delete.js` and
+  `tests/cooking-club.js` both name the styles.
 - The image group costs the toolbar ONE window size, 1366x768, and the
   simpler controls did not give it back: the group is a single collapsed row
   (43px) until a photograph is in it, and the column had twelve pixels of
@@ -1180,6 +1180,164 @@ so the whole team gets them, rather than in one person's browser.
   makes; `polishLines()` runs on the headline only and must go on doing so.
   That is the answer to "prevent awkward widows where possible": not here,
   not without moving the caret off the glyphs.
+
+- The MEME card is the fourth LAYOUT in the one engine, and like the Quote
+  and Text cards it is a layout and a set of blocks, never a second editor.
+  Every number is measured off the six supplied references, which are
+  1200x1500 and so already in canvas pixels.
+  PANELS ARE EXACT EQUAL DIVISIONS of the full canvas -- no gutters, no outer
+  margin, no borders -- found by scanning rows 5/1495 and columns 5/1195 of
+  each reference for a change of colour: `MEME 2 BOX V` seams at x=600,
+  `MEME 2 BOX H` and `MEME caption 2` at y=750, `MEME caption 3` at y=500 and
+  1000, `MEME 4 BOX` at both. So `MEME_LAYOUTS` is a column count and a row
+  count per arrangement and the rects come out of division; there is not one
+  literal panel coordinate in `app.js`. The two blues in the mocks are
+  placeholders, as the brief says: (201,237,251) is `CARD_BG` itself and
+  (44,197,241) is the `#2cc4f1` already in `EYEBROW_INKS`.
+- THERE ARE TWO CAPTION TREATMENTS and both ship, because the brief and the
+  artwork disagree and only this satisfies both. The brief asks for a caption
+  per panel in every arrangement; four of the six references instead show ONE
+  caption centred on the card, straddling the seams. `MEME caption 2` and
+  `MEME 2 BOX H` are the SAME two stacked panels with one treatment each,
+  which is what says the treatment is orthogonal to the arrangement rather
+  than part of it. So every card has four panel captions AND the card's own
+  centred one, each able to be off, and the centre caption is simply the one
+  whose rect is the whole card -- every rule below is one rule applied to a
+  rect. A blank card opens with a caption per panel on a STACKED arrangement
+  and with the centre caption otherwise, which is what each reference shows
+  (`MEME 2 BOX H` is the one that disagrees with its own geometry, and it is
+  one click away). Side by side the panels are 600 wide, so a caption of any
+  length wraps in them; that is the same answer from the other direction.
+- THE WHITE STRIP is the FACE's own ink band and never the line's. Measured
+  on `MEME`, whose centre caption runs to two lines: the ink is 693..741 and
+  755..803, a pitch of 62 at leading 1.00, under white that runs 688..819
+  unbroken. Equal strips at that pitch are 70 tall and OVERLAP BY 8 -- which
+  is what makes both lines carry the same 5px above the ink and 16 below.
+  That asymmetry is the Food card's `faceBand()` finding exactly, and
+  `faceBand()` is ported here for it. Box height is `band + 2 x PAD_Y`; box
+  width is the line's ADVANCE plus `2 x PAD_X`, padding on the advance and
+  never on the ink, because an `a` and an `M` have different side bearings.
+  `MEME_PAD_X` is 0.22em (13.5/62 on the centre caption, 9.25/42 on the panel
+  caption, which agree to 1%) and `MEME_PAD_Y` is 0.08em (5/62).
+  BECAUSE THE STRIPS OVERLAP, every strip is drawn before any type is:
+  `drawMemeStrips(l)` is one pass and `drawLines()` the next. Interleaved,
+  the second strip would paint over the first line's descenders.
+- The caption sizes that SHIP are 65 and 45, where the mock inks at 62 and
+  42. The mock's own type measures about 4.5% tighter than the real face --
+  already recorded for the Text card -- and 65/45 are sizes the toolbox
+  already sets. The VERTICAL arithmetic confirms it without that correction:
+  at `MEME_PAD_Y` 0.08 over a 0.95em band a box is 1.11em tall, and the panel
+  caption's measured 50px box solves to exactly 45. The ink is the Charcoal
+  already here and is deliberately NOT the card's own `ink`: a caption is
+  charcoal on its strip whatever else the card is set in, so the Text colour
+  control stays off a meme card. The box is white, or the yellow the
+  published Andy Cohen conversation card uses to tell its two speakers apart,
+  measured off that card at (242,206,50).
+- A panel caption's box bottom sits 20px above its panel's own bottom edge
+  (measured 479 against a 500 seam, 1479 against the card's 1500), and its
+  measure is the panel inset by a TWELFTH of its width each side -- which is
+  the card's own 100px margin on a full-width panel and the same proportion
+  on a 600px one, so no per-arrangement number is written down. Top, Centre
+  and Bottom are canonical positions and a drag on the canvas is free between
+  them, the bubble's own model; a preset clears the dragged offset, and the
+  drag is clamped to the same band so a caption can never leave its panel.
+- THE LOCKUP MOVES, and it has to. Four references put it bottom-centre in
+  white, where the headline card already draws it (measured ink 474..721 x
+  1419..1450 against `logoRect()`'s 247x34 box at y0 1417 -- the card's own
+  lockup, unmoved); the two with a caption per panel, and the published Andy
+  Cohen card, put it TOP-LEFT, because the bottom panel's caption is already
+  sitting where it would go. So `memeLogoSide()` derives it -- bottom unless
+  a visible caption's strip would collide -- with an Auto / Bottom / Top left
+  override. The override is OBEYED even when it collides: the card warns and
+  draws both, and the lockup is painted last so it is never what disappears.
+  Top-left is (43, 39), measured off `MEME caption 3`, whose own bottom-centre
+  lockup sits 2.5px left of the card's centre, so it carries about two pixels
+  of slop.
+- Three overrides on shared code, each INVISIBLE to every style that came
+  before, which is what leaves `a14fcf56d18e9ea3` / `dadee5dc637029f2` and the
+  six default exports byte-identical:
+  `centreX(st)` beside the existing `boxLeft(st)`, read by `drawLine()` in
+  place of the bare `CENTRE_X` -- a panel caption centres on its PANEL, and
+  for every style that existed `boxLeft + boxW / 2` IS `CENTRE_X`, so the
+  default is the expression it replaced; the overlay already centred a block
+  on its own box, so this makes the canvas agree with it rather than
+  introducing an idea.
+  `drawLines(..., floorY)`, because the floor that refuses to draw a line
+  crossing `logoRect().y0` would clip a bottom-panel caption at 1430; a meme
+  layout passes `H` and warns instead, and every other style passes none and
+  gets the expression it always had.
+  `l.logoX`, which `render()` uses in place of the centred expression,
+  defaulting to the centred value.
+- A PANEL IS FIXED -- it is the arrangement, not a frame the writer places --
+  so there is no second editing mode here and no Adjust toggle. A drag inside
+  a panel pans the photograph under the pointer, which is the Cover card's
+  rule. `panelImageMetrics()`, `drawPanelImage()` and `panBy()` were already
+  parameterised by a bbox and needed no change at all; the clip to the panel's
+  rect is the ONE piece of new drawing. And because the pan is clamped to the
+  overflow of THAT bbox, a photograph cannot leave its own panel by
+  construction rather than by a check that could be forgotten. Crop is that
+  pan plus the zoom, which is what the Cover card calls cropping too, and
+  Reset is the undo for it.
+- THE CAPTION BEING EDITED STANDS ITS DRAG RECT DOWN. The caption's hit
+  target in `#bubbleLayer` is both its drag handle and what a writer clicks to
+  type, and which one a pointer meant is only known on the way up -- under
+  the threshold the caret is placed where the pointer is, over it the caption
+  has moved. With the rect left in place while the caption has focus, a drag
+  inside the words would move the caption instead of selecting them and a
+  double-click would not pick a word, so the rect is removed for exactly that
+  one block. The overlay stands down for one call while `caretRangeFromPoint`
+  runs, or the rect that caught the pointer would be what the hit test finds.
+- A caption is the BODY's rich block, not the headline's: it carries
+  `data-paras`, wraps itself, and its tracking is 0 with a null `wordSpace`
+  so CSS and the canvas break the same string the same way. That is what
+  keeps the caret on the glyphs and what lets a caption carry the writer's own
+  line breaks. Its paragraph gap is 0, so a paragraph here is simply a line --
+  `b.paraGap` defaults to `PARA_EXTRA`, which is what the body still gets.
+  Emphasis is the shared pair with no change: italic works and bold is refused
+  with the button saying why, because the caption is already Black 900 and
+  `boldWeight()` never goes lighter than the block's own.
+- FITTING IS AUTOMATIC ONLY, with no size control, the way the Recipe card
+  has none. At the spec sizes nothing is swept, which is one layout per
+  render; only the group that does not fit steps down (the centre caption
+  65 to 50, the panel captions 45 to 34) and the two groups are independent
+  because they are two different specs in the reference. WITHIN the panels it
+  is one size for all of them, so a three-panel meme whose middle caption runs
+  long still reads as a set. Past the floor the edit is REFUSED and the card
+  says `Shorten caption.` -- `rememberText()` / `refuseEdit()` were
+  generalised to `guardedBlocks()` for it, so the text card's behaviour is
+  unchanged and the meme card got the mechanism for nothing.
+- WIDOWS in a caption are deliberately not chased, and the reason is the
+  list's: a caption is a block the overlay WRAPS FOR ITSELF, so its breaks
+  have to be the greedy ones CSS makes. `polishLines()` runs on the headline
+  only and must go on doing so. That is the answer to the brief's "avoid
+  awkward widow words": not here, not without moving the caret off the
+  glyphs. The writer's own break is the control, and it is preserved.
+- A caption is proofread as DISPLAY copy, not prose: half the references are
+  lower case on purpose, and all of them are fragments, so the sentence-level
+  rules would nag at every one. `blockStyle()` reads the caption's style and
+  size off the LAYOUT rather than from a table, because the panel decides its
+  measure and the fitting sweep decides its size -- the marks have to be
+  drawn against the block the card actually drew. `wireProofreading()`'s
+  `headlineCard()` gained `&& !isMeme()`, or the hidden eyebrow, headline and
+  dek would have been proofread on a meme card.
+- AN ARRANGEMENT CHANGE DISCARDS NOTHING. `memePanels` is four slots and
+  `memeCaps` five whatever the arrangement shows, so 4 -> 1 -> 4 brings the
+  photographs and the captions back. That is a stated DEVIATION from the
+  brief's "warn users if switching layouts will remove content, and allow
+  users to confirm before destructive changes": the change is not destructive,
+  so there is nothing to confirm. Reordering moves the PANEL -- its
+  photograph and its caption together -- by swapping the records and the two
+  editables' `innerHTML`, the one place either moves, which is what puts the
+  new order into `getState()` and so into the thumbnail, the reload and the
+  export.
+- A meme card shows only the shared controls that belong to it: the
+  White/Black lockup, Align (which is the captions' alignment) and the
+  Emphasis pair. The background image, the scrim and its two sliders, Place,
+  Font, Text colour and BOTH inset pictures are off -- `ctl-support` and
+  `ctl-social` gained `data-styles="headline quote text"`, because a meme
+  card's panels ARE its pictures. Bubbles were already headline-only.
+  `tests/card-invariants.js` asserts fifteen groups on a HEADLINE card and
+  that count is unchanged by construction; a meme card shows eight.
 
 ## Social placements
 

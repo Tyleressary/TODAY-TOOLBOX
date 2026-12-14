@@ -13,19 +13,16 @@
   const card = window.__card;
   if (!card || !window.Carousel) return;
 
-  // Every style the carousel will have. Only Headline, Quote and Text have a
-  // layout and a toolbar today; the rest are listed from the start so the
-  // workspace is never rearranged to make room for them, and each says what
-  // it is waiting for rather than pretending to work.
+  // Every style the carousel has. Listicle was here too, waiting for Phase
+  // 3; it is gone rather than finished, because a list is four formats of
+  // the Text card's body and not a template of its own, so there was
+  // nothing left for the button to start that the Text card does not
+  // already start.
   const STYLES = [
     { key: 'headline', name: 'Headline', ready: true },
     { key: 'quote', name: 'Quote', ready: true },
     { key: 'text', name: 'Text', ready: true },
-    // Listicle was here, waiting for Phase 3. It is gone rather than
-    // finished: a list is four formats of the Text card's body, not a
-    // template of its own, so there is nothing left for the button to
-    // start that the Text card does not already start.
-    { key: 'meme', name: 'Meme', ready: false, phase: 'Phase 3' },
+    { key: 'meme', name: 'Meme', ready: true },
   ];
 
   // What makes a document itself, flattened. Committing on "the user started
@@ -52,6 +49,13 @@
       ...[st.image, st.social].map((x) => (x
         ? [panel(x), x.shape, x.at, Math.round(x.x), Math.round(x.y), Math.round(x.w)]
         : null)),
+      // The meme card. Its panels and its captions have to be in here or a
+      // provisional Meme card would not commit when a photograph is dropped
+      // into a panel, a caption is moved or the arrangement is changed --
+      // and would then be dropped by the next selection.
+      st.memeLayout, st.memeLogoPos,
+      st.memePanels.map(panel),
+      st.memeCaps,
     ]);
   }
 

@@ -390,6 +390,53 @@ Text card's paragraphs already are:
   on Left — a marker needs a left edge to hang from — which you can see in
   the Align control.
 
+#### The Meme card
+
+One editor, six arrangements. Pick a layout, drop a photograph into each
+panel and write a caption for it — the white strips with charcoal lettering
+that the TODAY meme graphics are made of.
+
+| Arrangement | Panels |
+|---|---|
+| **Single panel** | the whole card |
+| **Two vertical** | two side by side |
+| **Two horizontal** | two stacked |
+| **Three horizontal** | three stacked |
+| **Four grid** | a 2 × 2 grid |
+| **Text only** | no panel at all |
+
+- **Panels are equal divisions of the card**, edge to edge, with no gutters
+  and no border — which is what the Figma references are, measured.
+- **A photograph per panel.** Click a panel's slot in the toolbar or drop a
+  file straight onto the panel on the card; the one it would land in is
+  highlighted. Drag inside a panel to reposition the picture, Zoom to crop
+  it, Reset to undo the crop. A photograph is held inside its own panel by
+  the arithmetic rather than by a rule, so it can never be dragged into its
+  neighbour.
+- **Two kinds of caption, and you can have both.** Each panel has its own,
+  and the card has one centred across the whole of it — the treatment four of
+  the six references use. Switch each on or off in Captions.
+- **The white box fits the words**, line by line, with the padding on the
+  type's own advance rather than on its ink; a two-line caption gets two
+  fitted strips rather than one box across the panel. Top, Centre and Bottom
+  place a caption in its panel, and you can drag it anywhere between them —
+  never out of the panel it belongs to.
+- **White or yellow**, per caption, so a conversation graphic can tell its
+  two speakers apart the way the published ones do.
+- **The TODAY logo gets out of the way.** It sits bottom-centre unless a
+  caption is already there, in which case it moves to the top-left corner —
+  which is what the references with a caption per panel do. Force either
+  position in Logo position; if that puts the two together the card says so
+  rather than moving your caption.
+- **Reorder a panel and its caption travel together** (↑ / ↓ on the selected
+  panel), so the third reaction can become the first without re-uploading
+  anything.
+- **Nothing is discarded by a layout change.** Going from four panels to one
+  and back brings every photograph and caption with it.
+- **Captions are never truncated.** They are set at the approved size, step
+  down within limits when they have to, and past that the edit is refused
+  with *Shorten caption.* — the card is not changed by one pixel.
+
 #### Four picture tools, four names
 
 | Feature | For | Shape |

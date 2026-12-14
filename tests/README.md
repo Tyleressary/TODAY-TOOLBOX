@@ -19,6 +19,7 @@ node tests/card-quote.js
 node tests/card-temp.js
 node tests/card-text.js
 node tests/card-list.js
+node tests/card-meme.js
 node tests/food-card.js
 node tests/food-recipe.js
 node tests/cooking-club.js
@@ -194,6 +195,29 @@ BASE=http://localhost:9000 node tests/card-delete.js
   refused with the card unmoved, a card loaded with more than fits is
   clipped and says so with no marker beside a line it did not draw, and the
   marker in the export is the one on screen.
+- **`card-meme.js`** — the Meme card, read off the CANVAS wherever it can
+  be. Each of the six arrangements is given a photograph of its own colour
+  per panel and the panels are found by sampling: every panel's four corners
+  carry its own picture and the seams at x=600 and y=750 are real edges.
+  Then the strips against the reference: the centre caption's two lines at a
+  pitch of 65 with boxes taller than the pitch (so they overlap into one
+  white mass), the block centred on the card, each line in its own fitted
+  strip rather than one box across the panel, and the padding equal to
+  0.22em of the line's own ADVANCE. A panel caption sits 20px above its
+  panel's bottom edge, at 45px, on all three panels. The lockup moves
+  top-left when a caption is under it and stays bottom-centre when nothing
+  is, and forcing it back is obeyed and warned about. Then the behaviour,
+  driven with a real pointer: clicking a caption on the card puts the caret
+  in it, editing one caption leaves the others alone, a caption too long is
+  refused whole with the card unchanged, dragging a photograph hard against
+  every edge at zoom 2 leaves its neighbours untouched while its own panel
+  stays filled, a caption drags and stops on its panel's margin, a preset
+  puts it back exactly, the yellow box is the published card's yellow,
+  reordering carries a panel's photograph and its caption together, and
+  4 → 1 → 4 brings the fourth panel's work back. Finally the round trip is
+  pixel-identical, the export is the card on screen, the toolbar shows the
+  Meme panel's five groups and none of the controls a meme card has no use
+  for, and a photograph arrives through the real file input.
 - **`cooking-club.js`** — the workspace: it opens on a provisional card and
   commits on the first edit as the Builder does, Headline and Recipe cards
   live in one project each keeping its own content, duplicate inserts an
