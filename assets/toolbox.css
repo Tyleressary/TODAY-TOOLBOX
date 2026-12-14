@@ -851,11 +851,19 @@ a { color: inherit; }
 }
 .btn-primary:hover:not(:disabled) { background: var(--accent-dark); }
 
-.btn-ink {
-  background: var(--gray-600);
-  color: #ffffff;
+/* EXPORT. White with a purple edge and the supplied icon at its own
+   colour, which is the point: the artwork is used exactly as delivered
+   rather than tinted to sit on a dark pill. It is still the only thing
+   hard right in the bar, which is what makes it easy to find. */
+.btn-export {
+  background: var(--surface);
+  border-color: var(--select);
+  color: var(--select);
 }
-.btn-ink:hover:not(:disabled) { background: #22262c; }
+.btn-export:hover:not(:disabled) {
+  background: var(--select-tint);
+  border-color: var(--purple-600);
+}
 
 .btn-quiet {
   background: var(--surface);
@@ -1033,14 +1041,18 @@ body.artkit {
   box-shadow: var(--shadow);
 }
 
-/* The mark plus the product's own word, the pattern every page follows. */
+/* THE SUPPLIED LOCKUP, one piece of artwork. It was the TODAY mark with
+   "Artkit" set beside it in the display italic; the file carries both, so
+   the brand is one image and the heading is its alt text. Height rather
+   than width, because the bar's depth is what must not move: at 26px the
+   lockup is 189 wide at its own 7.252:1, which the rule beside it allows
+   for. */
 .app-brand {
   display: flex;
   align-items: center;
-  gap: 10px;
   min-width: 0;
   margin: 0;
-  padding-right: var(--space-2);
+  padding-right: var(--space-3);
   border-right: 1px solid var(--line);
 }
 
@@ -1048,15 +1060,6 @@ body.artkit {
   height: 26px;
   width: auto;
   display: block;
-}
-
-.app-name {
-  font-family: var(--font-display);
-  font-style: italic;
-  font-weight: 400;
-  font-size: var(--text-lg);
-  line-height: 1;
-  color: var(--text);
 }
 
 .app-home {
@@ -1071,13 +1074,17 @@ body.artkit {
   transition: background 0.14s ease, color 0.14s ease;
 }
 
-.app-home svg { width: 19px; height: 19px; display: block; }
-.app-home:hover { background: var(--select-tint); color: var(--select); }
+/* The supplied icon, at the size the drawn glyph was. It is already
+   #652e84 -- --purple-600 -- so nothing is tinted or recoloured; the hover
+   is the tint behind it rather than a change to the artwork. */
+.app-home img { width: 19px; height: 19px; display: block; }
+.app-home:hover { background: var(--select-tint); }
 
 /* The export sits hard right, which is the only thing in the bar that is
    not navigation. */
 .app-export { margin-left: auto; }
 .btn-icon { width: 17px; height: 17px; display: block; }
+.btn img.btn-icon { flex: 0 0 auto; }
 
 /* Only for a label that must exist for a screen reader and must not take
    room on screen -- the filmstrip's Add tile is a plus to the eye. */

@@ -241,6 +241,41 @@ so the whole team gets them, rather than in one person's browser.
   heading, both workspace headers and the footers. The repository, the
   folders and the internal identifiers still say toolbox, deliberately: a
   mechanical rename would churn every file and bury the changes that matter.
+- THE APPLICATION'S BRANDING IS SUPPLIED ARTWORK, in `assets/artkit/`:
+  the ARTKIT lockup and the home and download icons, with the three files
+  as delivered kept untouched in `source/` and `build-icons.py` beside them
+  writing what the interface draws. Same pattern, and the same reason, as
+  `assets/logo-black.build.py` and `assets/food/build-logos.py`.
+  The icons needed CROPPING more than resizing: about **70% of each 3753x3433
+  file is transparent padding**, so pointed at the page unchanged each glyph
+  would render a fraction of its box and sit off its own centre -- exactly
+  the fault the Social Card's lockup note records. They are cropped to their
+  ink, squared about that ink's centre so the two sit on one optical axis,
+  and written at 96px against a 34px control.
+  The lockup is sized by its HEIGHT and the width derived: at a round 720
+  wide the height rounds 99.28 to 99 and the artwork comes out 7.273:1
+  against its own 7.252, a 0.3% stretch. At 718x99 it is 7.253. The 720x98
+  the two CANVAS lockups share is a canvas constraint -- `logoRect()` must be
+  identical for either -- and this file is never drawn on a canvas.
+  Nothing is recoloured or redrawn, and nothing needed to be: the icons
+  arrive as **#652e84**, which is `--purple-600` exactly, and the lockup as
+  black plus **#ff503c**, the brand coral. `build-icons.py` prints each
+  file's inks so a resupplied asset can be rechecked rather than assumed.
+- THE LOCKUP IS ONE PIECE OF ARTWORK and carries the page heading by itself,
+  so the header has no word beside the mark and `.app-name` is gone; the
+  heading is the image's `alt`. It replaces the mark-plus-word wherever the
+  application names ITSELF -- the home page's band and both workspace
+  headers. A page whose band carries its OWN name (Social Templates,
+  Editorial Templates, TODAY Food) keeps the TODAY mark and its word, because
+  that is a page name rather than the product's branding. The marks inside
+  the graphics -- `assets/logo.png`, `assets/logo-black.png`, `assets/food/`
+  -- are untouched by any of this and must stay that way.
+- EXPORT IS WHITE WITH A PURPLE EDGE, which follows from the artwork: the
+  supplied download icon is solid purple, and on the near-black pill the
+  button used to be it barely read. White with a purple border and a purple
+  label uses the icon exactly as delivered rather than tinting it, and the
+  button is still the only thing hard right in the bar. `.btn-ink` had no
+  other caller and was replaced rather than left behind.
 - THE DESIGN SYSTEM IS `assets/toolbox.css` AND NOTHING ELSE. The grounds,
   surfaces, the one shadow and the control primitives live in its token
   block and the `THE ARTKIT CONTROL PRIMITIVES` section at the foot. Every

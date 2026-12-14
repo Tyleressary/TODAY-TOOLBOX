@@ -7,37 +7,32 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Bodoni:ital,wght@0,400..700;1,400..700&family=Source+Sans+3:wght@400;600;700;900&display=swap">
-<link rel="stylesheet" href="../../assets/toolbox.css?v=17">
+<link rel="stylesheet" href="../../assets/toolbox.css?v=18">
   <link rel="stylesheet" href="../../assets/proofread.css?v=2">
   <link rel="stylesheet" href="../../assets/carousel.css?v=2">
   <link rel="stylesheet" href="style.css?v=48">
 </head>
-<body>
 <body class="artkit">
   <!-- THE ARTKIT HEADER. One bar on every editing page: the lockup, a way
-       home, and the one action that leaves the workspace. The mark still
-       carries the page heading, as it does on every other page -- the band
-       is the lockup plus the word that FOLLOWS "TODAY", and here that word
-       is the product's own. -->
+       home, and the one action that leaves the workspace.
+       The lockup is the SUPPLIED ARTWORK, one piece rather than the mark
+       plus a word set beside it, so it carries the page heading by itself
+       and its alt text is the product's name. The two icons are supplied
+       too -- see assets/artkit/, where build-icons.py crops each one to its
+       ink, because about 70% of each file as delivered is transparent
+       padding that would have rendered the glyph small and off centre. -->
   <header class="app-header">
     <div class="app-header-inner">
       <h1 class="app-brand">
-        <img src="../../assets/logo.png?v=3" alt="TODAY" class="app-logo">
-        <span class="app-name">Artkit</span>
+        <img src="../../assets/artkit/artkit-logo.png?v=1" alt="TODAY Artkit"
+             class="app-logo">
       </h1>
       <a class="app-home" href="../../index.html" aria-label="Artkit home" title="Artkit home">
-        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-          <path d="M3 11.2 12 4l9 7.2V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"
-                fill="none" stroke="currentColor" stroke-width="1.8"
-                stroke-linejoin="round"/>
-        </svg>
+        <img src="../../assets/artkit/icon-home.png?v=1" alt="" aria-hidden="true">
       </a>
-      <button type="button" class="btn btn-ink app-export" id="exportBtn">
-        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="btn-icon">
-          <path d="M12 3v12m0 0 4-4m-4 4-4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"
-                fill="none" stroke="currentColor" stroke-width="1.9"
-                stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
+      <button type="button" class="btn btn-export app-export" id="exportBtn">
+        <img src="../../assets/artkit/icon-download.png?v=1" alt="" aria-hidden="true"
+             class="btn-icon">
         Export
       </button>
     </div>

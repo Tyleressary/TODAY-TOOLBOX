@@ -221,7 +221,11 @@ const ok = (c, m) => { console.log((c ? '  PASS  ' : '  FAIL  ') + m); if (!c) f
       const typesBox = q('.rail-col .style-bar');
       const filmBox = q('.canvas-col .film-strip');
       return {
-        header: !!q('.app-header-inner'), name: q('.app-name') && q('.app-name').textContent.trim(),
+        // The lockup is one supplied image now, so the name is its alt text
+        // rather than a word set beside the mark.
+        header: !!q('.app-header-inner'),
+        name: q('.app-logo') ? q('.app-logo').alt : null,
+        lockupLoaded: !!(q('.app-logo') && q('.app-logo').complete && q('.app-logo').naturalWidth > 0),
         before, opened, closed: !dlg.open,
         inlinePanel: !!q('.export-panel'),
         typesLeft: !!typesBox, filmUnderCanvas: !!filmBox,
@@ -231,8 +235,8 @@ const ok = (c, m) => { console.log((c ? '  PASS  ' : '  FAIL  ') + m); if (!c) f
           : false,
       };
     });
-    ok(shell.header && shell.name === 'Artkit',
-       `${name}: the Artkit header`);
+    ok(shell.header && shell.name === 'TODAY Artkit' && shell.lockupLoaded,
+       `${name}: the Artkit header, carrying the supplied lockup`);
     ok(!shell.before && shell.opened && shell.closed && !shell.inlinePanel,
        'Export opens a dialog and closes it, with no inline download row left under the canvas');
     ok(shell.typesLeft && shell.filmUnderCanvas && shell.belowCard,

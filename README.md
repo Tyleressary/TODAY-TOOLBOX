@@ -16,6 +16,21 @@ Then open `http://localhost:8000/`.
 internal identifiers still say toolbox, which is deliberate — a mechanical
 rename would churn every file and bury the changes that matter.
 
+**The application's branding is supplied artwork**, in `assets/artkit/`: the
+ARTKIT lockup and the home and download icons, with the files as delivered
+kept in `source/` and `build-icons.py` writing what the page draws. The icons
+needed cropping more than resizing — about 70% of each one as delivered is
+transparent padding, which would have rendered the glyph small and off centre
+— and the lockup is sized by its height so the integer rounding costs 0.001
+of its 7.252:1 rather than 0.021. Nothing is recoloured: the icons arrive as
+`--purple-600` exactly and the lockup as black plus the brand coral.
+
+The lockup is one piece of artwork and carries the page heading by itself, so
+there is no word set beside a mark. It appears wherever the application names
+itself — the home page and both workspace headers; a page whose band carries
+its own name keeps the TODAY mark and that name. The marks inside the
+graphics are untouched.
+
 The design system is `assets/toolbox.css` and nothing else: the grounds,
 surfaces, one shadow and a set of control primitives, all derived from the
 colour ramps already there, so the interface cannot drift from the palette

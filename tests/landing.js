@@ -121,21 +121,43 @@ const LABEL = `(el) => el.innerHTML.replace(/<br\\s*\\/?>/g, ' ')
       // mark plus the word that follows "TODAY", which here is the
       // product's own.
       const h = document.querySelector('.app-header-inner');
+      const mark = h && h.querySelector('.app-logo');
+      const icons = h ? [...h.querySelectorAll('img')].filter((i) => i !== mark) : [];
       return {
         title: document.title,
-        name: h ? h.querySelector('.app-name').textContent.trim() : null,
-        logo: h ? Math.round(h.querySelector('.app-logo').getBoundingClientRect().height) : 0,
+        // THE LOCKUP IS ONE PIECE OF ARTWORK, not the mark with a word set
+        // beside it, so the heading is the image's alt text and the shape
+        // to check is the supplied file's own aspect.
+        alt: mark ? mark.alt : null,
+        file: mark ? mark.src.split('/').pop().split('?')[0] : null,
+        aspect: mark ? +(mark.naturalWidth / mark.naturalHeight).toFixed(3) : 0,
+        logo: mark ? Math.round(mark.getBoundingClientRect().height) : 0,
+        loaded: !!(mark && mark.complete && mark.naturalWidth > 0),
+        word: !!(h && h.querySelector('.app-name')),
         heading: (document.querySelector('h1') || {}).className,
         home: h ? h.querySelector('.app-home').getAttribute('href') : null,
         exportBtn: !!document.getElementById('exportBtn'),
+        // the two supplied icons, and no drawn glyph left behind
+        iconFiles: icons.map((i) => i.src.split('/').pop().split('?')[0]).sort(),
+        iconsLoaded: icons.every((i) => i.complete && i.naturalWidth > 0),
+        drawnGlyphs: h ? h.querySelectorAll('svg').length : -1,
         // the workspace itself must still be there
         canvas: !!document.getElementById('canvas'),
       };
     });
     ok(r.title === title && r.canvas,
        `tile ${i + 1} opens the same workspace, titled "${r.title}"`);
-    ok(r.name === 'Artkit' && r.heading === 'app-brand' && r.logo > 0,
-       `with the Artkit header carrying the page heading -> "${r.name}", mark ${r.logo}px`);
+    ok(r.file === 'artkit-logo.png' && r.alt === 'TODAY Artkit' && r.loaded && !r.word
+       && r.heading === 'app-brand',
+       `the supplied lockup carries the page heading -> ${r.file}, alt "${r.alt}"`);
+    // The supplied artwork is 2183x301, i.e. 7.252:1. The built file is
+    // sized by its HEIGHT so the integer rounding costs 0.001 rather than
+    // the 0.021 a round width would have.
+    ok(Math.abs(r.aspect - 7.252) < 0.005 && r.logo > 0,
+       `at the artwork's own proportions -> ${r.aspect}:1, drawn ${r.logo}px tall`);
+    ok(r.iconFiles.join() === 'icon-download.png,icon-home.png' && r.iconsLoaded
+       && r.drawnGlyphs === 0,
+       `and the two supplied icons, with no drawn glyph left -> ${r.iconFiles.join(', ')}`);
     ok(r.exportBtn && /index\.html$/.test(r.home || ''),
        `an Export button and a way home -> ${r.home}`);
   }
