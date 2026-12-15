@@ -206,13 +206,17 @@ BASE=http://localhost:9000 node tests/card-delete.js
   0.22em of the line's own ADVANCE. A panel caption sits 20px above its
   panel's bottom edge, at 45px, on all three panels. The lockup moves
   top-left when a caption is under it and stays bottom-centre when nothing
-  is, and forcing it back is obeyed and warned about. Then the behaviour,
+  is, nothing can override that, and the corner it moves to is checked too:
+  the template's caption at Top clears the lockup there and a longer one
+  does not, which warns. Then the behaviour,
   driven with a real pointer: clicking a caption on the card puts the caret
   in it, editing one caption leaves the others alone, a caption too long is
   refused whole with the card unchanged, dragging a photograph hard against
   every edge at zoom 2 leaves its neighbours untouched while its own panel
-  stays filled, a caption drags and stops on its panel's margin, a preset
-  puts it back exactly, the yellow box is the published card's yellow,
+  stays filled, Top / Centre / Bottom is the whole of where a caption can go
+  and dragging its strip moves nothing because there is no handle to grab,
+  the two caption treatments switch each other off and keep their words,
+  the yellow box is the published card's yellow,
   reordering carries a panel's photograph and its caption together, and
   4 → 1 → 4 brings the fourth panel's work back. Then the editing surface
   itself, which is where this card went wrong first: the pointer over a

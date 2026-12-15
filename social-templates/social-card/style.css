@@ -388,7 +388,6 @@
 .card-tools .ctl-meme-photos { order: 12; grid-column: 1 / -1; }
 .card-tools .ctl-meme-show   { order: 13; grid-column: 1 / -1; }
 .card-tools .ctl-meme-cap    { order: 14; grid-column: 1 / -1; }
-.card-tools .ctl-meme-logo   { order: 15; grid-column: 1 / -1; }
 
 .meme-photo-rows { display: flex; flex-direction: column; gap: 6px; width: 100%; }
 .meme-slots { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -433,7 +432,8 @@
    bubbles and the inset frames: .bubble-layer is pointer-events: none, so
    each child has to re-enable it. A panel is fixed, so a drag inside one
    either pans the photograph or carries it to another panel, and NOTHING
-   here sits over a caption's words -- see .meme-grip. */
+   here goes near a caption at all: text does not move under the pointer on
+   this card, so there is no handle to draw. */
 /* A panel's rect is CHROME and takes no pointer: it covers its own caption,
    so a hit target here swallowed every click meant for the words. The
    canvas underneath carries the selection and the pan instead, which puts
@@ -461,18 +461,6 @@
 }
 .meme-hit.is-source { fill: rgba(255, 255, 255, 0.34); }
 
-/* THE CAPTION'S GRIP, and the whole of what the overlay puts near a
-   caption. It sits in the panel's side margin, never over a character, so
-   the editable keeps the pointer and the text cursor, the caret, the hover
-   ring, double-click-to-select and drag-select are the browser's own. */
-.meme-grip {
-  fill: var(--select);
-  opacity: 0.34;
-  pointer-events: all;
-  cursor: grab;
-}
-.meme-grip:hover { opacity: 0.75; }
-.meme-grip.is-drag { opacity: 0.95; cursor: grabbing; }
 
 /* The insertion guide: ONE rule across the measure, on the boundary a
    dragged picture would land on. The accent rather than the bubbles' white,

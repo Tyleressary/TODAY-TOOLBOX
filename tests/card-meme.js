@@ -263,19 +263,41 @@ const LAYOUTS = {
      `with nothing in its way the lockup stays where every other card draws it -> `
      + `${solo.side} at (${solo.logoX}, ${solo.logoTop})`);
 
-  // The override is obeyed, and the card says so rather than moving it back.
+  // Nothing can override it: the Logo position control is gone, so "always
+  // on the bottom unless a caption is there" is true of every card.
+  ok(await page.evaluate(() => !window.__card.meme.setLogoPos
+     && !document.querySelector('.ctl-meme-logo')),
+     'and nothing can override it \u2014 there is no Logo position control');
+
+  // But the corner it moves to is NOT automatically free. Measured: the
+  // top-left lockup runs x 43..290, y 39..73, the template's own caption at
+  // Top inks from x 290 and just clears it, and a longer one inks from 123
+  // and does not. So the card still has to say so.
   await setLayout('threeH');
-  await page.evaluate(() => window.__card.meme.setLogoPos('bottom'));
+  await page.evaluate(() => window.__card.meme.setCap(0, { place: 'top' }));
   await settle();
-  const forced = await page.evaluate(() => ({
+  const shortTop = await page.evaluate(() => ({
     side: window.__card.layout().logoSide,
     hit: window.__card.layout().logoHit,
-    note: document.getElementById('sizeNote').textContent,
+    x: Math.round(window.__card.layout().blocks.find((b) => b.cap === 0).strips[0].x),
   }));
-  ok(forced.side === 'bottom' && forced.hit && /logo/i.test(forced.note),
-     `forcing the lockup under a caption is obeyed and warned about -> "${forced.note.trim()}"`);
-  await page.evaluate(() => window.__card.meme.setLogoPos('auto'));
+  ok(shortTop.side === 'topleft' && !shortTop.hit,
+     `a short caption at Top clears the corner the lockup moved to -> inks from `
+     + `x ${shortTop.x}`);
+  await page.evaluate(() => {
+    const el = document.getElementById('edMeme0');
+    el.textContent = 'A much longer caption line that runs the width';
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  });
   await settle();
+  const longTop = await page.evaluate(() => ({
+    hit: window.__card.layout().logoHit,
+    note: document.getElementById('sizeNote').textContent,
+    x: Math.round(window.__card.layout().blocks.find((b) => b.cap === 0).strips[0].x),
+  }));
+  ok(longTop.hit && /logo/i.test(longTop.note),
+     `a long one does not, and the card says so -> inks from x ${longTop.x}, `
+     + `"${longTop.note.trim()}"`);
 
   /* ---------- 5. the captions are independent ---------- */
 
@@ -346,12 +368,15 @@ const LAYOUTS = {
     const b = window.__card.layout().blocks.find((x) => x.cap === 1);
     return { top: b.top, rect: b.rect, totalH: b.totalH, st: { centreX: b.st.centreX } };
   });
+  // TEXT DOES NOT MOVE UNDER THE POINTER on this card. There is no handle
+  // to grab, and dragging the white strip itself leaves the caption exactly
+  // where it was -- dragging belongs to the photographs alone.
+  ok(await page.evaluate(() => document.querySelectorAll('.meme-grip').length === 0),
+     'a caption has no drag handle');
   {
-    // By the GRIP, which is the only thing that moves a caption now: the
-    // words themselves belong to the browser.
-    const g = await page.locator('.meme-grip[data-cap="1"]').boundingBox();
+    const from = await canvasAt(capBefore.st.centreX, capBefore.top + capBefore.totalH / 2);
     const to = await canvasAt(capBefore.st.centreX, capBefore.rect.y - 400);
-    await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2);
+    await page.mouse.move(from.x, from.y);
     await page.mouse.down();
     await page.mouse.move(to.x, to.y, { steps: 8 });
     await page.mouse.up();
@@ -361,19 +386,54 @@ const LAYOUTS = {
     const b = window.__card.layout().blocks.find((x) => x.cap === 1);
     return { top: b.top, rect: b.rect, totalH: b.totalH };
   });
-  ok(capAfter.top < capBefore.top, `the grip moves a caption -> ${capAfter.top.toFixed(1)}`);
-  ok(near(capAfter.top, capAfter.rect.y + 20, 0.5),
-     `and it stops on its panel's own margin rather than leaving the panel -> `
-     + `${(capAfter.top - capAfter.rect.y).toFixed(1)}px from the top`);
-  // The three presets put it back exactly, which is what makes the drag free
-  // and the buttons canonical.
-  await page.evaluate(() => window.__card.meme.setCap(1, { place: 'bottom', y: null }));
+  ok(near(capAfter.top, capBefore.top, 0.01),
+     `and dragging its strip moves nothing -> ${capAfter.top.toFixed(1)} against `
+     + `${capBefore.top.toFixed(1)}`);
+
+  // The three buttons are the WHOLE of where a caption can go, so each one
+  // is checked against its own panel's margins.
+  for (const [place, want] of [['top', 'top'], ['center', 'centre'], ['bottom', 'bottom']]) {
+    await page.evaluate((p) => window.__card.meme.setCap(1, { place: p }), place);
+    await settle();
+    const at = await page.evaluate(() => {
+      const b = window.__card.layout().blocks.find((x) => x.cap === 1);
+      return { fromTop: b.top - b.rect.y,
+               fromBottom: (b.rect.y + b.rect.h) - (b.top + b.totalH),
+               mid: (b.top + b.totalH / 2) - (b.rect.y + b.rect.h / 2) };
+    });
+    const good = place === 'top' ? near(at.fromTop, 20, 0.5)
+               : place === 'bottom' ? near(at.fromBottom, 20, 0.5)
+               : near(at.mid, 0, 0.5);
+    ok(good, `${want} puts the caption where it says -> ${JSON.stringify(
+      { top: +at.fromTop.toFixed(1), bottom: +at.fromBottom.toFixed(1) })}`);
+  }
+  await page.evaluate(() => window.__card.meme.setCap(1, { place: 'bottom' }));
   await settle();
-  const capBack = await page.evaluate(() => {
-    const b = window.__card.layout().blocks.find((x) => x.cap === 1);
-    return (b.rect.y + b.rect.h) - (b.top + b.totalH);
+
+  /* ---------- 7b2. one caption treatment or the other ---------- */
+
+  // Every reference uses one or the other, and with both on they overlap.
+  await toMeme();
+  await setLayout('threeH');
+  await settle();
+  const onCentre = await page.evaluate(() => {
+    window.__card.meme.setCap(4, { shown: true });
+    return { caps: window.__card.meme.caps.map((c) => !!c.shown),
+             words: [0, 1, 2].map((i) => document.getElementById(`edMeme${i}`).textContent) };
   });
-  ok(near(capBack, 20, 0.5), `Bottom puts it back on the 20px margin -> ${capBack.toFixed(1)}`);
+  await settle();
+  ok(onCentre.caps[4] && !onCentre.caps.slice(0, 4).some(Boolean),
+     `switching Meme text on switches every panel caption off -> `
+     + `${JSON.stringify(onCentre.caps)}`);
+  ok(onCentre.words.every((w) => /line \d$/.test(w)),
+     'and the words of the captions that went dark are still there');
+  const onPanel = await page.evaluate(() => {
+    window.__card.meme.setCap(1, { shown: true });
+    return window.__card.meme.caps.map((c) => !!c.shown);
+  });
+  await settle();
+  ok(onPanel[1] && !onPanel[4],
+     `and switching a panel caption on switches Meme text off -> ${JSON.stringify(onPanel)}`);
 
   /* ---------- 7c. the caption's box colour ---------- */
 
@@ -625,7 +685,7 @@ const LAYOUTS = {
       photos: live('.ctl-meme-photos'),
       show: live('.ctl-meme-show'),
       cap: live('.ctl-meme-cap'),
-      logo: live('.ctl-meme-logo'),
+      logo: !!document.querySelector('.ctl-meme-logo'),
       // not on a meme card: the panels ARE the pictures
       support: live('.ctl-support'),
       social: live('.ctl-social'),
@@ -642,8 +702,9 @@ const LAYOUTS = {
       options: [...document.querySelectorAll('#memeLayoutSelect option')].map((o) => o.value),
     };
   });
-  ok(bar.memePanel && bar.layout && bar.photos && bar.show && bar.cap && bar.logo,
-     `the Meme panel is on screen with its five groups -> ${JSON.stringify(bar).slice(0, 120)}`);
+  ok(bar.memePanel && bar.layout && bar.photos && bar.show && bar.cap && !bar.logo,
+     `the Meme panel is on screen with its four groups, and no Logo position `
+     + `control -> ${JSON.stringify(bar).slice(0, 140)}`);
   ok(/meme/i.test(bar.title), `and the toolbar is named for it -> "${bar.title}"`);
   ok(!bar.support && !bar.social && !bar.image && !bar.gradient && !bar.place
      && !bar.font && !bar.text,

@@ -53,7 +53,7 @@
       // provisional Meme card would not commit when a photograph is dropped
       // into a panel, a caption is moved or the arrangement is changed --
       // and would then be dropped by the next selection.
-      st.memeLayout, st.memeLogoPos,
+      st.memeLayout,
       st.memePanels.map(panel),
       st.memeCaps,
     ]);

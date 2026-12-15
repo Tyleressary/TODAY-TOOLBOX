@@ -497,14 +497,13 @@
   const memeCaps = [];
   for (let i = 0; i <= MEME_CENTRE; i++) {
     memeCaps.push({ shown: i === MEME_CENTRE, place: i === MEME_CENTRE ? 'center' : 'bottom',
-                    box: 'white', y: null });
+                    box: 'white' });
   }
   // A panel is FIXED -- it is the arrangement, not a frame the writer places
   // -- so there is no second editing mode here and no adjust flag to keep in
   // step. A drag inside a panel pans the photograph under the pointer, which
   // is the Cover card's rule for exactly the same reason.
   let memeSel = -1;          // the selected panel, -1 for none
-  let memeLogoPos = 'auto';  // 'auto' | 'bottom' | 'topleft'
   let memeDropAt = -1;       // the panel a dragged file would land in
 
   function memeDef(key) { return MEME_LAYOUTS[key || memeLayout] || MEME_LAYOUTS.single; }
@@ -548,7 +547,7 @@
     const perPanel = d.cols === 1 && d.rows > 1;
     const centre = i === MEME_CENTRE;
     return { shown: centre ? !perPanel : (perPanel && i < memeCount(key)),
-             place: centre ? 'center' : 'bottom', box: 'white', y: null };
+             place: centre ? 'center' : 'bottom', box: 'white' };
   }
   function memeDefaultCaps(key) {
     const out = [];
@@ -3822,11 +3821,14 @@
     return out;
   }
 
-  // Bottom-centre unless a caption is already sitting there. The override is
-  // the writer's and is obeyed even when it collides; the card says so rather
-  // than moving the lockup out from under a decision.
+  // BOTTOM-CENTRE UNLESS A CAPTION IS ALREADY SITTING THERE, and there is
+  // nothing that can override it -- the control that could was removed,
+  // because "always on the bottom unless" is only true without one. It is a
+  // collision test against the lockup's own rect rather than a test of the
+  // PLACEMENT, which is stricter in the one way that matters: a caption set
+  // to Bottom in the FIRST panel of three is nowhere near the mark, and the
+  // lockup correctly stays where it is.
   function memeLogoSide(boxes) {
-    if (memeLogoPos !== 'auto') return memeLogoPos;
     const r = logoRect();
     const box = { x0: r.x0, y0: r.y0, x1: r.x1, y1: r.y1 };
     return boxes.some((b) => !rectsClear(frameAt(b.x, b.y, b.w, b.h), box, MEME_LOGO_CLEAR))
@@ -3860,12 +3862,14 @@
       // size they do by 8px; the block's height is therefore the union and
       // not n boxes stacked.
       const totalH = (lines.length - 1) * pitch + boxH;
+      // THREE POSITIONS AND NOTHING BETWEEN THEM. A caption used to carry a
+      // free offset a drag had written; it does not any more, so it cannot
+      // leave its panel by construction rather than by a clamp.
       const c = memeCaps[i];
       const lo = rect.y + MEME_EDGE;
       const hi = rect.y + rect.h - MEME_EDGE - totalH;
       let top;
-      if (c.y != null) top = rect.y + c.y * rect.h;
-      else if (c.place === 'top') top = lo;
+      if (c.place === 'top') top = lo;
       else if (c.place === 'center') top = rect.y + (rect.h - totalH) / 2;
       else top = hi;
       top = clamp(top, Math.min(lo, hi), Math.max(lo, hi));
@@ -4641,12 +4645,16 @@
           + '\u2014 the smallest this card sets them. Shorten it, or choose an '
           + 'arrangement with taller panels.');
       } else if (l.logoHit) {
-        // Advisory, never a refusal: the writer asked for this lockup
-        // position, and the lockup is painted last so it is never the thing
-        // that disappears.
+        // The lockup moves itself out from under a caption at the BOTTOM,
+        // but the corner it moves to is not automatically free: measured, a
+        // long caption placed Top in the top panel inks from x 123 and the
+        // top-left lockup runs 43..290, so the two meet. Advisory rather
+        // than a refusal, and the lockup is painted last so it is never the
+        // thing that disappears.
         warnNote('A caption runs under the TODAY logo.',
-          'Move the caption, switch the caption off, or put the logo back to '
-          + 'Automatic and it will move out of the way by itself.');
+          'The lockup has already moved to the corner to clear a caption at the '
+          + 'bottom, so there is nowhere left for it to go. Move this caption to '
+          + 'Centre or Bottom, shorten it, or switch it off.');
       } else {
         sizeNote.className = 'size-note';
         sizeNote.textContent = '';
@@ -4784,16 +4792,28 @@
   // through it rather than beside it.
   function moveMemePanel(i, dir) { return swapMemePanels(i, i + dir); }
 
+  // THE TWO CAPTION TREATMENTS ARE ALTERNATIVES, never both at once. Every
+  // reference uses one or the other, and with both on they overlap -- a
+  // four-panel card lays the centred caption straight across Caption 1 and
+  // Caption 2. So switching one on switches the other side off, which is
+  // one click either way rather than four to clear before the choice is
+  // allowed. NOTHING is discarded: `shown` has never touched a block's
+  // markup, so the words of whichever side went dark are still there when
+  // it comes back -- the same promise an arrangement change keeps.
+  function memeExclude(i) {
+    if (!memeCaps[i] || !memeCaps[i].shown) return;
+    if (i === MEME_CENTRE) {
+      for (let k = 0; k < MEME_SLOTS; k++) memeCaps[k].shown = false;
+    } else {
+      memeCaps[MEME_CENTRE].shown = false;
+    }
+  }
+
   function setMemeCap(i, props) {
     if (!memeCaps[i]) return;
     Object.assign(memeCaps[i], props);
+    if (props && props.shown) memeExclude(i);
     textGood = null;
-    syncMemeControls();
-    render();
-  }
-
-  function setMemeLogoPos(key) {
-    memeLogoPos = ['auto', 'bottom', 'topleft'].indexOf(key) >= 0 ? key : 'auto';
     syncMemeControls();
     render();
   }
@@ -4809,31 +4829,15 @@
   memeGroup.setAttribute('class', 'meme-layer');
   let memeDrag = null;
 
-  // THE GRIP IS 22 WIDE and lives in the panel's SIDE MARGIN, between the
-  // panel's edge and the caption's own box -- 100px of room on a full-width
-  // panel and 50 on a 600px one, so it never covers a single character.
-  // That is the whole point of it: NOTHING of the overlay sits over a
-  // caption's words any more, so the editable gets the pointer natively and
-  // the text cursor, the hover ring, the caret, double-click-to-select and
-  // drag-select all work the way they do in any other field. It is the
-  // Recipe card's own idiom -- one grip, dragged or arrowed -- and the cost
-  // is stated: a caption can no longer be grabbed anywhere on itself.
-  const MEME_GRIP_W = 36;
-  const MEME_GRIP_H = 56;
-  function memeGripRect(b) {
-    const margin = boxLeft(b.st) - b.rect.x;
-    const w = Math.min(MEME_GRIP_W, Math.max(8, margin - 10));
-    const h = Math.min(MEME_GRIP_H, b.totalH);
-    return { x: b.rect.x + (margin - w) / 2, y: b.top + (b.totalH - h) / 2, w, h };
-  }
-
+  // NOTHING OF THE OVERLAY GOES NEAR A CAPTION. The grip that used to drag
+  // one is gone with the drag itself: a caption is one of three positions
+  // and dragging is the photographs' gesture alone, so the only nodes in
+  // here are the panels' own chrome.
   function syncMemeLayer() {
     if (memeGroup.parentNode !== bubbleLayer) bubbleLayer.appendChild(memeGroup);
     if (!isMeme()) { memeGroup.textContent = ''; return; }
     const rects = memeRects();
-    const caps = ((lastLayout && lastLayout.blocks) || []).filter((b) => b.cap != null);
-    const want = rects.length + caps.length;
-    while (memeGroup.childNodes.length > want) memeGroup.lastChild.remove();
+    while (memeGroup.childNodes.length > rects.length) memeGroup.lastChild.remove();
     rects.forEach((r, i) => {
       let node = memeGroup.childNodes[i];
       if (!node) {
@@ -4857,57 +4861,6 @@
       node.setAttribute('width', String(r.w));
       node.setAttribute('height', String(r.h));
     });
-    caps.forEach((b, n) => {
-      const at = rects.length + n;
-      let node = memeGroup.childNodes[at];
-      if (!node) {
-        node = document.createElementNS(SVGNS, 'rect');
-        node.setAttribute('rx', '6');
-        node.addEventListener('pointerdown', (e) => onMemeCapDown(Number(node.dataset.cap), e));
-        memeGroup.appendChild(node);
-      }
-      node.dataset.cap = String(b.cap);
-      const cls = 'meme-grip' + (memeDrag && memeDrag.cap === b.cap ? ' is-drag' : '');
-      if (node.getAttribute('class') !== cls) node.setAttribute('class', cls);
-      const g = memeGripRect(b);
-      node.setAttribute('x', String(g.x));
-      node.setAttribute('y', String(g.y));
-      node.setAttribute('width', String(g.w));
-      node.setAttribute('height', String(g.h));
-    });
-  }
-
-  function memeBlock(cap) {
-    return ((lastLayout && lastLayout.blocks) || []).find((b) => b.cap === cap) || null;
-  }
-
-  // The grip, and nothing else, moves a caption. There is no threshold and
-  // no click-to-place-the-caret any more: the words are not under this, so
-  // clicking them is the browser's business.
-  function onMemeCapDown(cap, e) {
-    const b = memeBlock(cap);
-    if (!b) return;
-    e.preventDefault();
-    const p = clientToCanvas(e.clientX, e.clientY);
-    memeDrag = { cap, startY: p.y, top0: b.top, over: -1 };
-    e.target.setPointerCapture(e.pointerId);
-    syncMemeLayer();
-  }
-
-  function onMemeCapMove(e) {
-    if (!memeDrag) return;
-    const b = memeBlock(memeDrag.cap);
-    if (!b) return;
-    const p = clientToCanvas(e.clientX, e.clientY);
-    const r = b.rect;
-    // Clamped to the panel's own safe band, so a caption can never leave the
-    // panel it belongs to however far the hand goes.
-    const lo = r.y + MEME_EDGE;
-    const hi = r.y + r.h - MEME_EDGE - b.totalH;
-    const top = clamp(memeDrag.top0 + (p.y - memeDrag.startY),
-                      Math.min(lo, hi), Math.max(lo, hi));
-    memeCaps[memeDrag.cap].y = (top - r.y) / r.h;
-    render();
   }
 
   // A drag inside a panel pans the photograph in it -- the panel itself is
@@ -4951,9 +4904,7 @@
   }
 
   document.addEventListener('pointermove', (e) => {
-    if (!memeDrag) return;
-    if (memeDrag.panel != null) onMemePanelMove(e);
-    else onMemeCapMove(e);
+    if (memeDrag) onMemePanelMove(e);
   });
   document.addEventListener('pointerup', () => {
     if (!memeDrag) return;
@@ -4962,7 +4913,7 @@
     // Released over a DIFFERENT panel, the drag was a move rather than a
     // crop. Over its own panel, or anywhere else, it was the crop and the
     // photograph is already where the hand left it.
-    if (d.panel != null && d.over >= 0 && d.over !== d.panel) {
+    if (d.over >= 0 && d.over !== d.panel) {
       swapMemePanels(d.panel, d.over);
       return;
     }
@@ -4987,7 +4938,6 @@
   const memeCapGroup = document.getElementById('memeCapGroup');
   const memeCapRow = document.getElementById('memeCapRow');
   const memeCapLabel = document.getElementById('memeCapLabel');
-  const memeLogoRow = document.getElementById('memeLogoRow');
 
   function memeCapName(i) { return i === MEME_CENTRE ? 'Meme text' : `Caption ${i + 1}`; }
 
@@ -5010,12 +4960,6 @@
       memeLayoutSelect.appendChild(o);
     });
     memeLayoutSelect.addEventListener('change', (e) => setMemeLayout(e.target.value));
-  }
-  if (memeLogoRow) {
-    memeLogoRow.addEventListener('click', (e) => {
-      const b = e.target.closest('button');
-      if (b) setMemeLogoPos(b.dataset.pos);
-    });
   }
 
   function buildMemePhotos() {
@@ -5157,13 +5101,11 @@
       return g;
     };
 
-    // The three the brief names, and a drag on the canvas is free between
-    // them: the buttons are canonical positions, which is the bubble's own
-    // model. Choosing one clears the dragged offset, so a button always
-    // puts the caption exactly where it says.
+    // The three the brief names, and the WHOLE of where a caption can go.
+    // Nothing is free between them: text does not move under the pointer on
+    // this card, so a caption is always exactly where a button put it.
     seg([['top', 'Top'], ['center', 'Centre'], ['bottom', 'Bottom']],
-        memeCaps[i].y == null ? memeCaps[i].place : null,
-        (k) => setMemeCap(i, { place: k, y: null }));
+        memeCaps[i].place, (k) => setMemeCap(i, { place: k }));
     seg(MEME_BOXES.map((b) => [b.key, b.name]), memeCaps[i].box,
         (k) => setMemeCap(i, { box: k }));
   }
@@ -5171,13 +5113,6 @@
   function syncMemeControls() {
     if (memeLayoutSelect && memeLayoutSelect.value !== memeLayout) {
       memeLayoutSelect.value = memeLayout;
-    }
-    if (memeLogoRow) {
-      [...memeLogoRow.children].forEach((b) => {
-        const on = b.dataset.pos === memeLogoPos;
-        b.classList.toggle('active', on);
-        b.setAttribute('aria-pressed', String(on));
-      });
     }
     buildMemePhotos();
     buildMemeShow();
@@ -6349,7 +6284,7 @@
       grad: { ...base.grad },
       photo: null, bubbles: [null, null],
       image: null, social: null, filename: '',
-      memeLayout: 'single', memePristine: true, memeLogoPos: 'auto',
+      memeLayout: 'single', memePristine: true,
       memePanels: [null, null, null, null],
       memeCaps: memeDefaultCaps('single'),
     };
@@ -6454,7 +6389,6 @@
       social: imageState('social'),
       memeLayout,
       memePristine,
-      memeLogoPos,
       memePanels: memePanels.map(panelState),
       memeCaps: memeCaps.map((c) => ({ ...c })),
       filename: filenameInput.value,
@@ -6483,8 +6417,6 @@
     textGood = null;
     memeLayout = MEME_LAYOUTS[st.memeLayout] ? st.memeLayout : 'single';
     memePristine = st.memePristine !== false;
-    memeLogoPos = ['auto', 'bottom', 'topleft'].indexOf(st.memeLogoPos) >= 0
-      ? st.memeLogoPos : 'auto';
     for (let i = 0; i < MEME_SLOTS; i++) {
       const p = st.memePanels && st.memePanels[i];
       memePanels[i] = p && p.img ? { ...p } : null;
@@ -6493,6 +6425,10 @@
       const saved = st.memeCaps && st.memeCaps[i];
       Object.assign(memeCaps[i], c, saved ? { ...saved } : null);
     });
+    // The same invariant, however a card arrives: the centre caption wins a
+    // state that somehow carries both, because that is the one a card with
+    // no panels can still show.
+    memeExclude(MEME_CENTRE);
     memeSel = -1;
     memeDropAt = -1;
     textHeadKey = st.textHeadKey in TEXT_HEADS ? st.textHeadKey : 'serif';
@@ -6598,8 +6534,6 @@
       // suite has to be able to measure a line the way the card does rather
       // than re-implement setStyle beside it.
       measure: (text, st, size) => measureFlagged(text, null, st, size),
-      logoPos: () => memeLogoPos,
-      setLogoPos: setMemeLogoPos,
       spec: { centre: MEME_CENTRE_SPEC, panel: MEME_PANEL_SPEC,
               padX: MEME_PAD_X, padY: MEME_PAD_Y, edge: MEME_EDGE, side: MEME_SIDE,
               ink: MEME_INK, boxes: MEME_BOXES, logo: { x: MEME_LOGO_X, y: MEME_LOGO_Y } },

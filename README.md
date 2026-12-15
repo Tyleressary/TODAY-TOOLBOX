@@ -418,23 +418,24 @@ that the TODAY meme graphics are made of.
   cropping stops the moment it becomes a move, so you can drag back and
   carry on cropping if you did not mean it. Let go and the two panels trade
   places, captions and all.
-- **Two kinds of caption, and you can have both.** Each panel has its own,
-  and the card has one centred across the whole of it — the treatment four of
-  the six references use. Switch each on or off in Captions.
+- **Two kinds of caption, one at a time.** Each panel can have its own, or
+  the card can have one centred across the whole of it — the treatment four
+  of the six references use. They are alternatives, so turning one on turns
+  the other off; whatever you had typed is kept and comes back with it.
 - **The white box fits the words**, line by line, with the padding on the
   type's own advance rather than on its ink; a two-line caption gets two
   fitted strips rather than one box across the panel. Top, Centre and Bottom
-  place a caption in its panel, and the small handle beside it drags it
-  anywhere between them — never out of the panel it belongs to. The words
-  themselves are an ordinary text field: click into them, double-click to
-  pick a word, drag to select.
+  place a caption in its panel, and those three are the whole of where it
+  can go — text does not move under the pointer here, so a caption can never
+  drift out of the panel it belongs to. The words themselves are an ordinary
+  text field: click into them, double-click to pick a word, drag to select.
 - **White or yellow**, per caption, so a conversation graphic can tell its
   two speakers apart the way the published ones do.
-- **The TODAY logo gets out of the way.** It sits bottom-centre unless a
-  caption is already there, in which case it moves to the top-left corner —
-  which is what the references with a caption per panel do. Force either
-  position in Logo position; if that puts the two together the card says so
-  rather than moving your caption.
+- **The TODAY logo gets out of the way by itself.** It sits bottom-centre
+  unless a caption is already there, in which case it moves to the top-left
+  corner — which is what the references with a caption per panel do. There
+  is nothing to set: if a caption at the top then runs into that corner too,
+  the card says so rather than moving your words.
 - **Or use ↑ / ↓ on the selected panel**, which is the same swap between
   neighbours — either way the third reaction can become the first without
   re-uploading anything.

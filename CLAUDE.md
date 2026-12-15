@@ -1208,6 +1208,16 @@ so the whole team gets them, rather than in one person's browser.
   (`MEME 2 BOX H` is the one that disagrees with its own geometry, and it is
   one click away). Side by side the panels are 600 wide, so a caption of any
   length wraps in them; that is the same answer from the other direction.
+  THEY ARE ALTERNATIVES, never both at once, which `memeExclude()` enforces
+  in `setMemeCap()` and again in `setState()`. With both on they overlap --
+  a four-panel card lays the centred caption straight across Caption 1 and
+  Caption 2 -- and every reference uses one or the other. Switching one on
+  switches the other side off, which is ONE CLICK either way rather than
+  four to clear first, and nothing is discarded: `shown` has never touched a
+  block's markup, so the words of whichever side went dark are still there
+  when it comes back. `memeCapDefault()` already produced one side or the
+  other per arrangement, which is the confirmation that this is the rule the
+  card was built around.
 - THE WHITE STRIP is the FACE's own ink band and never the line's. Measured
   on `MEME`, whose centre caption runs to two lines: the ink is 693..741 and
   755..803, a pitch of 62 at leading 1.00, under white that runs 688..819
@@ -1238,21 +1248,32 @@ so the whole team gets them, rather than in one person's browser.
   measure is the panel inset by a TWELFTH of its width each side -- which is
   the card's own 100px margin on a full-width panel and the same proportion
   on a 600px one, so no per-arrangement number is written down. Top, Centre
-  and Bottom are canonical positions and a drag on the canvas is free between
-  them, the bubble's own model; a preset clears the dragged offset, and the
-  drag is clamped to the same band so a caption can never leave its panel.
+  and Bottom are the WHOLE of where a caption can go: TEXT DOES NOT MOVE
+  UNDER THE POINTER on this card, by request, so dragging is the
+  photographs' gesture alone. It shipped with a free offset a drag wrote,
+  clamped to the panel's band; that offset is gone, so a caption cannot
+  leave its panel by construction rather than by a clamp.
 - THE LOCKUP MOVES, and it has to. Four references put it bottom-centre in
   white, where the headline card already draws it (measured ink 474..721 x
   1419..1450 against `logoRect()`'s 247x34 box at y0 1417 -- the card's own
   lockup, unmoved); the two with a caption per panel, and the published Andy
   Cohen card, put it TOP-LEFT, because the bottom panel's caption is already
-  sitting where it would go. So `memeLogoSide()` derives it -- bottom unless
-  a visible caption's strip would collide -- with an Auto / Bottom / Top left
-  override. The override is OBEYED even when it collides: the card warns and
-  draws both, and the lockup is painted last so it is never what disappears.
-  Top-left is (43, 39), measured off `MEME caption 3`, whose own bottom-centre
-  lockup sits 2.5px left of the card's centre, so it carries about two pixels
-  of slop.
+  sitting where it would go. So `memeLogoSide()` DERIVES it -- bottom unless
+  a visible caption's strip would collide -- and NOTHING can override that:
+  the Auto / Bottom / Top left control it shipped with is gone, because
+  "always on the bottom unless" is only true without one. It is a collision
+  test against the lockup's own rect rather than a test of the PLACEMENT,
+  which is stricter in the one way that matters: a caption set to Bottom in
+  the FIRST panel of three is nowhere near the mark and the lockup correctly
+  stays put. Top-left is (43, 39), measured off `MEME caption 3`, whose own
+  bottom-centre lockup sits 2.5px left of the card's centre, so it carries
+  about two pixels of slop.
+  THE CORNER IT MOVES TO IS NOT AUTOMATICALLY FREE, which is why `logoHit`
+  and its warning survive the control: measured, the top-left lockup runs
+  x 43..290 and y 39..73, the template's own caption placed Top inks from
+  x 290 and just clears it, and a longer one inks from 123 and does not.
+  Advisory, never a refusal, and the lockup is painted last so it is never
+  the thing that disappears.
 - Three overrides on shared code, each INVISIBLE to every style that came
   before, which is what leaves `a14fcf56d18e9ea3` / `dadee5dc637029f2` and the
   six default exports byte-identical:
@@ -1287,18 +1308,16 @@ so the whole team gets them, rather than in one person's browser.
   double-click-to-select-a-word and no drag-select, and the caret was placed
   by hand through `caretRangeFromPoint` with the overlay standing down for
   one call. All of that is gone.
-  THE DRAG IS A GRIP instead, which is `recipe.js`'s own idiom: a 36px pill
-  in `#bubbleLayer`, in the panel's SIDE MARGIN between the panel's edge and
-  `boxLeft(b.st)` -- 100px of room on a full-width panel and 50 on a 600px
-  one, so it never covers a character. A PANEL's rect went the same way for
-  the same reason: a panel covers its own caption, so a hit target there
-  swallowed every click meant for the words. It is `pointer-events: none`
-  chrome now, and the panel is selected and panned from the CANVAS, which
-  sits BELOW the editable layer -- the editable gets its clicks first and
-  what it does not want falls through to the panel, which is the right
-  order. The cursor that says a photograph can be picked up moved to the
-  canvas with it. The cost is stated: a caption can no longer be grabbed
-  anywhere on itself.
+  It was replaced for a while by a GRIP in the panel's side margin, and then
+  that went too when text was asked to stay put: there is no handle, and
+  `syncMemeLayer()` draws nothing per caption at all. A PANEL's rect went
+  the same way for the same reason: a panel covers its own caption, so a hit
+  target there swallowed every click meant for the words. It is
+  `pointer-events: none` chrome now, and the panel is selected and panned
+  from the CANVAS, which sits BELOW the editable layer -- the editable gets
+  its clicks first and what it does not want falls through to the panel,
+  which is the right order. The cursor that says a photograph can be picked
+  up moved to the canvas with it.
   `onMemePanelDown()` blurs a caption before it calls `preventDefault()`,
   because that call stops the browser moving focus and blur is where the
   punctuation tidy-up and the quote marks run.
@@ -1386,7 +1405,9 @@ so the whole team gets them, rather than in one person's browser.
   `ctl-social` gained `data-styles="headline quote text"`, because a meme
   card's panels ARE its pictures. Bubbles were already headline-only.
   `tests/card-invariants.js` asserts fifteen groups on a HEADLINE card and
-  that count is unchanged by construction; a meme card shows eight.
+  that count is unchanged by construction; a meme card shows SEVEN --
+  Layout, Photos, Captions and Caption, over the lockup, Align and
+  Emphasis.
 
 ## Social placements
 
