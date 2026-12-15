@@ -138,6 +138,15 @@
   box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.9);
 }
 
+/* A meme caption sits on a WHITE strip over a pale card, so every one of
+   the white cues above is invisible on it: the selection, the hover ring
+   and the focus ring are all the charcoal the type is set in instead. The
+   caret and the placeholder come from --card-ink, which app.js overrides
+   on these five blocks for the same reason. */
+.edit-text.meme-cap::selection { background: rgba(54, 59, 67, 0.30); }
+.edit-text.meme-cap:hover { box-shadow: inset 0 0 0 2px rgba(54, 59, 67, 0.35); }
+.edit-text.meme-cap:focus { box-shadow: inset 0 0 0 2px rgba(54, 59, 67, 0.75); }
+
 /* Empty blocks keep a visible target, so there is always somewhere to click. */
 .edit-text:empty::before,
 .edit-text.is-blank::before {
@@ -412,35 +421,58 @@
 .meme-options { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .meme-options input[type="range"] { width: 110px; }
 .meme-cap-controls { display: flex; flex-wrap: wrap; gap: 6px; }
-/* `Caption 1` is a name, so it does not break across two lines. */
+/* `Caption 1` is a name, so it does not break across two lines -- the ROW
+   wraps between the checkboxes instead. Four panel captions plus the card's
+   own is five of them, which is more than any other Show row carries and
+   more than the 360px track holds in one line. Scoped to this group, so the
+   rows that already fit are untouched. */
 .card-tools .ctl-meme-show label { white-space: nowrap; }
+.card-tools .ctl-meme-show .toggle-row { flex-wrap: wrap; }
 
 /* The panels' and the captions' hit targets, in the same SVG layer as the
    bubbles and the inset frames: .bubble-layer is pointer-events: none, so
-   each child has to re-enable it. A panel is fixed, so the only drag inside
-   one pans the photograph; a caption's rect is both its drag handle and
-   what a writer clicks to type, which is decided on the way up. */
+   each child has to re-enable it. A panel is fixed, so a drag inside one
+   either pans the photograph or carries it to another panel, and NOTHING
+   here sits over a caption's words -- see .meme-grip. */
+/* A panel's rect is CHROME and takes no pointer: it covers its own caption,
+   so a hit target here swallowed every click meant for the words. The
+   canvas underneath carries the selection and the pan instead, which puts
+   the editable in front of it where it belongs. */
 .meme-hit {
   fill: transparent;
-  pointer-events: all;
-  cursor: grab;
+  pointer-events: none;
   stroke: transparent;
   stroke-width: 3;
   vector-effect: non-scaling-stroke;
 }
-.meme-hit.is-empty { cursor: pointer; }
-.meme-hit:hover { stroke: rgba(255, 255, 255, 0.55); }
 .meme-hit.is-sel { stroke: var(--select); }
 /* An empty panel says so on the canvas and nowhere near the export: this is
    editing feedback in the overlay, which cannot reach toDataURL. */
 .meme-hit.is-empty { stroke: rgba(54, 59, 67, 0.28); stroke-dasharray: 16 12; }
 .meme-hit.is-empty.is-sel { stroke: var(--select); }
 
-.meme-cap-hit { fill: transparent; pointer-events: all; cursor: move; }
-.meme-cap-hit.is-drag { cursor: grabbing; }
-/* While that caption is being edited its rect stands down entirely, so the
-   type selects, double-clicks and drags the way text does. */
-.meme-cap-hit.is-off { pointer-events: none; }
+/* Carrying a photograph to another panel: the one it would land in, and the
+   one it came from. The pan is frozen while this shows, so the drag has
+   visibly become a move and dragging back undoes it. */
+.meme-hit.is-target {
+  stroke: var(--select);
+  stroke-dasharray: none;
+  fill: color-mix(in srgb, var(--select) 14%, transparent);
+}
+.meme-hit.is-source { fill: rgba(255, 255, 255, 0.34); }
+
+/* THE CAPTION'S GRIP, and the whole of what the overlay puts near a
+   caption. It sits in the panel's side margin, never over a character, so
+   the editable keeps the pointer and the text cursor, the caret, the hover
+   ring, double-click-to-select and drag-select are the browser's own. */
+.meme-grip {
+  fill: var(--select);
+  opacity: 0.34;
+  pointer-events: all;
+  cursor: grab;
+}
+.meme-grip:hover { opacity: 0.75; }
+.meme-grip.is-drag { opacity: 0.95; cursor: grabbing; }
 
 /* The insertion guide: ONE rule across the measure, on the boundary a
    dragged picture would land on. The accent rather than the bubbles' white,

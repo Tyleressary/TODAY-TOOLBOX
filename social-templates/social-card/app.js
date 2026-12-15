@@ -4237,6 +4237,10 @@
     if (!rescuing && tryPlace()) { rescuing = true; render(); rescuing = false; return; }
 
     drawDragHighlight();
+    // The panel rect takes no pointer any more, so the CANVAS carries the
+    // cursor that says a photograph can be picked up.
+    const want = isMeme() ? (memePanels.some((p) => p && p.img) ? 'grab' : 'default') : '';
+    if (canvas.style.cursor !== want) canvas.style.cursor = want;
     syncEditables(l);
     syncBubbleLayer();
     // One hook, for whatever hosts this card. The Carousel Builder uses it to
@@ -4759,10 +4763,9 @@
   // the record rather than being retyped; swapping the two editables is the
   // one place that happens, which is what puts the new order into getState()
   // and so into the thumbnail, the reload and the export.
-  function moveMemePanel(i, dir) {
+  function swapMemePanels(i, j) {
     const n = memeCount();
-    const j = i + dir;
-    if (i < 0 || i >= n || j < 0 || j >= n) return false;
+    if (i === j || i < 0 || i >= n || j < 0 || j >= n) return false;
     const p = memePanels[i]; memePanels[i] = memePanels[j]; memePanels[j] = p;
     const a = memeCapEl(i);
     const b = memeCapEl(j);
@@ -4776,6 +4779,10 @@
     render();
     return true;
   }
+
+  // The arrows are the same operation between neighbours, so they go
+  // through it rather than beside it.
+  function moveMemePanel(i, dir) { return swapMemePanels(i, i + dir); }
 
   function setMemeCap(i, props) {
     if (!memeCaps[i]) return;
@@ -4802,6 +4809,24 @@
   memeGroup.setAttribute('class', 'meme-layer');
   let memeDrag = null;
 
+  // THE GRIP IS 22 WIDE and lives in the panel's SIDE MARGIN, between the
+  // panel's edge and the caption's own box -- 100px of room on a full-width
+  // panel and 50 on a 600px one, so it never covers a single character.
+  // That is the whole point of it: NOTHING of the overlay sits over a
+  // caption's words any more, so the editable gets the pointer natively and
+  // the text cursor, the hover ring, the caret, double-click-to-select and
+  // drag-select all work the way they do in any other field. It is the
+  // Recipe card's own idiom -- one grip, dragged or arrowed -- and the cost
+  // is stated: a caption can no longer be grabbed anywhere on itself.
+  const MEME_GRIP_W = 36;
+  const MEME_GRIP_H = 56;
+  function memeGripRect(b) {
+    const margin = boxLeft(b.st) - b.rect.x;
+    const w = Math.min(MEME_GRIP_W, Math.max(8, margin - 10));
+    const h = Math.min(MEME_GRIP_H, b.totalH);
+    return { x: b.rect.x + (margin - w) / 2, y: b.top + (b.totalH - h) / 2, w, h };
+  }
+
   function syncMemeLayer() {
     if (memeGroup.parentNode !== bubbleLayer) bubbleLayer.appendChild(memeGroup);
     if (!isMeme()) { memeGroup.textContent = ''; return; }
@@ -4809,19 +4834,23 @@
     const caps = ((lastLayout && lastLayout.blocks) || []).filter((b) => b.cap != null);
     const want = rects.length + caps.length;
     while (memeGroup.childNodes.length > want) memeGroup.lastChild.remove();
-    // Panels first, captions after, so a caption is always the thing a
-    // pointer over it finds.
     rects.forEach((r, i) => {
       let node = memeGroup.childNodes[i];
       if (!node) {
         node = document.createElementNS(SVGNS, 'rect');
-        node.addEventListener('pointerdown', (e) => onMemePanelDown(Number(node.dataset.i), e));
         memeGroup.appendChild(node);
       }
       node.dataset.i = String(i);
       let cls = 'meme-hit';
       if (memeSel === i) cls += ' is-sel';
       if (!memePanels[i]) cls += ' is-empty';
+      // While a photograph is being dragged towards another panel: the one
+      // it would land in, and the one it came from. Overlay only, so neither
+      // can reach the export.
+      if (memeDrag && memeDrag.over >= 0) {
+        if (memeDrag.over === i) cls += ' is-target';
+        else if (memeDrag.panel === i) cls += ' is-source';
+      }
       if (node.getAttribute('class') !== cls) node.setAttribute('class', cls);
       node.setAttribute('x', String(r.x));
       node.setAttribute('y', String(r.y));
@@ -4830,37 +4859,21 @@
     });
     caps.forEach((b, n) => {
       const at = rects.length + n;
-      // The caption BEING EDITED has no rect over it. That is what keeps
-      // ordinary text editing ordinary: with one there, a drag inside the
-      // words would move the caption instead of selecting them, and a
-      // double-click would not pick a word. One click picks the caption up
-      // (the rect places the caret and focuses it); from then on the type
-      // behaves natively until the writer clicks away.
-      if (b.el === document.activeElement) {
-        let node = memeGroup.childNodes[at];
-        if (node) node.setAttribute('class', 'meme-cap-hit is-off');
-        if (node) { node.setAttribute('width', '0'); node.setAttribute('height', '0'); }
-        if (!node) {
-          node = document.createElementNS(SVGNS, 'rect');
-          node.setAttribute('class', 'meme-cap-hit is-off');
-          memeGroup.appendChild(node);
-        }
-        node.dataset.cap = String(b.cap);
-        return;
-      }
       let node = memeGroup.childNodes[at];
       if (!node) {
         node = document.createElementNS(SVGNS, 'rect');
+        node.setAttribute('rx', '6');
         node.addEventListener('pointerdown', (e) => onMemeCapDown(Number(node.dataset.cap), e));
         memeGroup.appendChild(node);
       }
       node.dataset.cap = String(b.cap);
-      const cls = 'meme-cap-hit' + (memeDrag && memeDrag.cap === b.cap ? ' is-drag' : '');
+      const cls = 'meme-grip' + (memeDrag && memeDrag.cap === b.cap ? ' is-drag' : '');
       if (node.getAttribute('class') !== cls) node.setAttribute('class', cls);
-      node.setAttribute('x', String(boxLeft(b.st)));
-      node.setAttribute('y', String(b.top));
-      node.setAttribute('width', String(boxW(b.st)));
-      node.setAttribute('height', String(b.totalH));
+      const g = memeGripRect(b);
+      node.setAttribute('x', String(g.x));
+      node.setAttribute('y', String(g.y));
+      node.setAttribute('width', String(g.w));
+      node.setAttribute('height', String(g.h));
     });
   }
 
@@ -4868,19 +4881,17 @@
     return ((lastLayout && lastLayout.blocks) || []).find((b) => b.cap === cap) || null;
   }
 
-  // A pointer on a caption is EITHER a drag or a click into the type, and
-  // which one it was is only known on the way up: under the threshold the
-  // caret is placed where the pointer is, over it the caption has moved.
-  // One target rather than a grip, because the brief asks for the box itself
-  // to be draggable and the same box is what a writer clicks to type.
+  // The grip, and nothing else, moves a caption. There is no threshold and
+  // no click-to-place-the-caret any more: the words are not under this, so
+  // clicking them is the browser's business.
   function onMemeCapDown(cap, e) {
     const b = memeBlock(cap);
     if (!b) return;
     e.preventDefault();
     const p = clientToCanvas(e.clientX, e.clientY);
-    memeDrag = { cap, startY: p.y, top0: b.top, moved: false,
-                 clientX: e.clientX, clientY: e.clientY, id: e.pointerId };
+    memeDrag = { cap, startY: p.y, top0: b.top, over: -1 };
     e.target.setPointerCapture(e.pointerId);
+    syncMemeLayer();
   }
 
   function onMemeCapMove(e) {
@@ -4888,41 +4899,15 @@
     const b = memeBlock(memeDrag.cap);
     if (!b) return;
     const p = clientToCanvas(e.clientX, e.clientY);
-    const dy = p.y - memeDrag.startY;
-    if (!memeDrag.moved && Math.abs(e.clientY - memeDrag.clientY) < 3
-        && Math.abs(e.clientX - memeDrag.clientX) < 3) return;
-    memeDrag.moved = true;
     const r = b.rect;
     // Clamped to the panel's own safe band, so a caption can never leave the
     // panel it belongs to however far the hand goes.
     const lo = r.y + MEME_EDGE;
     const hi = r.y + r.h - MEME_EDGE - b.totalH;
-    const top = clamp(memeDrag.top0 + dy, Math.min(lo, hi), Math.max(lo, hi));
+    const top = clamp(memeDrag.top0 + (p.y - memeDrag.startY),
+                      Math.min(lo, hi), Math.max(lo, hi));
     memeCaps[memeDrag.cap].y = (top - r.y) / r.h;
     render();
-  }
-
-  function onMemeCapUp(e) {
-    if (!memeDrag) return;
-    const d = memeDrag;
-    memeDrag = null;
-    if (d.moved) { syncMemeLayer(); return; }
-    // A click, not a drag: put the caret where the pointer is. The overlay
-    // has to stand down for one call, or the rect that caught the pointer
-    // would be what the hit test finds.
-    const b = memeBlock(d.cap);
-    if (!b || !b.el) return;
-    const prev = bubbleLayer.style.pointerEvents;
-    bubbleLayer.style.pointerEvents = 'none';
-    const range = document.caretRangeFromPoint
-      ? document.caretRangeFromPoint(e.clientX, e.clientY) : null;
-    bubbleLayer.style.pointerEvents = prev;
-    b.el.focus();
-    if (range && b.el.contains(range.startContainer)) {
-      const sel = window.getSelection();
-      sel.removeAllRanges();
-      sel.addRange(range);
-    }
   }
 
   // A drag inside a panel pans the photograph in it -- the panel itself is
@@ -4933,18 +4918,33 @@
     selectMemePanel(i);
     const p = memePanels[i];
     if (!p || !p.img) return;
+    // preventDefault() below stops the browser moving focus, so a caption
+    // being edited would never blur -- and blur is where the punctuation
+    // tidy-up and the quote marks run. Let it go first.
+    if (MEME_EDIT.indexOf(document.activeElement) >= 0) document.activeElement.blur();
     e.preventDefault();
     const c = clientToCanvas(e.clientX, e.clientY);
-    memeDrag = { panel: i, startX: c.x, startY: c.y, panX: p.panX, panY: p.panY };
+    memeDrag = { panel: i, startX: c.x, startY: c.y, panX: p.panX, panY: p.panY, over: -1 };
     e.target.setPointerCapture(e.pointerId);
   }
 
+  // ONE drag, two meanings, and WHERE IT IS RELEASED decides which. Inside
+  // its own panel it pans the photograph, which is the crop. Over a
+  // DIFFERENT panel the pan FREEZES and that panel lights up: the gesture
+  // has visibly become a move, and dragging back into the original panel
+  // resumes the pan from where it stopped, so a pan that wanders cannot
+  // quietly keep panning and nothing is decided until the hand lets go.
   function onMemePanelMove(e) {
     if (!memeDrag || memeDrag.panel == null) return;
     const p = memePanels[memeDrag.panel];
-    const r = memeRects()[memeDrag.panel];
+    const rects = memeRects();
+    const r = rects[memeDrag.panel];
     if (!p || !r) return;
     const c = clientToCanvas(e.clientX, e.clientY);
+    const at = memePanelAt(c.x, c.y);
+    const over = (at >= 0 && at !== memeDrag.panel) ? at : -1;
+    if (over !== memeDrag.over) { memeDrag.over = over; syncMemeLayer(); }
+    if (over >= 0) return;      // frozen: this is a move now, not a crop
     panBy(p, { minX: r.x, maxX: r.x + r.w, minY: r.y, maxY: r.y + r.h },
           c.x - memeDrag.startX, c.y - memeDrag.startY, memeDrag.panX, memeDrag.panY);
     render();
@@ -4955,17 +4955,25 @@
     if (memeDrag.panel != null) onMemePanelMove(e);
     else onMemeCapMove(e);
   });
-  document.addEventListener('pointerup', (e) => {
+  document.addEventListener('pointerup', () => {
     if (!memeDrag) return;
-    if (memeDrag.panel != null) { memeDrag = null; return; }
-    onMemeCapUp(e);
+    const d = memeDrag;
+    memeDrag = null;
+    // Released over a DIFFERENT panel, the drag was a move rather than a
+    // crop. Over its own panel, or anywhere else, it was the crop and the
+    // photograph is already where the hand left it.
+    if (d.panel != null && d.over >= 0 && d.over !== d.panel) {
+      swapMemePanels(d.panel, d.over);
+      return;
+    }
+    render();
   });
 
   // Clicking away from the card's own chrome drops the panel selection, the
   // way it drops a bubble's and an inset image's.
   document.addEventListener('pointerdown', (e) => {
     if (!isMeme() || memeSel < 0 || memeDrag) return;
-    if (e.target.closest && (e.target.closest('.meme-hit')
+    if (e.target.closest && (e.target.closest('.card-stage')
         || e.target.closest('.meme-panel-group'))) return;
     selectMemePanel(-1);
   });
@@ -5393,6 +5401,18 @@
     stage.style.setProperty('--card-ink-dim', dim(ink));
     EDIT.eyebrow.style.setProperty('--card-ink', eyebrowResolved());
     EDIT.eyebrow.style.setProperty('--card-ink-dim', dim(eyebrowResolved()));
+    // A meme caption is charcoal on its own white or yellow strip, never the
+    // card's ink -- which a meme card leaves at White. Without this the
+    // caret, the placeholder and the selection are all white on white, and
+    // the writer has nothing at all to show where they are typing. The
+    // caret is the one thing they can see of the overlay, so it follows the
+    // colour the canvas ACTUALLY fills, per block, exactly as the eyebrow's
+    // does.
+    MEME_EDIT.forEach((el) => {
+      if (!el) return;
+      el.style.setProperty('--card-ink', MEME_INK);
+      el.style.setProperty('--card-ink-dim', dim(MEME_INK));
+    });
   }
 
   // Relative luminance and the WCAG ratio, on the sRGB values actually drawn.
@@ -5937,6 +5957,18 @@
   }
 
   canvas.addEventListener('pointerdown', (e) => {
+    // A MEME PANEL IS SELECTED AND PANNED FROM THE CANVAS, which sits BELOW
+    // the editable layer. Its own rect in the overlay is chrome and takes no
+    // pointer: a panel covers its caption, so a hit target there swallowed
+    // every click meant for the words -- the caption could not be reached at
+    // all. Here the editable gets its clicks first and whatever it does not
+    // want falls through to the panel, which is the right order.
+    if (isMeme()) {
+      const c = clientToCanvas(e.clientX, e.clientY);
+      const at = memePanelAt(c.x, c.y);
+      if (at >= 0) onMemePanelDown(at, e);
+      return;
+    }
     if (!photo || !photo.img) return;
     const { x, y } = clientToCanvas(e.clientX, e.clientY);
     dragState = { startX: x, startY: y, startPanX: photo.panX, startPanY: photo.panY };
@@ -5970,7 +6002,22 @@
     return -1;
   }
 
-  canvas.addEventListener('dragover', (e) => {
+  // A FILE DROPPED ON THE CARD IS HANDLED ON THE STAGE, not on the canvas,
+  // and that is a bug fix rather than tidying. The overlay's rects --
+  // the meme panels, an inset image's frame, a bubble, a checkbox -- sit
+  // ABOVE the canvas and are not descendants of it, so a dragover over any
+  // of them never reached a listener bound to the canvas. Nothing called
+  // preventDefault(), so the browser handled the drop itself and NAVIGATED
+  // THE PAGE TO THE IMAGE, taking the workspace and every unsaved card with
+  // it -- the exact trap the Food engine already records. Measured before
+  // the move: over a meme panel and over a headline card's inset frame the
+  // event came back defaultPrevented === false.
+  //
+  // The stage contains the canvas, the editable layer and the overlay, so
+  // the event reaches this handler wherever over the card it lands and
+  // whatever is drawn on top. clientToCanvas() works from any client
+  // coordinate, so the per-panel targeting is unchanged.
+  stage.addEventListener('dragover', (e) => {
     e.preventDefault(); e.dataTransfer.dropEffect = 'copy';
     let changed = !fileDragOver;
     fileDragOver = true;
@@ -5983,11 +6030,16 @@
     // pointer actually crosses from one panel to another.
     if (changed) render();
   });
-  canvas.addEventListener('dragleave', () => {
+  // On the stage this also fires when the pointer crosses between the
+  // stage's OWN children -- the canvas to the overlay and back -- which
+  // would blink the highlight off and on. Only a pointer that has really
+  // left the card counts.
+  stage.addEventListener('dragleave', (e) => {
     if (!fileDragOver) return;
+    if (e.relatedTarget && stage.contains(e.relatedTarget)) return;
     fileDragOver = false; memeDropAt = -1; render();
   });
-  canvas.addEventListener('drop', (e) => {
+  stage.addEventListener('drop', (e) => {
     e.preventDefault();
     fileDragOver = false;
     const file = e.dataTransfer.files && e.dataTransfer.files[0];
@@ -6538,6 +6590,7 @@
       setPanelImage: setMemePanelImage,
       removePanel: removeMemePanel,
       movePanel: moveMemePanel,
+      swapPanels: swapMemePanels,
       select: selectMemePanel,
       selected: () => memeSel,
       setCap: setMemeCap,

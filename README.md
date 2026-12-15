@@ -408,19 +408,26 @@ that the TODAY meme graphics are made of.
 - **Panels are equal divisions of the card**, edge to edge, with no gutters
   and no border — which is what the Figma references are, measured.
 - **A photograph per panel.** Click a panel's slot in the toolbar or drop a
-  file straight onto the panel on the card; the one it would land in is
+  file straight onto the panel you want it in; the one it would land in is
   highlighted. Drag inside a panel to reposition the picture, Zoom to crop
   it, Reset to undo the crop. A photograph is held inside its own panel by
-  the arithmetic rather than by a rule, so it can never be dragged into its
+  the arithmetic rather than by a rule, so it can never be panned into its
   neighbour.
+- **Drag a photo to another panel to move it there.** Carry it across and
+  the panel you are over lights up while the one you took it from dims — the
+  cropping stops the moment it becomes a move, so you can drag back and
+  carry on cropping if you did not mean it. Let go and the two panels trade
+  places, captions and all.
 - **Two kinds of caption, and you can have both.** Each panel has its own,
   and the card has one centred across the whole of it — the treatment four of
   the six references use. Switch each on or off in Captions.
 - **The white box fits the words**, line by line, with the padding on the
   type's own advance rather than on its ink; a two-line caption gets two
   fitted strips rather than one box across the panel. Top, Centre and Bottom
-  place a caption in its panel, and you can drag it anywhere between them —
-  never out of the panel it belongs to.
+  place a caption in its panel, and the small handle beside it drags it
+  anywhere between them — never out of the panel it belongs to. The words
+  themselves are an ordinary text field: click into them, double-click to
+  pick a word, drag to select.
 - **White or yellow**, per caption, so a conversation graphic can tell its
   two speakers apart the way the published ones do.
 - **The TODAY logo gets out of the way.** It sits bottom-centre unless a
@@ -428,9 +435,9 @@ that the TODAY meme graphics are made of.
   which is what the references with a caption per panel do. Force either
   position in Logo position; if that puts the two together the card says so
   rather than moving your caption.
-- **Reorder a panel and its caption travel together** (↑ / ↓ on the selected
-  panel), so the third reaction can become the first without re-uploading
-  anything.
+- **Or use ↑ / ↓ on the selected panel**, which is the same swap between
+  neighbours — either way the third reaction can become the first without
+  re-uploading anything.
 - **Nothing is discarded by a layout change.** Going from four panels to one
   and back brings every photograph and caption with it.
 - **Captions are never truncated.** They are set at the approved size, step

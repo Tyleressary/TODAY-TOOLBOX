@@ -81,16 +81,11 @@ const LAYOUTS = {
     const box = await page.locator('#canvas').boundingBox();
     return { x: box.x + (cx / 1200) * box.width, y: box.y + (cy / 1500) * box.height };
   };
-  // Click a caption the way a writer does: on the card, on its own strip.
+  // Click a caption the way a writer does. Nothing of the overlay sits over
+  // a caption's words any more, so this is an ORDINARY click on the
+  // editable -- which is the whole point of the change this suite guards.
   const clickCap = async (cap) => {
-    const p = await page.evaluate((c) => {
-      const b = window.__card.layout().blocks.find((x) => x.cap === c);
-      // An empty caption draws no strip but still holds its place, so the
-      // block's own box is what a writer clicks either way.
-      return b ? { x: b.st.centreX, y: b.top + b.totalH / 2 } : null;
-    }, cap);
-    const at = await canvasAt(p.x, p.y);
-    await page.mouse.click(at.x, at.y);
+    await page.click(cap === 4 ? '#edMemeCentre' : `#edMeme${cap}`);
     await settle();
   };
 
@@ -352,9 +347,11 @@ const LAYOUTS = {
     return { top: b.top, rect: b.rect, totalH: b.totalH, st: { centreX: b.st.centreX } };
   });
   {
-    const from = await canvasAt(capBefore.st.centreX, capBefore.top + capBefore.totalH / 2);
+    // By the GRIP, which is the only thing that moves a caption now: the
+    // words themselves belong to the browser.
+    const g = await page.locator('.meme-grip[data-cap="1"]').boundingBox();
     const to = await canvasAt(capBefore.st.centreX, capBefore.rect.y - 400);
-    await page.mouse.move(from.x, from.y);
+    await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2);
     await page.mouse.down();
     await page.mouse.move(to.x, to.y, { steps: 8 });
     await page.mouse.up();
@@ -364,7 +361,7 @@ const LAYOUTS = {
     const b = window.__card.layout().blocks.find((x) => x.cap === 1);
     return { top: b.top, rect: b.rect, totalH: b.totalH };
   });
-  ok(capAfter.top < capBefore.top, `dragging a caption moves it -> ${capAfter.top.toFixed(1)}`);
+  ok(capAfter.top < capBefore.top, `the grip moves a caption -> ${capAfter.top.toFixed(1)}`);
   ok(near(capAfter.top, capAfter.rect.y + 20, 0.5),
      `and it stops on its panel's own margin rather than leaving the panel -> `
      + `${(capAfter.top - capAfter.rect.y).toFixed(1)}px from the top`);
@@ -396,6 +393,136 @@ const LAYOUTS = {
      `a caption can take the published card's yellow -> rgb(${swatch.join(',')})`);
   await page.evaluate(() => window.__card.meme.setCap(1, { box: 'white' }));
   await settle();
+
+  /* ---------- 7d. the caption is a text field, not a drag target ------- */
+
+  await toMeme();
+  await setLayout('threeH');
+  await settle();
+  const reach = await page.evaluate(() => {
+    const b = window.__card.layout().blocks.find((x) => x.cap === 0);
+    const box = document.getElementById('canvas').getBoundingClientRect();
+    const x = box.left + (b.st.centreX / 1200) * box.width;
+    const y = box.top + ((b.top + b.totalH / 2) / 1500) * box.height;
+    const el = document.elementFromPoint(x, y);
+    return { id: el && el.id, cursor: el && getComputedStyle(el).cursor,
+             caret: getComputedStyle(document.getElementById('edMeme0')).caretColor };
+  });
+  ok(reach.id === 'edMeme0',
+     `the pointer over a caption's words finds the EDITABLE -> ${reach.id}`);
+  ok(reach.cursor === 'text', `and the cursor says so -> ${reach.cursor}`);
+  // The fault this was written for: --card-ink is the CARD's ink, which a
+  // meme card leaves at White, so the caret was white on a white strip and
+  // there was nothing at all to show where the typing would go.
+  ok(reach.caret === 'rgb(54, 59, 67)',
+     `and the caret is the charcoal the caption is DRAWN in, not the card's `
+     + `white -> ${reach.caret}`);
+  await page.dblclick('#edMeme0');
+  await settle();
+  const word = await page.evaluate(() => String(window.getSelection()));
+  ok(word.trim().length > 0 && !word.trim().includes(' '),
+     `double-click inside a caption selects a word -> "${word}"`);
+
+  /* ---------- 7e. a file dropped on the card is never the browser's ----- */
+
+  // The overlay's rects sit ABOVE the canvas and are not descendants of it,
+  // so a listener bound to the canvas never saw a dragover over one.
+  // Nothing called preventDefault(), and the browser then navigated the page
+  // to the image, taking the workspace and every unsaved card with it.
+  // Measured at the time: false over a meme panel AND over a headline
+  // card's inset frame. This is the regression that must never come back.
+  const dragAt = (cx, cy) => page.evaluate(([x0, y0]) => {
+    const box = document.getElementById('canvas').getBoundingClientRect();
+    const x = box.left + (x0 / 1200) * box.width;
+    const y = box.top + (y0 / 1500) * box.height;
+    const el = document.elementFromPoint(x, y);
+    const ev = new DragEvent('dragover',
+      { bubbles: true, cancelable: true, clientX: x, clientY: y, dataTransfer: new DataTransfer() });
+    el.dispatchEvent(ev);
+    return { on: el.id || el.getAttribute('class') || el.tagName, prevented: ev.defaultPrevented };
+  }, [cx, cy]);
+
+  const overPanel = await dragAt(600, 200);
+  const overCap = await dragAt(600, 455);
+  ok(overPanel.prevented && overCap.prevented,
+     `meme: a file dragged over a panel and over a caption is the card's -> `
+     + `${JSON.stringify([overPanel, overCap])}`);
+
+  await page.evaluate(() => window.__card.setState(window.__card.blankDoc('headline')));
+  await page.waitForTimeout(500);
+  await page.setInputFiles('#imageFile', {
+    name: 'support.png', mimeType: 'image/png', buffer: Buffer.from(PNG, 'base64') });
+  await page.waitForTimeout(700);
+  const overInset = await page.evaluate(() => {
+    const st = window.__card.getState().image;
+    const box = document.getElementById('canvas').getBoundingClientRect();
+    const x = box.left + ((st.x + st.w / 2) / 1200) * box.width;
+    const y = box.top + ((st.y + st.h / 2) / 1500) * box.height;
+    const el = document.elementFromPoint(x, y);
+    const ev = new DragEvent('dragover',
+      { bubbles: true, cancelable: true, clientX: x, clientY: y, dataTransfer: new DataTransfer() });
+    el.dispatchEvent(ev);
+    return { on: el.getAttribute('class'), prevented: ev.defaultPrevented };
+  });
+  ok(overInset.prevented,
+     `headline: and over the inset image's own frame -> ${JSON.stringify(overInset)}`);
+
+  /* ---------- 7f. dragging a photograph to another panel --------------- */
+
+  await toMeme();
+  await setLayout('threeH');
+  await settle();
+  await upload(0, 40, 40, '#ff0000');
+  await clickCap(0);
+  await page.keyboard.press('Control+A');
+  await page.keyboard.insertText('FIRST');
+  await settle();
+
+  // Inside its OWN panel the drag is the crop and moves nothing.
+  {
+    const a = await canvasAt(600, 250);
+    await page.mouse.move(a.x, a.y);
+    await page.mouse.down();
+    await page.mouse.move(a.x + 60, a.y + 20, { steps: 5 });
+    await page.mouse.up();
+    await settle();
+  }
+  const kept0 = await page.evaluate(() => ({
+    still0: !!window.__card.meme.panels[0],
+    cap0: document.getElementById('edMeme0').textContent,
+  }));
+  ok(kept0.still0 && kept0.cap0 === 'FIRST',
+     `a drag released inside its own panel is the crop and moves nothing -> `
+     + `${JSON.stringify(kept0)}`);
+
+  // Across into another panel: the pan freezes and both panels say so.
+  {
+    const a = await canvasAt(600, 250);
+    const b2 = await canvasAt(600, 1250);
+    await page.mouse.move(a.x, a.y);
+    await page.mouse.down();
+    await page.mouse.move(b2.x, b2.y, { steps: 10 });
+    const armed = await page.evaluate(() => ({
+      target: !!document.querySelector('.meme-hit.is-target'),
+      source: !!document.querySelector('.meme-hit.is-source'),
+    }));
+    ok(armed.target && armed.source,
+       `over another panel the drag becomes a move and both panels say so -> `
+       + `${JSON.stringify(armed)}`);
+    await page.mouse.move(a.x + 40, a.y, { steps: 6 });
+    const back = await page.evaluate(() => !!document.querySelector('.meme-hit.is-target'));
+    ok(!back, 'and dragging back into its own panel takes the move off again');
+    await page.mouse.move(b2.x, b2.y, { steps: 8 });
+    await page.mouse.up();
+    await settle();
+  }
+  const traded = await page.evaluate(() => ({
+    photo0: !!window.__card.meme.panels[0],
+    photo2: !!window.__card.meme.panels[2],
+    caps: [0, 1, 2].map((i) => document.getElementById(`edMeme${i}`).textContent),
+  }));
+  ok(!traded.photo0 && traded.photo2 && traded.caps[2] === 'FIRST',
+     `the two panels trade places, caption and all -> ${JSON.stringify(traded)}`);
 
   /* ---------- 8. reorder moves the photograph and its caption together --- */
 

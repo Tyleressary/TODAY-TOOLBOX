@@ -214,7 +214,18 @@ BASE=http://localhost:9000 node tests/card-delete.js
   stays filled, a caption drags and stops on its panel's margin, a preset
   puts it back exactly, the yellow box is the published card's yellow,
   reordering carries a panel's photograph and its caption together, and
-  4 → 1 → 4 brings the fourth panel's work back. Finally the round trip is
+  4 → 1 → 4 brings the fourth panel's work back. Then the editing surface
+  itself, which is where this card went wrong first: the pointer over a
+  caption's words finds the EDITABLE and not an overlay rect, the cursor is
+  `text`, the caret is the charcoal the caption is drawn in rather than the
+  card's white, and a double-click picks a word. A synthetic file `dragover`
+  is `defaultPrevented` over a meme panel, over a caption AND over a
+  headline card's inset frame — the overlay used to swallow it, nothing
+  called `preventDefault()`, and the browser navigated the page to the
+  image. And the photograph drag: released inside its own panel it is the
+  crop and moves nothing; carried into another panel both panels say so and
+  the pan freezes; dragging back takes it off again; letting go trades the
+  two panels over, caption and all. Finally the round trip is
   pixel-identical, the export is the card on screen, the toolbar shows the
   Meme panel's five groups and none of the controls a meme card has no use
   for, and a photograph arrives through the real file input.

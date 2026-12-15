@@ -1278,15 +1278,53 @@ so the whole team gets them, rather than in one person's browser.
   construction rather than by a check that could be forgotten. Crop is that
   pan plus the zoom, which is what the Cover card calls cropping too, and
   Reset is the undo for it.
-- THE CAPTION BEING EDITED STANDS ITS DRAG RECT DOWN. The caption's hit
-  target in `#bubbleLayer` is both its drag handle and what a writer clicks to
-  type, and which one a pointer meant is only known on the way up -- under
-  the threshold the caret is placed where the pointer is, over it the caption
-  has moved. With the rect left in place while the caption has focus, a drag
-  inside the words would move the caption instead of selecting them and a
-  double-click would not pick a word, so the rect is removed for exactly that
-  one block. The overlay stands down for one call while `caretRangeFromPoint`
-  runs, or the rect that caught the pointer would be what the hit test finds.
+- NOTHING OF THE OVERLAY SITS OVER A CAPTION'S WORDS, and that is the one
+  rule the caption's editing rests on. It shipped the other way -- a hit rect
+  across the whole block, both its drag handle and what a writer clicked to
+  type, told apart by a threshold on the way up -- and measured, that rect
+  was what the pointer found, never the editable. So there was no
+  `cursor: text` (it computed to `move`), no hover ring, no
+  double-click-to-select-a-word and no drag-select, and the caret was placed
+  by hand through `caretRangeFromPoint` with the overlay standing down for
+  one call. All of that is gone.
+  THE DRAG IS A GRIP instead, which is `recipe.js`'s own idiom: a 36px pill
+  in `#bubbleLayer`, in the panel's SIDE MARGIN between the panel's edge and
+  `boxLeft(b.st)` -- 100px of room on a full-width panel and 50 on a 600px
+  one, so it never covers a character. A PANEL's rect went the same way for
+  the same reason: a panel covers its own caption, so a hit target there
+  swallowed every click meant for the words. It is `pointer-events: none`
+  chrome now, and the panel is selected and panned from the CANVAS, which
+  sits BELOW the editable layer -- the editable gets its clicks first and
+  what it does not want falls through to the panel, which is the right
+  order. The cursor that says a photograph can be picked up moved to the
+  canvas with it. The cost is stated: a caption can no longer be grabbed
+  anywhere on itself.
+  `onMemePanelDown()` blurs a caption before it calls `preventDefault()`,
+  because that call stops the browser moving focus and blur is where the
+  punctuation tidy-up and the quote marks run.
+- THE CARET IS THE CAPTION'S OWN INK, not the card's. `--card-ink` is the
+  CARD's colour, which a meme card leaves at White, while a caption is drawn
+  in `MEME_INK` charcoal on a white strip -- so the caret, the placeholder,
+  the selection and the hover and focus rings were all white on white and
+  the writer had nothing at all to show where they were typing. Measured:
+  `caret-color` computed to `rgb(255,255,255)`. `syncInkVars()` overrides
+  both variables on the five caption blocks, exactly as it already does on
+  the eyebrow, and the `meme-cap` class carries dark rings and a dark
+  selection in place of the white ones.
+- A FILE DROPPED ON THE CARD IS HANDLED ON THE STAGE, never on the canvas,
+  and that is a bug fix rather than tidying. The overlay's rects -- the meme
+  panels, an inset image's frame, a bubble, a checkbox -- sit ABOVE the
+  canvas and are NOT descendants of it, so a `dragover` over any of them
+  never reached a listener bound to the canvas. Nothing called
+  `preventDefault()`, so the browser handled the drop itself and NAVIGATED
+  THE PAGE TO THE IMAGE, taking the workspace and every unsaved card with
+  it -- the exact trap the Food engine already records. Measured before the
+  move: `defaultPrevented === false` over a meme panel AND over a headline
+  card's inset frame, so the meme card made a PRE-EXISTING fault total
+  rather than inventing one. `#stage` contains the canvas, the editable
+  layer and the overlay, so the event arrives whatever is drawn on top;
+  `dragleave` needs a `relatedTarget` guard there, because it also fires
+  when the pointer crosses between the stage's own children.
 - A caption is the BODY's rich block, not the headline's: it carries
   `data-paras`, wraps itself, and its tracking is 0 with a null `wordSpace`
   so CSS and the canvas break the same string the same way. That is what
@@ -1329,7 +1367,18 @@ so the whole team gets them, rather than in one person's browser.
   photograph and its caption together -- by swapping the records and the two
   editables' `innerHTML`, the one place either moves, which is what puts the
   new order into `getState()` and so into the thumbnail, the reload and the
-  export.
+  export. `swapMemePanels(i, j)` is that place and `moveMemePanel(i, dir)`
+  is one line calling it, so the arrows and the drag cannot drift apart.
+- ONE DRAG, TWO MEANINGS, and WHERE IT IS RELEASED decides which. Inside its
+  own panel it pans the photograph, which is the crop; over a DIFFERENT
+  panel the pan FREEZES and both panels say so -- the target outlined in
+  `--select`, the source dimmed -- so the gesture has visibly become a move
+  and dragging back into the original panel resumes the pan from where it
+  stopped. Nothing is decided until the hand lets go, which is what makes a
+  wandering pan recoverable without an undo. On release the two panels TRADE
+  PLACES rather than the list shifting: with four panels at most, a swap is
+  what a writer predicts and it is identical to the arrows between
+  neighbours. An empty panel is a legal target.
 - A meme card shows only the shared controls that belong to it: the
   White/Black lockup, Align (which is the captions' alignment) and the
   Emphasis pair. The background image, the scrim and its two sliders, Place,
