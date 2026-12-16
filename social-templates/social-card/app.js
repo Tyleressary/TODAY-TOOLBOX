@@ -89,7 +89,16 @@
 
   // Automatic editorial line breaking; off reverts to plain greedy wrapping.
   let typeset = true;
-  function alignLeft() { return align.h === 'left'; }
+  // A MEME CARD IS CENTRED AND HAS NO SAY IN IT. Every reference centres its
+  // captions in their panel, and a strip is fitted to the line's own advance,
+  // so Left was a setting with one right answer -- the control is gone and
+  // the guard is here, in the one predicate the canvas's drawLines(),
+  // textBoxes() and memeStripRects() and the overlay's textAlign all read, so
+  // the two engines cannot disagree and a card that arrives carrying 'left'
+  // needs no migration. align.h stays in the card's state; a meme card simply
+  // does not read it. For every other style the expression is the one it
+  // replaced, which is what leaves the recorded hashes where they are.
+  function alignLeft() { return !isMeme() && align.h === 'left'; }
   function placeLimit() { return align.v === 'original' ? TOP_LIMIT : SAFE_TOP; }
 
   // Three independent typographic controls per style:

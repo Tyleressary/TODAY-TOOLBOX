@@ -424,7 +424,9 @@ that the TODAY meme graphics are made of.
   the other off; whatever you had typed is kept and comes back with it.
 - **The white box fits the words**, line by line, with the padding on the
   type's own advance rather than on its ink; a two-line caption gets two
-  fitted strips rather than one box across the panel. Top, Centre and Bottom
+  fitted strips rather than one box across the panel. Captions are always
+  centred in their panel — there is no alignment to set, because a fitted
+  strip is centred in every one of the references. Top, Centre and Bottom
   place a caption in its panel, and those three are the whole of where it
   can go — text does not move under the pointer here, so a caption can never
   drift out of the panel it belongs to. The words themselves are an ordinary

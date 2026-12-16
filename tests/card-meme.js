@@ -694,9 +694,11 @@ const LAYOUTS = {
       place: live('.ctl-place'),
       font: live('.ctl-font'),
       text: live('.ctl-text'),
+      // and not Align: a caption is centred on its panel, so Left was a
+      // setting with one right answer.
+      align: live('.ctl-align'),
       // shared and kept
       lockup: live('.ctl-logo'),
-      align: live('.ctl-align'),
       emphasis: live('.ctl-emphasis'),
       boxes: [...document.querySelectorAll('#memeCapRow .segmented')].length,
       options: [...document.querySelectorAll('#memeLayoutSelect option')].map((o) => o.value),
@@ -707,13 +709,52 @@ const LAYOUTS = {
      + `control -> ${JSON.stringify(bar).slice(0, 140)}`);
   ok(/meme/i.test(bar.title), `and the toolbar is named for it -> "${bar.title}"`);
   ok(!bar.support && !bar.social && !bar.image && !bar.gradient && !bar.place
-     && !bar.font && !bar.text,
-     'the background image, the inset pictures, the scrim, Place, Font and Text colour are not on a meme card');
-  ok(bar.lockup && bar.align && bar.emphasis,
-     'the lockup, Align and Emphasis are shared and stay');
+     && !bar.font && !bar.text && !bar.align,
+     'the background image, the inset pictures, the scrim, Place, Font, Text '
+     + 'colour and Align are not on a meme card');
+  ok(bar.lockup && bar.emphasis,
+     'the lockup and Emphasis are shared and stay');
   ok(bar.boxes === 2, `the caption carries Placement and Box colour -> ${bar.boxes} segmented controls`);
   ok(bar.options.join(',') === 'single,twoV,twoH,threeH,fourGrid,textOnly',
      `six arrangements in the selector -> ${bar.options.join(',')}`);
+
+  /* ---------- 12b. there is no alignment left to get wrong ---------- */
+
+  // Measured on a TWO-PANEL card, where a panel's centre axis is not the
+  // card's: a caption centres on the panel it is in, and asking for Left
+  // changes nothing on the canvas or in the overlay, because alignLeft() is
+  // the one predicate both of them read.
+  await setLayout('twoV');
+  await page.evaluate(() => {
+    window.__card.meme.setCap(0, { shown: true, place: 'bottom' });
+    const el = document.getElementById('edMeme0');
+    el.textContent = 'Caption one';
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await settle();
+  const readCentre = () => page.evaluate(() => {
+    const b = window.__card.layout().blocks.find((x) => x.cap === 0);
+    const st = b.strips[0];
+    return { mid: st.x + st.w / 2, panel: b.rect.x + b.rect.w / 2,
+             css: getComputedStyle(document.getElementById('edMeme0')).textAlign };
+  });
+  const alignBefore = await readCentre();
+  await page.evaluate(() => window.__card.setAlign('left'));
+  await settle();
+  const alignAfter = await readCentre();
+  ok(near(alignAfter.mid, alignAfter.panel, 0.6),
+     `a caption's strip is centred on its own panel -> ${alignAfter.mid.toFixed(1)} `
+     + `against the panel's ${alignAfter.panel.toFixed(1)}`);
+  ok(near(alignAfter.mid, alignBefore.mid, 0.01),
+     `and asking for Left moves it not at all -> ${alignBefore.mid.toFixed(2)} `
+     + `then ${alignAfter.mid.toFixed(2)}`);
+  ok(alignBefore.css === 'center' && alignAfter.css === 'center',
+     `the overlay agrees, so the caret stays on the glyphs -> ${alignAfter.css}`);
+  await page.evaluate(() => {
+    window.__card.setAlign('center');
+    window.__card.meme.setCap(0, { shown: false });
+  });
+  await settle();
 
   /* ---------- 13. the real file input ---------- */
 

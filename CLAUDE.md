@@ -1399,15 +1399,31 @@ so the whole team gets them, rather than in one person's browser.
   what a writer predicts and it is identical to the arrows between
   neighbours. An empty panel is a legal target.
 - A meme card shows only the shared controls that belong to it: the
-  White/Black lockup, Align (which is the captions' alignment) and the
-  Emphasis pair. The background image, the scrim and its two sliders, Place,
-  Font, Text colour and BOTH inset pictures are off -- `ctl-support` and
-  `ctl-social` gained `data-styles="headline quote text"`, because a meme
-  card's panels ARE its pictures. Bubbles were already headline-only.
+  White/Black lockup and the Emphasis pair. The background image, the scrim
+  and its two sliders, Place, Font, Text colour and BOTH inset pictures are
+  off -- `ctl-support` and `ctl-social` gained
+  `data-styles="headline quote text"`, because a meme card's panels ARE its
+  pictures. Bubbles were already headline-only.
   `tests/card-invariants.js` asserts fifteen groups on a HEADLINE card and
-  that count is unchanged by construction; a meme card shows SEVEN --
-  Layout, Photos, Captions and Caption, over the lockup, Align and
-  Emphasis.
+  that count is unchanged by construction; a meme card shows SIX --
+  Layout, Photos, Captions and Caption, over the lockup and Emphasis.
+- ALIGN IS GONE FROM THIS CARD and the centring is the style's own. Every
+  reference centres its captions on their panel, and a strip is fitted to
+  the line's own advance rather than stretched across the panel, so Left
+  was a setting with one right answer -- a control that could only make the
+  card wrong. `ctl-align` therefore took the same
+  `data-styles="headline quote text"` the inset pictures carry, and the
+  rule lives in `alignLeft()`, which gained `!isMeme() &&` -- the ONE
+  predicate the canvas's `drawLines()`, `textBoxes()` and
+  `memeStripRects()` and the overlay's `textAlign` all read, so the two
+  engines cannot disagree and there is no second place to keep in step.
+  Guarding the READER rather than writing `align.h` is what means a card
+  arriving with `left` needs no migration; `align.h` stays in `getState()`
+  because it is shared state and a meme card simply does not read it. For
+  every other style the expression is the one it replaced, which is what
+  leaves the recorded hashes byte-identical. The toolbar is no shorter for
+  it: Logo (span 9) and Emphasis (span 7) already shared one row with
+  Align's 8 making exactly 24.
 
 ## Social placements
 
