@@ -611,37 +611,7 @@
 /* The toolbar gets the same budget and scrolls inside it. The rail is a
    horizontal strip now, so it is bounded by the page's width rather than
    by the height left, and needs no cap of its own. */
-.card-tools { max-height: calc(100vh - 262px); }
-
-.home-link { margin-bottom: var(--space-3); }
-
-.site-footer { padding: 14px var(--gutter) var(--space-3); }
-
-/* File name and Download sit on one row directly under the card. */
-.export-panel {
-  flex-direction: row;
-  align-items: center;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: var(--space-2);
-  max-width: 560px;
-}
-
-.export-panel input[type="text"] {
-  flex: 1 1 150px;
-  min-width: 0;
-  padding: 9px 12px;
-  font-size: var(--text-sm);
-}
-
-.export-panel button {
-  margin-top: 0;
-  padding: 10px 20px;
-  font-size: var(--text-base);
-  white-space: nowrap;
-}
-
-/* Visible to screen readers only. */
+.card-tools { max-height: calc(100vh - 262px); }.site-footer { padding: 14px var(--gutter) var(--space-3); }/* Visible to screen readers only. */
 .sr-only {
   position: absolute;
   width: 1px;

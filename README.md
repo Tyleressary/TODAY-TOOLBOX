@@ -44,8 +44,13 @@ their layouts.
   new control needs no decision.
 - **One shadow.** Depth is a white panel on the lavender ground, not stacked
   shadows.
-- **Both workspaces share a header**: the lockup, a way home, and Export hard
-  right. **The ARTKIT lockup is a way home too** — click the mark and you are
+- **Every page shares one header**: the lockup, a way home, and Export hard
+  right where there is something to export. The middle of the bar carries the
+  template's name while you are working in one, and a **‹ back** when you are
+  not — so the editorial templates, Split Image and the two card workspaces
+  all open into the same shell. Each tool's old Download panel is gone; its
+  Export is in the bar, and opens the same dialog with the file-naming rule
+  and today's date already in it. **The ARTKIT lockup is a way home too** — click the mark and you are
   back at the Artkit home page — and the round home icon stays beside it, so
   there is still an explicit control to look for. The card types sit in the left column and the thumbnails are a
   filmstrip under the canvas — the arrangement the supplied mockup draws.
@@ -1625,8 +1630,13 @@ Shared in `assets/toolbox.css` and used by every page.
   and the home link; Source Sans 3 (`--font-ui`) for all functional UI. Both load
   from Google Fonts. Mada stays self-hosted and is reserved for the Word
   template's canvas output, where a runtime font failure would corrupt the export.
-- **Header**: `.brand-band` — a lavender (`--purple-100`) band holding the TODAY
-  wordmark and the page name. Identical on all eight pages.
+- **Header**: `.app-header` — the Artkit bar, on every page: the ARTKIT lockup
+  and the way home at the left, one centre slot (the template's name, or
+  **‹ back**), and Export hard right. 58px deep everywhere, which is what the
+  card workspaces' height budget is measured against. `.brand-band` — the
+  lavender (`--purple-100`) band with the TODAY wordmark and the page name —
+  survives on the two category pages only, under the bar, as how those pages
+  announce themselves.
 - **Cards**: `.category-card` is the envelope used on the home page (tinted body,
   saturated flap cut with `clip-path`); `.template-tile` is the flat square used
   on category pages. Fill and label ink are paired by the `.fill-*` classes.

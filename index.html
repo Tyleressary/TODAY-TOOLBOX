@@ -7,20 +7,26 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Bodoni:ital,wght@0,400..700;1,400..700&family=Source+Sans+3:wght@400;600;700;900&display=swap">
-<link rel="stylesheet" href="assets/toolbox.css?v=19">
+<link rel="stylesheet" href="assets/toolbox.css?v=20">
 </head>
 <body class="artkit">
-  <header class="page-shell">
-    <!-- The application's own lockup, as supplied: one piece of artwork
-         rather than the mark with a word beside it. The pages whose band
-         carries their OWN name -- Social Templates, Editorial Templates,
-         TODAY Food -- keep the mark and their word, because that is a page
-         name and this is the product's branding. -->
-    <div class="brand-band">
-      <h1 class="brand-band-title">
-        <img src="assets/artkit/artkit-logo.png?v=1" alt="TODAY Artkit" class="site-logo">
+  <header class="app-header">
+    <!-- THE ARTKIT BAR, the same shell on every page of the toolbox: the
+         lockup and the way home at the left, ONE centre slot, and Export
+         hard right where there is something to export. The centre holds the
+         page's own name while you are working in a template and the way back
+         when you are not, which is what tells the two kinds of page apart.
+         Written in the markup rather than built by a script, so a page with
+         no canvas needs no JavaScript to show its own header. -->
+    <div class="app-header-inner">
+      <h1 class="app-brand">
+        <img src="assets/artkit/artkit-logo.png?v=1" alt="TODAY Artkit"
+             class="app-logo">
       </h1>
+      <div class="app-centre"></div>
     </div>
+  </header>
+  <header class="page-shell">
     <p class="page-intro">In-house graphic &amp; production templates for the team.</p>
   </header>
 

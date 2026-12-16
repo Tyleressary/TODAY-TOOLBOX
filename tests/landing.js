@@ -152,9 +152,12 @@ const LABEL = `(el) => el.innerHTML.replace(/<br\\s*\\/?>/g, ' ')
     });
     ok(r.title === title && r.canvas,
        `tile ${i + 1} opens the same workspace, titled "${r.title}"`);
+    // The lockup is the product's branding and the PAGE'S OWN NAME is now in
+    // the bar's centre, so the heading is that title rather than the mark.
     ok(r.file === 'artkit-logo.png' && r.alt === 'TODAY Artkit' && r.loaded && !r.word
-       && r.heading === 'app-brand',
-       `the supplied lockup carries the page heading -> ${r.file}, alt "${r.alt}"`);
+       && r.heading === 'app-title',
+       `the supplied lockup is the brand and the title is the heading -> `
+       + `${r.file}, alt "${r.alt}"`);
     // The supplied artwork is 2183x301, i.e. 7.252:1. The built file is
     // sized by its HEIGHT so the integer rounding costs 0.001 rather than
     // the 0.021 a round width would have.
@@ -177,9 +180,120 @@ const LABEL = `(el) => el.innerHTML.replace(/<br\\s*\\/?>/g, ' ')
     await page.click('.app-brand-link');
     await page.waitForLoadState('networkidle');
     await page.waitForTimeout(300);
-    ok(/\/index\.html$/.test(page.url()) && !!(await page.$('.brand-band .site-logo')),
+    // The home page's band is gone -- its lockup is the bar's now -- so what
+    // says we arrived is the bar's own unlinked mark.
+    ok(/\/index\.html$/.test(page.url()) && !!(await page.$('.app-brand .app-logo'))
+       && !(await page.$('.app-brand-link')),
        `clicking the lockup lands on the Artkit home -> ${page.url().split('/').pop()}`);
   }
+
+  /* ---- ONE BAR ON EVERY PAGE ---- */
+
+  // The shell is the same everywhere, and the one thing that differs is what
+  // the CENTRE holds: the page's own name while you are working in a
+  // template, the way back when you are not. The depth is checked on every
+  // one of them because it is what the card's height budget is measured
+  // against -- a bar a few pixels deeper on one page would be a smaller card
+  // on it.
+  const SHELL = [
+    ['/index.html', 'home'],
+    ['/editorial-templates/index.html', 'landing'],
+    ['/social-templates/index.html', 'landing'],
+    ['/editorial-templates/calendar/index.html', 'tool'],
+    ['/editorial-templates/trivia-tease/index.html', 'tool'],
+    ['/editorial-templates/word-explain/index.html', 'tool'],
+    ['/editorial-templates/tease-image-branding-kit/index.html', 'tool'],
+    ['/split-image/index.html', 'tool'],
+    ['/social-templates/social-card/index.html', 'tool'],
+    ['/social-templates/food/index.html', 'tool'],
+  ];
+  for (const [u, kind] of SHELL) {
+    await open(u);
+    const b = await page.evaluate(() => {
+      const bar = document.querySelector('.app-header-inner');
+      const t = document.querySelector('.app-title');
+      const cs = t ? getComputedStyle(t) : null;
+      const q = (sel) => !!document.querySelector(sel);
+      return {
+        bars: document.querySelectorAll('.app-header-inner').length,
+        h: bar ? Math.round(bar.getBoundingClientRect().height) : 0,
+        logo: Math.round((document.querySelector('.app-logo') || { getBoundingClientRect: () => ({ height: 0 }) })
+          .getBoundingClientRect().height),
+        linked: q('.app-brand-link'),
+        home: q('.app-home'),
+        title: t ? t.textContent.trim() : null,
+        face: cs ? `${cs.fontWeight}/${cs.fontSize}` : null,
+        back: q('.app-back'),
+        exportBtn: q('#exportBtn'),
+        dialog: q('#exportModal'),
+        // the old shell, which must not survive on a tool page
+        band: q('.brand-band'), homeLink: q('.home-link'), panel: q('.export-panel'),
+      };
+    });
+    ok(b.bars === 1 && b.h === 58 && b.logo === 26,
+       `${u}: one bar, 58px deep, lockup at 26 -> ${b.h} / ${b.logo}`);
+    ok(b.home === (kind !== 'home') && b.linked === (kind !== 'home'),
+       `${u}: a way home, except on the home page itself -> icon ${b.home}`);
+    if (kind === 'tool') {
+      ok(!!b.title && b.face === '900/26px' && !b.back,
+         `${u}: its own name in the centre -> "${b.title}" at ${b.face}`);
+      ok(b.exportBtn && b.dialog && !b.panel && !b.band && !b.homeLink,
+         `${u}: Export in the bar, and the old panel, band and pill gone`);
+    } else if (kind === 'landing') {
+      ok(b.back && !b.title && !b.exportBtn,
+         `${u}: the way back in the centre, and nothing to export`);
+    } else {
+      ok(!b.back && !b.title && !b.exportBtn && !b.band,
+         `${u}: the home page's bar is the lockup alone`);
+    }
+  }
+
+  /* ---- and every tool still exports, through the bar ---- */
+
+  // The dialog's field and button kept the ids they had in the panel, which
+  // is what let every engine's own download handler carry on untouched. This
+  // is what says that worked: a real click, a real file.
+  for (const u of ['/editorial-templates/calendar/index.html',
+                   '/editorial-templates/trivia-tease/index.html',
+                   '/editorial-templates/word-explain/index.html',
+                   '/editorial-templates/tease-image-branding-kit/index.html',
+                   '/split-image/index.html']) {
+    await open(u);
+    await page.waitForTimeout(600);
+    await page.click('#exportBtn');
+    await page.waitForTimeout(250);
+    const opened = await page.evaluate(() => ({
+      open: document.getElementById('exportModal').open,
+      value: document.getElementById('filename').value,
+      caret: document.getElementById('filename').selectionStart,
+    }));
+    await page.keyboard.type('probe-TE');
+    const [dl] = await Promise.all([
+      page.waitForEvent('download', { timeout: 20000 }).catch(() => null),
+      page.click('#downloadBtn'),
+    ]);
+    await page.waitForTimeout(250);
+    const shut = await page.evaluate(() => !document.getElementById('exportModal').open);
+    ok(opened.open && /^-\d{6}$/.test(opened.value) && opened.caret === 0,
+       `${u}: Export opens with today's date and the caret in front -> "${opened.value}"`);
+    ok(dl && dl.suggestedFilename() === `probe-TE${opened.value}.jpg` && shut,
+       `${u}: and it still writes the file -> ${dl ? dl.suggestedFilename() : 'none'}`);
+  }
+
+  // The calendar lost its Download TAB with the panel inside it; the other
+  // three must still work, and nothing names a tab in its JS.
+  await open('/editorial-templates/calendar/index.html');
+  const tabs = await page.evaluate(async () => {
+    const names = [...document.querySelectorAll('.tab')].map((t) => t.dataset.tab);
+    const last = document.querySelector('.tab[data-tab="colors"]');
+    last.click();
+    await new Promise((r) => setTimeout(r, 150));
+    const shown = [...document.querySelectorAll('.tab-panel')]
+      .filter((p) => !p.hidden).map((p) => p.dataset.panel);
+    return { names, shown };
+  });
+  ok(tabs.names.join() === 'content,theme,colors' && tabs.shown.join() === 'colors',
+     `the calendar keeps its three tabs and they still switch -> ${tabs.names.join(', ')}`);
 
   /* ---- and the Recipe stub still points at it ---- */
 

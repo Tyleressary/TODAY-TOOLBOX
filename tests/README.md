@@ -290,6 +290,18 @@ BASE=http://localhost:9000 node tests/card-delete.js
   colour (a photograph uploaded through the card's real file input no longer
   moves the scrim); `cooking-club.js` checks the shared shell reached BOTH
   workspaces; `landing.js` checks the Artkit header on each.
+- **`landing.js`** also carries THE SHELL, since the bar reached every page:
+  one `.app-header-inner` per page at the same 58px with the lockup at 26,
+  the way home everywhere but the home page itself, and the centre holding
+  the template's name at weight 900/26px on a tool page and `&lsaquo; back`
+  on a category page — with no `.brand-band`, `.home-link` or
+  `.export-panel` left on a tool page. Then each of the five editorial tools
+  is exported THROUGH the bar: click Export, check the date is prefilled with
+  the caret in front of it, type a name, click Download and assert the file
+  that arrives. That last one is what says the swap worked — the dialog's
+  field and button kept the ids the old panel's had, so every engine's own
+  handler carried on untouched. The calendar's three remaining tabs are
+  switched too, its fourth having gone with the panel inside it.
 - **`card-quote.js`** — the Quote card: the reference composition read off the
   rendered canvas, the automatic sizing from a short quote to one too long for
   the card, a long source, no caption, the quotation marks added on commit,

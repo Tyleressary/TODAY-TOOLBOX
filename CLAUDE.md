@@ -308,10 +308,74 @@ so the whole team gets them, rather than in one person's browser.
   grid was derived from what these controls RENDER at (Place 160, Align
   98), so a tray that costs more pushes Place past its column. Measured at
   170 with a 3px tray, 166 with this one.
-- THE HEADER IS ONE BAR ON BOTH WORKSPACES: the lockup, a way home, and
-  Export hard right. It follows the same rule every page's band does -- the
-  mark plus the word that FOLLOWS "TODAY" -- and here that word is the
-  product's own. It WRAPS at phone width rather than overflowing.
+- THE HEADER IS ONE BAR ON EVERY PAGE OF THE TOOLBOX, which is what it was
+  asked to be: the two workspaces had it and the other nine pages carried a
+  `.brand-band` and a `.home-link` pill instead -- two shells for one
+  product. It WRAPS at phone width rather than overflowing.
+  THREE SLOTS: the lockup and the way home at the left, ONE centre, and
+  Export hard right where there is something to export. The CENTRE is what
+  tells the two kinds of page apart -- the page's own name while you are
+  working in a template, `&lsaquo; back` when you are not:
+
+  | page | centre | Export |
+  |---|---|---|
+  | the five editorial templates, Split Image | its title | yes |
+  | Carousel Builder, TODAY Food | TODAY / TODAY Food | yes |
+  | Editorial Templates, Social Templates | `&lsaquo; back` | no |
+  | the root home page | nothing -- it IS home | no |
+
+  The title is Source Sans 3 at 900 and 26px, THE LOCKUP'S OWN HEIGHT, so a
+  page's name reads as the same order of thing as the mark beside it. It is
+  the page's `<h1>` and the lockup is a plain `<div>`, because the page's own
+  name is the heading and the product's mark is branding -- except on the
+  root, where the lockup IS the page's name and keeps the `<h1>`.
+  THE MARKUP IS WRITTEN INTO EACH PAGE rather than built by a script: a
+  landing page has no canvas and no reason to need JavaScript to show its own
+  header.
+  EVERY BAR IS 58px, and `.app-header-inner` carries a `min-height` to make
+  that true of the home page, whose bar holds only the 26px lockup and would
+  otherwise stand at 48. 58 is the depth the bar already had -- the 36px
+  Export button, 10px of padding each side, two borders -- and everything
+  here is border-box, so the rule is the whole 58 and not the 36 of its
+  contents. It is also what the card's height budget is measured against, so
+  the cards are still 504x630 and 480x600.
+  The two LANDING pages keep their own `.brand-band` below the bar: it is the
+  TODAY mark plus their own word, which is how those pages announce
+  themselves, and it does not repeat the ARTKIT lockup above it. The ROOT's
+  band went, because there it was the same lockup twice.
+  `.page-intro`'s negative top margin BELONGED TO THE BAND it sat under --
+  measured, with the band gone it dragged the line 28px up through the bar --
+  so it is `.brand-band + .page-intro` now and a bare intro gets ordinary
+  space.
+- EXPORT REPLACED EVERY TOOL'S OWN DOWNLOAD BUTTON, and the mechanism is that
+  THE IDS DID NOT CHANGE. Each editorial tool had an `.export-panel` holding
+  `<input id="filename">` and `<button id="downloadBtn">`; the panel is the
+  workspaces' `<dialog>` now and its field and button carry those same two
+  ids, so every engine's existing `filenameInput.value` read and
+  `downloadBtn.addEventListener` bind to the dialog instead and NOT ONE LINE
+  of `calendar/app.js`, `trivia-tease`, `word-explain`,
+  `tease-image-branding-kit` or `split-image` changed. The dialog must sit
+  ABOVE THE SCRIPT TAGS, the rule recorded below: the engines read
+  `#filename` at boot.
+  THE CALENDAR'S EXPORT WAS A WHOLE TAB rather than a section -- a `.tab`
+  button and the `.tab-panel` holding the panel -- so both went; leaving the
+  panel's tab behind would have left an empty one. Safe because
+  `calendar/app.js` wires the tabs generically on `data-tab`/`data-panel` and
+  names no tab anywhere, which the suite checks by switching the three that
+  remain.
+- `assets/export-ui.js` IS THE DIALOG'S BEHAVIOUR, once, for all eight tools:
+  opening, closing, Escape, Enter, and the date prefilled with the caret in
+  front of it. The two engines each held a copy and have dropped theirs. It
+  binds BY ID rather than by argument, which is the same fact that let the
+  panels be swapped, and it SELF-WIRES on `DOMContentLoaded` so a tool whose
+  JS was not touched needs no call -- and that timing is the point rather
+  than a convenience: every engine attaches its `#downloadBtn` handler while
+  the page is parsing, so the close below is the LAST listener on the button
+  and the file is written before the dialog goes.
+  `closeOnDownload` is OPT-IN and must stay that way: the Carousel Builder's
+  handler can DECLINE to write a file -- it asks before exporting a card with
+  copy missing from it -- so it closes the dialog itself, after its own
+  guard. Closing from the shared file would take the dialog away on the "no".
 - THE LOCKUP IS ITSELF A WAY HOME, and the round home icon STAYS beside it:
   a mark that goes home plus an explicit control is the ordinary
   site-header pattern, and the icon is what a writer looks for. Two links

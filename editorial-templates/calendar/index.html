@@ -8,17 +8,41 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Bodoni:ital,wght@0,400..700;1,400..700&family=Source+Sans+3:wght@400;600;700;900&display=swap">
-<link rel="stylesheet" href="../../assets/toolbox.css?v=19">
+<link rel="stylesheet" href="../../assets/toolbox.css?v=20">
 <link rel="stylesheet" href="calendar.css?v=12">
 <link rel="stylesheet" href="../../assets/proofread.css?v=2">
-<link rel="stylesheet" href="style.css?v=12">
+<link rel="stylesheet" href="style.css?v=13">
 </head>
 <body class="artkit">
-  <header class="page-shell">
-    <div class="brand-band">
-      <img src="../../assets/logo.png?v=3" alt="TODAY" class="site-logo">
-      <h1 class="brand-word">Challenge Calendar Template</h1>
+  <header class="app-header">
+    <!-- THE ARTKIT BAR, the same shell on every page of the toolbox: the
+         lockup and the way home at the left, ONE centre slot, and Export
+         hard right where there is something to export. The centre holds the
+         page's own name while you are working in a template and the way back
+         when you are not, which is what tells the two kinds of page apart.
+         Written in the markup rather than built by a script, so a page with
+         no canvas needs no JavaScript to show its own header. -->
+    <div class="app-header-inner">
+      <div class="app-brand">
+        <a class="app-brand-link" href="../../index.html" title="Artkit home">
+          <img src="../../assets/artkit/artkit-logo.png?v=1" alt="TODAY Artkit"
+               class="app-logo">
+        </a>
+      </div>
+      <a class="app-home" href="../../index.html" aria-label="Artkit home" title="Artkit home">
+        <img src="../../assets/artkit/icon-home.png?v=1" alt="" aria-hidden="true">
+      </a>
+      <div class="app-centre">
+        <h1 class="app-title">Challenge Calendar Template</h1>
+      </div>
+      <button type="button" class="btn btn-export app-export" id="exportBtn">
+        <img src="../../assets/artkit/icon-download.png?v=1" alt="" aria-hidden="true"
+             class="btn-icon">
+        Export
+      </button>
     </div>
+  </header>
+  <header class="page-shell">
     <p class="page-intro">An editable challenge calendar, exported as a 2376 &times; 1836 JPG.</p>
   </header>
 
@@ -36,7 +60,6 @@
         <button type="button" role="tab" class="tab active" data-tab="content" aria-selected="true">Content</button>
         <button type="button" role="tab" class="tab" data-tab="theme" aria-selected="false">Color themes</button>
         <button type="button" role="tab" class="tab" data-tab="colors" aria-selected="false">Custom colors</button>
-        <button type="button" role="tab" class="tab" data-tab="download" aria-selected="false">Download</button>
       </div>
 
       <div class="tab-panel" data-panel="content" role="tabpanel">
@@ -81,27 +104,39 @@
         <div class="role-list" id="roleList"></div>
       </div>
 
-      <div class="tab-panel" data-panel="download" role="tabpanel" hidden>
-        <p class="panel-note">Saves the calendar exactly as shown as a 2376 &times; 1836 JPG. Editing outlines are left out.</p>
-        <div class="export-panel download-panel">
-          <label for="filename">File name</label>
-          <input id="filename" type="text" placeholder="challenge-calendar" autocomplete="off">
-          <button type="button" id="downloadBtn">Download JPG</button>
-        </div>
-      </div>
     </section>
-    <div class="center-row">
-      <a class="home-link" href="../index.html">
-        <span class="home-link-arrow" aria-hidden="true">&larr;</span>
-        <span class="home-link-word">Editorial Templates</span>
-      </a>
-    </div>
   </main>
 
   <footer class="site-footer">
     <p>TODAY Artkit &mdash; internal team tools</p>
   </footer>
 
+  <!-- EXPORT. The filename and the download were a panel on the page; a
+       native <dialog> instead, so Escape, the backdrop and the focus trap
+       are the browser's. The field and the button keep the ids they had in
+       that panel, which is what lets this tool's own download handler bind
+       to them with no change at all. It MUST sit above the script tags --
+       the engine reads #filename at boot. -->
+  <dialog class="modal" id="exportModal" aria-labelledby="exportTitle">
+    <form method="dialog" id="exportForm">
+      <div class="modal-head">
+        <h2 class="modal-title" id="exportTitle">Export</h2>
+      </div>
+      <div class="modal-body">
+        <label class="modal-label" for="filename">File name</label>
+        <p class="modal-note" id="nameRule">Save file name as subject-yourinitials-YYMMDD.<br>Ex: Craig-Melvin-birthday-TE-261216</p>
+        <input id="filename" class="field" type="text" placeholder="challenge-calendar"
+               autocomplete="off" spellcheck="false" aria-describedby="nameRule">
+        <p class="modal-note">Saved as a JPG.</p>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-quiet" id="exportCancel">Cancel</button>
+        <button type="button" class="btn btn-primary" id="downloadBtn">Download JPG</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="../../assets/export-ui.js?v=1"></script>
   <script src="calendar-data.js?v=12"></script>
   <script src="calendar.js?v=13"></script>
   <script src="../../assets/smart-punctuation.js?v=13"></script>

@@ -116,14 +116,7 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-}
-
-.download-panel {
-  align-self: auto;
-  margin: 0;
-}
-
-.field-hint {
+}.field-hint {
   font-size: 0.78rem;
   color: var(--text-dim);
 }

@@ -1024,59 +1024,18 @@
      unchanged -- the same handler, the same sanitising, the same quality --
      so this is where the dialog is OPENED and CLOSED and nowhere else.
      Opening it downloads nothing: the writer confirms the name first. */
-  const exportBtn = document.getElementById('exportBtn');
+  // Only the modal, and only to close it: the button and Cancel belong to
+  // export-ui.js now.
   const exportModal = document.getElementById('exportModal');
-  const exportCancel = document.getElementById('exportCancel');
-  // THE DATE IS ALREADY IN THE BOX. The newsroom names a file
-  // subject-initials-YYMMDD, and the date is the one part of that the tool
-  // knows, so it is filled in and the caret is put IN FRONT of it: the writer
-  // types the subject and their initials and the date is already there.
+  // The dialog's own behaviour -- opening, closing, Enter, and the date
+  // prefilled with the caret in front of it -- is `assets/export-ui.js`,
+  // shared with every other tool in the toolbox. It binds by id, so the
+  // download handler below is untouched and still owns what is written.
   //
-  // It is computed when the dialog OPENS and not at load, because a workspace
-  // left open overnight would otherwise export yesterday's date. Only the tail
-  // this page itself put there is ever rewritten -- characters the writer
-  // typed are never touched, which is the same promise the punctuation
-  // converter makes.
-  let autoTail = '';
-  function todayTail() {
-    const d = new Date();
-    const p = (n) => String(n).padStart(2, '0');
-    return `-${p(d.getFullYear() % 100)}${p(d.getMonth() + 1)}${p(d.getDate())}`;
-  }
-  function fillExportDate() {
-    const tail = todayTail();
-    const v = filenameInput.value;
-    if (!v) filenameInput.value = tail;
-    else if (autoTail && v.endsWith(autoTail)) {
-      filenameInput.value = v.slice(0, v.length - autoTail.length) + tail;
-    }
-    autoTail = tail;
-    // The caret goes where the typing goes: in front of the date, which on an
-    // untouched field is position 0. select() would have put the whole value
-    // -- the date included -- in the way of the first keystroke.
-    const end = filenameInput.value.length;
-    const at = filenameInput.value.endsWith(tail) ? end - tail.length : end;
-    filenameInput.setSelectionRange(at, at);
-  }
-
-  if (exportBtn && exportModal) {
-    exportBtn.addEventListener('click', () => {
-      // showModal() rather than show(): it is the one that brings the
-      // backdrop, traps focus and lets Escape close it.
-      if (!exportModal.open) exportModal.showModal();
-      filenameInput.focus();
-      fillExportDate();
-    });
-    if (exportCancel) exportCancel.addEventListener('click', () => exportModal.close());
-    // Enter in the filename field means "download", not "submit a form that
-    // does not exist" -- the dialog's form is method="dialog" purely so
-    // Escape and the backdrop behave.
-    filenameInput.addEventListener('keydown', (e) => {
-      if (e.key !== 'Enter') return;
-      e.preventDefault();
-      downloadBtn.click();
-    });
-  }
+  // `closeOnDownload` is NOT passed: the handler below can decline to write
+  // a file (the confirm about copy that is not on the card), so it closes
+  // the dialog itself, after that guard.
+  if (window.ExportUI) window.ExportUI.wire();
 
   downloadBtn.addEventListener('click', () => {
     // Nothing leaves this tool with straight punctuation in it.

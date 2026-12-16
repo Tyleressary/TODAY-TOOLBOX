@@ -7,10 +7,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Bodoni:ital,wght@0,400..700;1,400..700&family=Source+Sans+3:wght@400;600;700;900&display=swap">
-<link rel="stylesheet" href="../../assets/toolbox.css?v=19">
+<link rel="stylesheet" href="../../assets/toolbox.css?v=20">
   <link rel="stylesheet" href="../../assets/proofread.css?v=2">
   <link rel="stylesheet" href="../../assets/carousel.css?v=4">
-  <link rel="stylesheet" href="style.css?v=52">
+  <link rel="stylesheet" href="style.css?v=53">
 </head>
 <body class="artkit">
   <!-- THE ARTKIT HEADER. One bar on every editing page: the lockup, a way
@@ -29,15 +29,18 @@
            what a writer looks for and the two together are the ordinary
            site-header pattern. The alt text is still the page heading and
            is also the link's name, so no second label is invented. -->
-      <h1 class="app-brand">
+      <div class="app-brand">
         <a class="app-brand-link" href="../../index.html" title="Artkit home">
           <img src="../../assets/artkit/artkit-logo.png?v=1" alt="TODAY Artkit"
                class="app-logo">
         </a>
-      </h1>
+      </div>
       <a class="app-home" href="../../index.html" aria-label="Artkit home" title="Artkit home">
         <img src="../../assets/artkit/icon-home.png?v=1" alt="" aria-hidden="true">
       </a>
+      <div class="app-centre">
+        <h1 class="app-title">TODAY</h1>
+      </div>
       <button type="button" class="btn btn-export app-export" id="exportBtn">
         <img src="../../assets/artkit/icon-download.png?v=1" alt="" aria-hidden="true"
              class="btn-icon">
@@ -386,12 +389,6 @@
       </aside>
     </div>
 
-    <div class="center-row">
-      <a class="home-link" href="../index.html">
-        <span class="home-link-arrow" aria-hidden="true">&larr;</span>
-        <span class="home-link-word">Social Templates</span>
-      </a>
-    </div>
   </main>
 
   <footer class="site-footer">
@@ -423,10 +420,11 @@
   </dialog>
 
   <script src="../../assets/store.js?v=1"></script>
+  <script src="../../assets/export-ui.js?v=1"></script>
   <script src="../../assets/smart-punctuation.js?v=19"></script>
   <script src="../../assets/proofreader.js?v=1"></script>
   <script src="../../assets/proofread-ui.js?v=1"></script>
-  <script src="app.js?v=60"></script>
+  <script src="app.js?v=61"></script>
   <script src="../../assets/carousel.js?v=3"></script>
   <script src="carousel.js?v=11"></script>
 
