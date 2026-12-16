@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Bodoni:ital,wght@0,400..700;1,400..700&family=Source+Sans+3:wght@400;600;700;900&display=swap">
-<link rel="stylesheet" href="../../assets/toolbox.css?v=18">
+<link rel="stylesheet" href="../../assets/toolbox.css?v=19">
   <link rel="stylesheet" href="../../assets/proofread.css?v=2">
   <link rel="stylesheet" href="../../assets/carousel.css?v=2">
   <link rel="stylesheet" href="style.css?v=52">
@@ -23,9 +23,17 @@
        padding that would have rendered the glyph small and off centre. -->
   <header class="app-header">
     <div class="app-header-inner">
+      <!-- THE LOCKUP IS ITSELF A WAY HOME. A product's mark is the thing
+           people click to get back, so it links to the Artkit home; the
+           round home icon beside it stays, because an explicit control is
+           what a writer looks for and the two together are the ordinary
+           site-header pattern. The alt text is still the page heading and
+           is also the link's name, so no second label is invented. -->
       <h1 class="app-brand">
-        <img src="../../assets/artkit/artkit-logo.png?v=1" alt="TODAY Artkit"
-             class="app-logo">
+        <a class="app-brand-link" href="../../index.html" title="Artkit home">
+          <img src="../../assets/artkit/artkit-logo.png?v=1" alt="TODAY Artkit"
+               class="app-logo">
+        </a>
       </h1>
       <a class="app-home" href="../../index.html" aria-label="Artkit home" title="Artkit home">
         <img src="../../assets/artkit/icon-home.png?v=1" alt="" aria-hidden="true">

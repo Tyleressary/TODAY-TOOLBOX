@@ -45,7 +45,9 @@ their layouts.
 - **One shadow.** Depth is a white panel on the lavender ground, not stacked
   shadows.
 - **Both workspaces share a header**: the lockup, a way home, and Export hard
-  right. The card types sit in the left column and the thumbnails are a
+  right. **The ARTKIT lockup is a way home too** — click the mark and you are
+  back at the Artkit home page — and the round home icon stays beside it, so
+  there is still an explicit control to look for. The card types sit in the left column and the thumbnails are a
   filmstrip under the canvas — the arrangement the supplied mockup draws.
   Both come from `assets/carousel.js` and `assets/carousel.css`, so the move
   was one change for two workspaces.

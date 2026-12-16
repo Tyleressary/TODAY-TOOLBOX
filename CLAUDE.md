@@ -312,6 +312,24 @@ so the whole team gets them, rather than in one person's browser.
   Export hard right. It follows the same rule every page's band does -- the
   mark plus the word that FOLLOWS "TODAY" -- and here that word is the
   product's own. It WRAPS at phone width rather than overflowing.
+- THE LOCKUP IS ITSELF A WAY HOME, and the round home icon STAYS beside it:
+  a mark that goes home plus an explicit control is the ordinary
+  site-header pattern, and the icon is what a writer looks for. Two links
+  to one destination, named "TODAY Artkit" by the image's own alt and
+  "Artkit home" by the icon's label, so no second label was invented and
+  `h1.app-brand` is still the heading.
+  THE AFFORDANCE IS OPACITY AND NOTHING ELSE, which is load-bearing rather
+  than a taste: the bar's DEPTH is what the card's height budget is
+  measured against, so a link that padded or boxed the anchor would cost
+  the canvas pixels -- measured, the bar is 58 with the lockup at 26 and
+  the cards 504x630 / 480x600, before and after. The brand also sits
+  against the bar's own `border-right`, where a `--select-tint` box like
+  the icon's would read as a button crammed into that rule. No focus rule
+  was added: `:focus-visible` already gives every focusable element the one
+  ring, and an outline takes no layout space.
+  The ROOT home page's own lockup is NOT linked -- it is already home --
+  and the landing pages carry the TODAY mark with their own word plus a
+  `.home-link`, not this.
 - THE LEFT COLUMN HOLDS THE CARD TYPES and the thumbnails are a FILMSTRIP
   under the canvas, which is the supplied reference's arrangement and not
   the one the brief's own section 3 described; the reference won, by

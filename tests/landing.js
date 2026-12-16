@@ -136,6 +136,11 @@ const LABEL = `(el) => el.innerHTML.replace(/<br\\s*\\/?>/g, ' ')
         word: !!(h && h.querySelector('.app-name')),
         heading: (document.querySelector('h1') || {}).className,
         home: h ? h.querySelector('.app-home').getAttribute('href') : null,
+        // THE LOCKUP IS ITSELF A WAY HOME, and the affordance must cost the
+        // bar nothing: its depth is what the card's height budget is
+        // measured against.
+        brandHref: mark && mark.closest('a') ? mark.closest('a').getAttribute('href') : null,
+        bar: h ? +h.getBoundingClientRect().height.toFixed(2) : 0,
         exportBtn: !!document.getElementById('exportBtn'),
         // the two supplied icons, and no drawn glyph left behind
         iconFiles: icons.map((i) => i.src.split('/').pop().split('?')[0]).sort(),
@@ -160,6 +165,20 @@ const LABEL = `(el) => el.innerHTML.replace(/<br\\s*\\/?>/g, ' ')
        `and the two supplied icons, with no drawn glyph left -> ${r.iconFiles.join(', ')}`);
     ok(r.exportBtn && /index\.html$/.test(r.home || ''),
        `an Export button and a way home -> ${r.home}`);
+    ok(/index\.html$/.test(r.brandHref || '') && r.brandHref === r.home,
+       `and the lockup is a second one, to the same place -> ${r.brandHref}`);
+    // 58px with a 26px lockup, before the link existed. An affordance that
+    // padded or boxed the anchor would show up here as a deeper bar and a
+    // smaller card.
+    ok(r.bar === 58 && r.logo === 26,
+       `the bar is the depth it was, carrying the lockup at its own height `
+       + `-> ${r.bar} / ${r.logo}`);
+    // And it really navigates: a title attribute is not a link.
+    await page.click('.app-brand-link');
+    await page.waitForLoadState('networkidle');
+    await page.waitForTimeout(300);
+    ok(/\/index\.html$/.test(page.url()) && !!(await page.$('.brand-band .site-logo')),
+       `clicking the lockup lands on the Artkit home -> ${page.url().split('/').pop()}`);
   }
 
   /* ---- and the Recipe stub still points at it ---- */

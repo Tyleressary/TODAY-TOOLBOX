@@ -1062,6 +1062,17 @@ body.artkit {
   display: block;
 }
 
+/* The lockup is a link home. The affordance is OPACITY and nothing else:
+   the bar's depth is what the card's height budget is measured against, so
+   a link that added padding, a background box or a border would cost the
+   canvas pixels -- and the brand sits against the bar's own border-right,
+   where a tinted box would read as a button crammed into that rule.
+   `display: block` keeps the anchor the size of the artwork. No focus rule
+   is needed: `:focus-visible` above gives every focusable element the one
+   ring, and an outline takes no layout space. */
+.app-brand-link { display: block; transition: opacity 0.14s ease; }
+.app-brand-link:hover { opacity: 0.7; }
+
 .app-home {
   display: inline-flex;
   align-items: center;
