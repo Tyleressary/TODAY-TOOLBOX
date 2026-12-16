@@ -315,6 +315,21 @@
   text-decoration: underline;
 }
 
+/* The second button of a pair -- Cancel beside Start new. Quieter, so the
+   two do not read as equals: one of them deletes a day's work. */
+.rail-undo-btn.is-quiet { color: var(--text-dim); font-weight: 600; }
+
+/* NEW: the strip's second tile. The same box as Add, so the strip's measured
+   112px -- the height the card's own size is budgeted against -- does not
+   move. A WORD rather than a glyph, because there is no icon for "throw this
+   series away and start again" that anyone would read correctly. */
+.new-series {
+  width: auto;
+  min-width: 56px;
+  padding: 0 10px;
+  letter-spacing: 0.02em;
+}
+
 .card-thumb {
   position: relative;
   display: block;

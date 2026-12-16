@@ -451,6 +451,69 @@ so the whole team gets them, rather than in one person's browser.
   font landing, a resize, a selection — leave the signature identical. A new
   field therefore has to join `getState()`, which it must anyway, and nothing
   else.
+- THE SERIES SURVIVES THE TAB, and `assets/store.js` is the whole of it --
+  shared by both workspaces, which name their own drawer (`carousel-builder`,
+  `cooking-club`) because a Builder series and a Cooking Club series are
+  different work. There IS a saved project now; the gradient note's "no saved
+  project anywhere in the toolbox" is about a picked colour and stays true of
+  one, because `setState()` still ignores it.
+  INDEXEDDB RATHER THAN localStorage, measured rather than preferred:
+  localStorage holds about 5MB of TEXT and a photograph has to be base64'd to
+  go in it, so ONE 4MB phone picture is over the limit before any card is
+  saved. IndexedDB takes a Blob as bytes.
+  THE PICTURES ARE THEIR OWN FILE'S BYTES wherever those bytes exist: the
+  five places either engine turns a file into an image now call
+  `CardStore.rememberSource(img, file)`, so the blob rides on the decoded
+  image and every record that holds the image holds its source for free --
+  `getState()`, `panelState()` and every field that reaches them are
+  untouched. Where there is no file (a card built from a data URL, a bubble's
+  thumbnail canvas) the bitmap is re-encoded as PNG, which is LOSSLESS, so
+  the pixels are safe either way; the original is preferred because a
+  photograph as PNG is several times its own JPEG. `tests/card-store.js`
+  asserts the export is byte-identical across a reload, which is what says
+  neither path quietly re-encodes. Measured with a real 3000x2000 JPEG: the
+  file is 4385KB and the store grows by 4356KB, which is the file's own bytes
+  and not a re-encode of them; the save cost 3ms and the restore 2ms.
+  THE WALKER IS WHY THERE IS NO LIST TO GO STALE. `freeze()` / `thaw()` walk
+  the state and swap any live image for a content-addressed marker, so the
+  background photo, two bubbles, the inset image, the social comment, four
+  meme panels and seven cover tiles are all covered without being named --
+  the same reasoning as `blankDoc()` and `signature()`, and the mistake this
+  repository has already made twice.
+  The key is a SHA-256 of the bytes, cached on the image, so the same
+  photograph on six cards is stored once and hashing does not run on every
+  debounced save. A sweep after each write deletes blobs nothing references,
+  and it reads the OTHER workspace's record too -- one blob store, two
+  drawers.
+  COMMITTED CARDS ONLY. `temp` is a preview nobody worked on; saving it would
+  put a blank card in the rail on every reopen, which is the complaint the
+  provisional card exists to answer.
+  A RESTORE NEVER TAKES WORK AWAY. It replaces the opening provisional card
+  and nothing else: if the writer has already typed -- the store is slower
+  than they are -- what they are doing wins and the saved series is left
+  where it is. A record carries its own version and an unknown one is
+  discarded WHOLE, because half a restored card is worse than a blank
+  workspace: the writer cannot see what is missing.
+  AN IDB TRANSACTION CLOSES THE MOMENT IT YIELDS on anything that is not one
+  of its own requests, so every request is issued synchronously and gathered
+  afterwards; the hashing, the blob reads and the image decoding all happen
+  before or after a transaction, never inside one. Do not "tidy" an `await`
+  into the middle of one.
+  AND THE WORKSPACE OPENS WITHOUT IT. A private window, blocked site data or
+  a locked-down browser gives no store at all; every call is wrapped and the
+  tool works exactly as it did before, it simply does not remember. The suite
+  checks that by taking `indexedDB` away before the page's own scripts run.
+  Known limits, stated rather than discovered: it is per-browser and
+  per-computer, not sync; two tabs on one workspace overwrite each other,
+  last write wins.
+- NEW CLEARS THE SERIES AND ASKS FIRST, in the rail's own message row rather
+  than a browser alert -- the row `renderUndo()` already owns, and the
+  question the per-card trash already asks in place, with Escape and an
+  outside click both taking it back. It loads `emptyDoc()`, the same cleared
+  document deleting the LAST card loads, so the two routes cannot drift. The
+  tile is the Add tile's own box: the strip's height is what the card's size
+  is budgeted against, and the card is still 504x630 and 480x600 with it
+  there.
 - The rail's `+ Add card` with a provisional card live COMMITS that one
   rather than adding a second blank beside it; with none live it adds a
   committed card as it always has. `addCard()` still hands over the

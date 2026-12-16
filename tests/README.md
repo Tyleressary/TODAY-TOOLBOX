@@ -20,6 +20,7 @@ node tests/card-temp.js
 node tests/card-text.js
 node tests/card-list.js
 node tests/card-meme.js
+node tests/card-store.js
 node tests/food-card.js
 node tests/food-recipe.js
 node tests/cooking-club.js
@@ -195,6 +196,19 @@ BASE=http://localhost:9000 node tests/card-delete.js
   refused with the card unmoved, a card loaded with more than fits is
   clipped and says so with no marker beside a line it did not draw, and the
   marker in the export is the one on screen.
+- **`card-store.js`** — the series surviving the tab. A reload in the same
+  browser context is exactly what closing and reopening a tab is, so that is
+  how every check is driven. The claim being tested is not that something
+  came back but that the SAME thing did: three cards, one carrying a real
+  photograph, come back in order, on the card that was selected, with the
+  canvas hashing identically and the EXPORT byte-identical — the one that
+  would catch a lossy re-encode of the picture. Then the rules around it: the
+  provisional card nobody worked on is not saved, a deleted card stays
+  deleted, New asks before it clears and Cancel and Escape both take the
+  question back, a cleared series does not come back, and the Builder's
+  drawer is not Cooking Club's. Last, with `indexedDB` taken away before any
+  of the page's scripts run, the workspace still opens, still edits and still
+  commits — it simply does not remember.
 - **`card-meme.js`** — the Meme card, read off the CANVAS wherever it can
   be. Each of the six arrangements is given a photograph of its own colour
   per panel and the panels are found by sampling: every panel's four corners

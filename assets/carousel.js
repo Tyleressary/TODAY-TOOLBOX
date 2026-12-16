@@ -46,6 +46,7 @@ window.Carousel = (() => {
     // rails to keep in step.
     const FEAT = { duplicate: false, reorder: false, ...(opts.features || {}) };
     const ids = { styleBar: 'styleBar', rail: 'cardRail', addBtn: 'addCard',
+                  newBtn: 'newSeries',
                   undoRow: 'railUndo', toolsTitle: 'toolsTitle', stubNote: 'stubNote',
                   canvas: 'canvas', builder: '.builder', shared: '#panelShared',
                   ...(opts.ids || {}) };
@@ -54,6 +55,7 @@ window.Carousel = (() => {
     const styleBar = document.getElementById(ids.styleBar);
     const rail = document.getElementById(ids.rail);
     const addBtn = document.getElementById(ids.addBtn);
+    const newBtn = document.getElementById(ids.newBtn);
     const undoRow = document.getElementById(ids.undoRow);
     const toolsTitle = document.getElementById(ids.toolsTitle);
     const panels = [...document.querySelectorAll('.tool-panel')];
@@ -92,6 +94,91 @@ window.Carousel = (() => {
 
     function newCard(style) {
       return { id: nextId++, style: style || FIRST, state: null, thumb: null };
+    }
+
+    /* ---------- the series, kept between visits ---------- */
+
+    // THE WORK SURVIVES THE TAB. One drawer per workspace -- the Builder's
+    // series and Cooking Club's are different work and must not overwrite
+    // each other -- and the store itself is shared, so this is the only place
+    // either workspace says anything about saving.
+    //
+    // COMMITTED CARDS ONLY. `temp` is a preview nobody has worked on; saving
+    // it would put a blank card in the rail on every reopen, which is the
+    // complaint the provisional card exists to answer.
+    const store = (opts.store && window.CardStore && window.CardStore.supported())
+      ? window.CardStore.open(opts.store) : null;
+    let saveTimer = null;
+    let restored = false;     // a restore has landed, or was found to be empty
+    let quotaFull = false;
+    let ready = null;         // the restore, for anything that must wait on it
+
+    // The live card's state is only written back to cards[] on a select or an
+    // add, so a save has to take it from the ENGINE rather than from the last
+    // snapshot -- otherwise a reload loses everything typed since the last
+    // time the writer changed cards.
+    function seriesNow() {
+      return cards.map((c, i) => ({
+        id: c.id,
+        style: c.style,
+        state: (i === current && !temp) ? card.getState() : c.state,
+      }));
+    }
+
+    function saveSoon() {
+      if (!store || !restored) return;
+      clearTimeout(saveTimer);
+      // Long enough that a burst of typing writes once, short enough that
+      // closing the tab a moment after the last keystroke keeps it.
+      saveTimer = setTimeout(() => {
+        saveTimer = null;
+        const list = seriesNow();
+        if (!list.length) { store.clear(); return; }
+        store.save(list, current).then((ok) => {
+          if (ok || quotaFull) return;
+          quotaFull = true;
+          if (opts.onStoreFull) opts.onStoreFull();
+        });
+      }, 500);
+    }
+
+    // A restore replaces the opening provisional card and nothing else. If the
+    // writer has already started working -- the store is slower than they are
+    // -- what they are doing WINS and the saved series is left where it is,
+    // because yanking a document out from under someone mid-sentence is worse
+    // than making them reopen the tab.
+    async function restore() {
+      if (!store) { restored = true; return; }
+      let saved = null;
+      try { saved = await store.load(); } catch (e) { saved = null; }
+      if (!saved || !saved.cards.length || !temp || signature(card.getState()) !== temp.sig) {
+        restored = true;
+        return;
+      }
+      temp = null;
+      cards = saved.cards.map((c) => ({ id: c.id, style: c.style, state: c.state, thumb: null }));
+      nextId = cards.reduce((m, c) => Math.max(m, c.id), 0) + 1;
+      current = Math.min(Math.max(saved.current, 0), cards.length - 1);
+      card.setState(cards[current].state || blank(cards[current].style));
+      renderRail();
+      syncStyleBar();
+      captureThumb();
+      // The thumbnails of the cards NOT on screen are drawn by loading each
+      // one into the engine in turn and photographing it, then putting the
+      // selected card back. It is the only way to a thumbnail -- the rail
+      // photographs the canvas -- and it happens once, at open.
+      for (let i = 0; i < cards.length; i++) {
+        if (i === current) continue;
+        card.setState(cards[i].state || blank(cards[i].style));
+        current = i;
+        captureThumb();
+      }
+      current = Math.min(Math.max(saved.current, 0), cards.length - 1);
+      card.setState(cards[current].state || blank(cards[current].style));
+      renderRail();
+      syncStyleBar();
+      captureThumb();
+      restored = true;
     }
 
     /* ---------- the style selector ---------- */
@@ -212,6 +299,10 @@ window.Carousel = (() => {
     // nested because a button cannot live inside a button -- and because the
     // trash must never select the card it is deleting.
     function renderRail() {
+      // Every structural change -- add, delete, select, duplicate, reorder,
+      // commit, undo -- ends here, so this one call covers all of them. Edits
+      // inside a card arrive by the other route, the thumbnail's debounce.
+      saveSoon();
       rail.textContent = '';
       if (isEmpty()) {
         const p = document.createElement('p');
@@ -414,8 +505,70 @@ window.Carousel = (() => {
     // Offered until the next card operation rather than for a number of
     // seconds: a timer would make whether you can undo depend on how fast you
     // read, and would make the test depend on the clock.
+    /* ---------- starting over ---------- */
+
+    // NEW CLEARS THE WHOLE SERIES, so it asks first -- in the rail's own
+    // message row rather than in a browser alert, which is where the per-card
+    // trash already puts its question. Escape and a click outside both take
+    // it back, by the listeners `start()` already installs for the trash.
+    let pendingNew = false;
+
+    function askNew() {
+      if (isEmpty() && !undoCard) { startNew(); return; }   // nothing to lose
+      pendingId = null;
+      pendingNew = true;
+      renderRail();
+    }
+
+    function cancelNew() {
+      if (!pendingNew) return;
+      pendingNew = false;
+      renderRail();
+    }
+
+    function startNew() {
+      pendingNew = false;
+      pendingId = null;
+      undoCard = null;
+      cards = [];
+      current = 0;
+      // The store is emptied rather than left to be overwritten: a writer who
+      // starts a new series and closes the tab should not find the old one
+      // waiting for them.
+      if (store) store.clear();
+      // The same cleared document deleting the LAST card loads: a blank
+      // provisional card with no text, image, logo setting or formatting
+      // carried over. One function, so the two routes cannot drift.
+      startTemp(FIRST, emptyDoc());
+      renderUndo();
+    }
+
     function renderUndo() {
       undoRow.textContent = '';
+      if (pendingNew) {
+        undoRow.hidden = false;
+        const n = cards.length;
+        const label = document.createElement('span');
+        label.textContent = n
+          ? `Start a new series? The ${n} card${n === 1 ? '' : 's'} here will be deleted.`
+          : 'Start a new series?';
+        undoRow.appendChild(label);
+        const go = document.createElement('button');
+        go.type = 'button';
+        go.className = 'rail-undo-btn';
+        go.id = 'newConfirm';
+        go.textContent = 'Start new';
+        go.addEventListener('click', startNew);
+        undoRow.appendChild(go);
+        const no = document.createElement('button');
+        no.type = 'button';
+        no.className = 'rail-undo-btn is-quiet';
+        no.id = 'newCancel';
+        no.textContent = 'Cancel';
+        no.addEventListener('click', cancelNew);
+        undoRow.appendChild(no);
+        return;
+      }
       if (!undoCard) { undoRow.hidden = true; return; }
       undoRow.hidden = false;
       const label = document.createElement('span');
@@ -440,6 +593,9 @@ window.Carousel = (() => {
         thumbTimer = null;
         maybeCommit();
         captureThumb();
+        // The edit route. maybeCommit() may have just turned the provisional
+        // card into a real one, so this runs after it rather than before.
+        saveSoon();
       }, 180);
     }
 
@@ -657,13 +813,22 @@ window.Carousel = (() => {
       // already painted is untouched.
       startTemp(FIRST, false);
       addBtn.addEventListener('click', addCard);
+      if (newBtn) newBtn.addEventListener('click', askNew);
+      // The saved series arrives after the workspace is already usable, which
+      // is deliberate: the store is fast but it is not instant, and a blank
+      // card you can type into beats a spinner you cannot.
+      ready = restore();
 
       // A confirmation that cannot be walked away from is a trap: Escape and
       // a click anywhere outside the rail both take it back.
       document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && pendingId !== null) { e.preventDefault(); cancelDelete(); }
+        if (e.key !== 'Escape') return;
+        if (pendingNew) { e.preventDefault(); cancelNew(); return; }
+        if (pendingId !== null) { e.preventDefault(); cancelDelete(); }
       });
       document.addEventListener('pointerdown', (e) => {
+        const inRow = e.target.closest && e.target.closest('.rail-undo, .film-strip');
+        if (pendingNew && !inRow) { cancelNew(); return; }
         if (pendingId === null) return;
         if (e.target.closest && e.target.closest('.card-slot')) return;
         cancelDelete();
@@ -705,6 +870,22 @@ window.Carousel = (() => {
       features: () => ({ ...FEAT }),
       duplicateCard,
       moveCard,
+      // The series between visits. `whenReady` is the restore, so a caller
+      // waits on it rather than guessing at a delay, and `flush` forces the
+      // debounced save for the same reason.
+      hasStore: () => !!store,
+      whenReady: () => ready || Promise.resolve(),
+      flush() {
+        clearTimeout(saveTimer);
+        saveTimer = null;
+        if (!store || !restored) return Promise.resolve(false);
+        const list = seriesNow();
+        return list.length ? store.save(list, current) : store.clear();
+      },
+      askNew,
+      cancelNew,
+      startNew,
+      pendingNew: () => pendingNew,
     };
   }
 

@@ -432,6 +432,9 @@
     const url = URL.createObjectURL(file);
     const img = new Image();
     img.onload = () => {
+      // The bytes ride on the image, so a saved card re-decodes the file the
+      // writer chose rather than a re-encode of it. See assets/store.js.
+      if (window.CardStore) window.CardStore.rememberSource(img, file);
       photo = { img, scaleMultiplier: 1, panX: 0, panY: 0, quarter: 0, fine: 0 };
       URL.revokeObjectURL(url);
       buildUploadSlot();

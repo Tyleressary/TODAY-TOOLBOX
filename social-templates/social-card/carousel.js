@@ -76,6 +76,10 @@
     signature,
     emptyDoc,
     thumbBg: '#c9edfa',
+    // The drawer this workspace's series is kept in. The two workspaces
+    // name different ones: a Cooking Club series and a Builder series are
+    // different work and must not overwrite each other.
+    store: 'carousel-builder',
     onRendered: (fn) => { window.__cardRendered = fn; },
   });
 })();

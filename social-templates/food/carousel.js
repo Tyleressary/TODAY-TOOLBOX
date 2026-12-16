@@ -37,6 +37,10 @@
     signature,
     emptyDoc,
     thumbBg: '#fff6ea',
+    // The drawer this workspace's series is kept in. The two workspaces
+    // name different ones: a Cooking Club series and a Builder series are
+    // different work and must not overwrite each other.
+    store: 'cooking-club',
     features: { duplicate: true, reorder: true },
     onRendered: (fn) => { window.__cardRendered = fn; },
   });

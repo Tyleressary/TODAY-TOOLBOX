@@ -60,6 +60,17 @@ their layouts.
   backdrop and the focus trap are the browser's. The download handler inside
   it is untouched: all six default cards export byte-identical through the
   dialog to the files they produced before the redesign.
+- **Your work is still there when you come back.** Close the tab, close the
+  browser, come back tomorrow — the cards in the filmstrip are where you left
+  them, with their copy, photographs and crops. It saves as you work; there is
+  no save button to forget. Three things worth knowing: it is kept in *this*
+  browser on *this* computer, so your laptop and your desktop each have their
+  own; a private window or clearing site data loses it; and two tabs open on
+  the same workspace will overwrite each other.
+- **New starts a fresh series**, from the tile beside `+` under the cards. It
+  asks first — *Start a new series? The 6 cards here will be deleted* — and
+  Escape or a click anywhere else takes the question back. Deleting a single
+  card is still the trash on that card.
 - **The date is already in the file name.** The dialog asks for
   `subject-yourinitials-YYMMDD` — *Ex: Craig-Melvin-birthday-TE-261216* — and
   opens with today's date in the box and the caret in front of it, so typing
