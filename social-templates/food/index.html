@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Bodoni:ital,wght@0,400..700;1,400..700&family=Source+Sans+3:wght@400;600;700;900&display=swap">
 <link rel="stylesheet" href="../../assets/toolbox.css?v=19">
 <link rel="stylesheet" href="../../assets/proofread.css?v=2">
-<link rel="stylesheet" href="../../assets/carousel.css?v=3">
+<link rel="stylesheet" href="../../assets/carousel.css?v=4">
 <link rel="stylesheet" href="style.css?v=7">
 </head>
 <body class="artkit">
@@ -92,14 +92,16 @@
             <span class="add-card-plus" aria-hidden="true">+</span>
             <span class="sr-only">Add card</span>
           </button>
-          <!-- NEW clears the whole series and starts a fresh one. It is a tile
-               of the strip rather than a control elsewhere, because what it
-               acts on is the strip; it asks first, in the row below, which is
-               where the per-card trash already puts its question. Same 56px
+          <!-- DELETE clears the whole series and leaves a blank card. It is a
+               tile of the strip rather than a control elsewhere, because what
+               it acts on is the strip; it asks first, in the row below, which
+               is where the per-card trash already puts its question. Same 56px
                tile as Add, so the strip's measured 112px height -- the number
-               the card's own size is budgeted against -- does not move. -->
-          <button type="button" class="add-card new-series" id="newSeries"
-                  title="Start a new series">New</button>
+               the card's own size is budgeted against -- does not move.
+               "Delete all" rather than "Delete", because the per-card trash
+               deletes too and a bare word would read as the card you are on. -->
+          <button type="button" class="add-card delete-all" id="deleteAll"
+                  title="Delete every card and start over"><span>Delete all</span></button>
         </div>
         <p class="rail-undo" id="railUndo" hidden></p>
       </section>
@@ -241,7 +243,7 @@
   <script src="recipe.js?v=5"></script>
   <script src="cover.js?v=4"></script>
   <script src="app.js?v=15"></script>
-  <script src="../../assets/carousel.js?v=2"></script>
+  <script src="../../assets/carousel.js?v=3"></script>
   <script src="carousel.js?v=2"></script>
 
 </body>

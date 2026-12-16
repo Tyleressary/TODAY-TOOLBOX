@@ -125,33 +125,34 @@ const HASH = async () => {
 
   /* ---------- 4. New asks, and only then clears ---------- */
 
-  await page.click('#newSeries');
+  await page.click('#deleteAll');
   await page.waitForTimeout(200);
   const asked = await page.evaluate(() => ({
-    pending: window.__carousel.pendingNew(),
+    pending: window.__carousel.pendingAll(),
     says: document.getElementById('railUndo').textContent,
     shown: !document.getElementById('railUndo').hidden,
   }));
-  ok(asked.pending && asked.shown && /2 cards here will be deleted/.test(asked.says),
-     `New asks before it clears -> "${asked.says.replace(/Start newCancel$/, '').trim()}"`);
+  ok(asked.pending && asked.shown && /Delete all 2 cards and start over\?/.test(asked.says),
+     `Delete all asks before it clears -> `
+     + `"${asked.says.replace(/Delete allCancel$/, '').trim()}"`);
 
-  await page.click('#newCancel');
+  await page.click('#deleteAllCancel');
   await page.waitForTimeout(200);
   s = await state();
-  ok(!(await page.evaluate(() => window.__carousel.pendingNew())) && s.count === 2,
+  ok(!(await page.evaluate(() => window.__carousel.pendingAll())) && s.count === 2,
      `Cancel leaves the series alone -> ${s.count} cards`);
 
   // Escape is the other way out, the same one the per-card trash offers.
-  await page.click('#newSeries');
+  await page.click('#deleteAll');
   await page.waitForTimeout(150);
   await page.keyboard.press('Escape');
   await page.waitForTimeout(200);
-  ok(!(await page.evaluate(() => window.__carousel.pendingNew())),
+  ok(!(await page.evaluate(() => window.__carousel.pendingAll())),
      'and so is Escape');
 
-  await page.click('#newSeries');
+  await page.click('#deleteAll');
   await page.waitForTimeout(150);
-  await page.click('#newConfirm');
+  await page.click('#deleteAllConfirm');
   await page.waitForTimeout(400);
   const fresh = await page.evaluate(() => ({
     count: window.__carousel.count(),
@@ -160,7 +161,7 @@ const HASH = async () => {
     photo: !!window.__card.getState().photo,
   }));
   ok(fresh.count === 0 && fresh.temp && !fresh.headline && !fresh.photo,
-     'Start new empties the carousel and loads a cleared card');
+     'Delete all empties the carousel and loads a cleared card');
   await reopen();
   s = await state();
   ok(s.count === 0 && s.temp, `and the old series does not come back -> ${s.count} cards`);
@@ -178,9 +179,9 @@ const HASH = async () => {
   await open(URL);
   s = await state();
   ok(s.count === 1, `and the Builder's own is still there -> ${s.count} card`);
-  await page.click('#newSeries');
+  await page.click('#deleteAll');
   await page.waitForTimeout(150);
-  await page.click('#newConfirm');
+  await page.click('#deleteAllConfirm');
   await page.waitForTimeout(300);
 
   ok(errs.length === 0, 'no js errors' + (errs.length ? ': ' + errs.join(' | ') : ''));

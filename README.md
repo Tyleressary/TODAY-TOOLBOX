@@ -67,10 +67,11 @@ their layouts.
   browser on *this* computer, so your laptop and your desktop each have their
   own; a private window or clearing site data loses it; and two tabs open on
   the same workspace will overwrite each other.
-- **New starts a fresh series**, from the tile beside `+` under the cards. It
-  asks first — *Start a new series? The 6 cards here will be deleted* — and
-  Escape or a click anywhere else takes the question back. Deleting a single
-  card is still the trash on that card.
+- **Delete all clears the series**, from the tile beside `+` under the cards,
+  leaving one blank card to start again from. It asks first — *Delete all 6
+  cards and start over?* — and Escape or a click anywhere else takes the
+  question back. Deleting a single card is still the trash on that card,
+  which is why this one says *all*.
 - **The date is already in the file name.** The dialog asks for
   `subject-yourinitials-YYMMDD` — *Ex: Craig-Melvin-birthday-TE-261216* — and
   opens with today's date in the box and the caret in front of it, so typing

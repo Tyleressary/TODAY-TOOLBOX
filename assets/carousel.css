@@ -319,16 +319,6 @@
    two do not read as equals: one of them deletes a day's work. */
 .rail-undo-btn.is-quiet { color: var(--text-dim); font-weight: 600; }
 
-/* NEW: the strip's second tile. The same box as Add, so the strip's measured
-   112px -- the height the card's own size is budgeted against -- does not
-   move. A WORD rather than a glyph, because there is no icon for "throw this
-   series away and start again" that anyone would read correctly. */
-.new-series {
-  width: auto;
-  min-width: 56px;
-  padding: 0 10px;
-  letter-spacing: 0.02em;
-}
 
 .card-thumb {
   position: relative;
@@ -402,6 +392,34 @@
   background: var(--select-tint);
 }
 .add-card-plus { font-size: 22px; line-height: 1; }
+
+/* DELETE ALL: the strip's second tile. The same box as Add, so the strip's
+   measured height -- the number the card's own size is budgeted against --
+   does not move. WORDS rather than a glyph, because there is no icon for
+   "throw this whole series away" that anyone would read correctly, and both
+   words rather than one because the per-card trash deletes too.
+   The label is a span so it is ONE flex item: a bare text node beside a <br>
+   would be two, and the line would break where the box did rather than where
+   the words do. */
+.delete-all {
+  width: auto;
+  min-width: 56px;
+  max-width: 72px;
+  padding: 0 10px;
+  letter-spacing: 0.02em;
+}
+
+.delete-all span { display: block; text-align: center; line-height: 1.25; }
+
+/* CORAL, not the Add tile's purple, and it must sit AFTER `.add-card:hover`
+   to win: the two have equal specificity, so the order is the mechanism.
+   Coral is what the per-card delete confirmation already uses -- action is
+   coral, selection is purple -- so the two destructive controls agree. */
+.delete-all:hover {
+  border-color: var(--accent);
+  color: var(--accent-dark);
+  background: var(--surface-2);
+}
 
 /* Duplicate and reorder, for a workspace that enables them. They sit at the
    foot of the slot, clear of the trash at its head and the number opposite

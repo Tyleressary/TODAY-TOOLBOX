@@ -204,8 +204,8 @@ BASE=http://localhost:9000 node tests/card-delete.js
   canvas hashing identically and the EXPORT byte-identical — the one that
   would catch a lossy re-encode of the picture. Then the rules around it: the
   provisional card nobody worked on is not saved, a deleted card stays
-  deleted, New asks before it clears and Cancel and Escape both take the
-  question back, a cleared series does not come back, and the Builder's
+  deleted, Delete all asks before it clears and Cancel and Escape both take
+  the question back, a cleared series does not come back, and the Builder's
   drawer is not Cooking Club's. Last, with `indexedDB` taken away before any
   of the page's scripts run, the workspace still opens, still edits and still
   commits — it simply does not remember.

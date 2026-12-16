@@ -46,7 +46,7 @@ window.Carousel = (() => {
     // rails to keep in step.
     const FEAT = { duplicate: false, reorder: false, ...(opts.features || {}) };
     const ids = { styleBar: 'styleBar', rail: 'cardRail', addBtn: 'addCard',
-                  newBtn: 'newSeries',
+                  newBtn: 'deleteAll',
                   undoRow: 'railUndo', toolsTitle: 'toolsTitle', stubNote: 'stubNote',
                   canvas: 'canvas', builder: '.builder', shared: '#panelShared',
                   ...(opts.ids || {}) };
@@ -507,27 +507,33 @@ window.Carousel = (() => {
     // read, and would make the test depend on the clock.
     /* ---------- starting over ---------- */
 
-    // NEW CLEARS THE WHOLE SERIES, so it asks first -- in the rail's own
-    // message row rather than in a browser alert, which is where the per-card
-    // trash already puts its question. Escape and a click outside both take
-    // it back, by the listeners `start()` already installs for the trash.
-    let pendingNew = false;
+    // DELETE ALL CLEARS THE WHOLE SERIES, so it asks first -- in the rail's
+    // own message row rather than in a browser alert, which is where the
+    // per-card trash already puts its question. Escape and a click outside
+    // both take it back, by the listeners `start()` already installs for the
+    // trash.
+    //
+    // It says "Delete all" rather than "Delete" because the per-card trash
+    // deletes as well, and a bare word beside it would read as the card you
+    // are on. It was called "New" first, and that was worse: next to the
+    // `+` tile it read as a second way to ADD something.
+    let pendingAll = false;
 
-    function askNew() {
-      if (isEmpty() && !undoCard) { startNew(); return; }   // nothing to lose
+    function askDeleteAll() {
+      if (isEmpty() && !undoCard) { doDeleteAll(); return; }   // nothing to lose
       pendingId = null;
-      pendingNew = true;
+      pendingAll = true;
       renderRail();
     }
 
-    function cancelNew() {
-      if (!pendingNew) return;
-      pendingNew = false;
+    function cancelDeleteAll() {
+      if (!pendingAll) return;
+      pendingAll = false;
       renderRail();
     }
 
-    function startNew() {
-      pendingNew = false;
+    function doDeleteAll() {
+      pendingAll = false;
       pendingId = null;
       undoCard = null;
       cards = [];
@@ -545,27 +551,27 @@ window.Carousel = (() => {
 
     function renderUndo() {
       undoRow.textContent = '';
-      if (pendingNew) {
+      if (pendingAll) {
         undoRow.hidden = false;
         const n = cards.length;
         const label = document.createElement('span');
         label.textContent = n
-          ? `Start a new series? The ${n} card${n === 1 ? '' : 's'} here will be deleted.`
-          : 'Start a new series?';
+          ? `Delete all ${n} card${n === 1 ? '' : 's'} and start over?`
+          : 'Start over?';
         undoRow.appendChild(label);
         const go = document.createElement('button');
         go.type = 'button';
         go.className = 'rail-undo-btn';
-        go.id = 'newConfirm';
-        go.textContent = 'Start new';
-        go.addEventListener('click', startNew);
+        go.id = 'deleteAllConfirm';
+        go.textContent = 'Delete all';
+        go.addEventListener('click', doDeleteAll);
         undoRow.appendChild(go);
         const no = document.createElement('button');
         no.type = 'button';
         no.className = 'rail-undo-btn is-quiet';
-        no.id = 'newCancel';
+        no.id = 'deleteAllCancel';
         no.textContent = 'Cancel';
-        no.addEventListener('click', cancelNew);
+        no.addEventListener('click', cancelDeleteAll);
         undoRow.appendChild(no);
         return;
       }
@@ -813,7 +819,7 @@ window.Carousel = (() => {
       // already painted is untouched.
       startTemp(FIRST, false);
       addBtn.addEventListener('click', addCard);
-      if (newBtn) newBtn.addEventListener('click', askNew);
+      if (newBtn) newBtn.addEventListener('click', askDeleteAll);
       // The saved series arrives after the workspace is already usable, which
       // is deliberate: the store is fast but it is not instant, and a blank
       // card you can type into beats a spinner you cannot.
@@ -823,12 +829,12 @@ window.Carousel = (() => {
       // a click anywhere outside the rail both take it back.
       document.addEventListener('keydown', (e) => {
         if (e.key !== 'Escape') return;
-        if (pendingNew) { e.preventDefault(); cancelNew(); return; }
+        if (pendingAll) { e.preventDefault(); cancelDeleteAll(); return; }
         if (pendingId !== null) { e.preventDefault(); cancelDelete(); }
       });
       document.addEventListener('pointerdown', (e) => {
         const inRow = e.target.closest && e.target.closest('.rail-undo, .film-strip');
-        if (pendingNew && !inRow) { cancelNew(); return; }
+        if (pendingAll && !inRow) { cancelDeleteAll(); return; }
         if (pendingId === null) return;
         if (e.target.closest && e.target.closest('.card-slot')) return;
         cancelDelete();
@@ -882,10 +888,10 @@ window.Carousel = (() => {
         const list = seriesNow();
         return list.length ? store.save(list, current) : store.clear();
       },
-      askNew,
-      cancelNew,
-      startNew,
-      pendingNew: () => pendingNew,
+      askDeleteAll,
+      cancelDeleteAll,
+      doDeleteAll,
+      pendingAll: () => pendingAll,
     };
   }
 

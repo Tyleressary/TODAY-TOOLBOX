@@ -506,14 +506,28 @@ so the whole team gets them, rather than in one person's browser.
   Known limits, stated rather than discovered: it is per-browser and
   per-computer, not sync; two tabs on one workspace overwrite each other,
   last write wins.
-- NEW CLEARS THE SERIES AND ASKS FIRST, in the rail's own message row rather
-  than a browser alert -- the row `renderUndo()` already owns, and the
+- DELETE ALL CLEARS THE SERIES AND ASKS FIRST, in the rail's own message row
+  rather than a browser alert -- the row `renderUndo()` already owns, and the
   question the per-card trash already asks in place, with Escape and an
   outside click both taking it back. It loads `emptyDoc()`, the same cleared
   document deleting the LAST card loads, so the two routes cannot drift. The
   tile is the Add tile's own box: the strip's height is what the card's size
   is budgeted against, and the card is still 504x630 and 480x600 with it
   there.
+  IT WAS CALLED "NEW" FIRST and that was worse, by request: beside the `+`
+  tile it read as a second way to ADD something. It says "Delete all" rather
+  than "Delete" for the matching reason -- the per-card trash deletes too, so
+  a bare word next to it would read as the card you are on. The identifiers
+  followed the label (`deleteAll`, `askDeleteAll`, `pendingAll`) rather than
+  being left to mean the opposite of what the control does: they were one day
+  old and in four files, which is not the churn the repository's
+  keep-the-old-name rule is about.
+  Its hover is CORAL and must sit AFTER `.add-card:hover` in the stylesheet
+  to win -- equal specificity, so the order is the whole mechanism. Coral is
+  what the per-card delete confirmation already uses, so the two destructive
+  controls agree, and the label is a `<span>` so it is ONE flex item: a bare
+  text node beside a `<br>` would be two, and the line would break where the
+  box did rather than where the words do.
 - The rail's `+ Add card` with a provisional card live COMMITS that one
   rather than adding a second blank beside it; with none live it adds a
   committed card as it always has. `addCard()` still hands over the
