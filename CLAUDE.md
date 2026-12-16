@@ -347,6 +347,25 @@ so the whole team gets them, rather than in one person's browser.
   confirm all still run. Verified the way it matters: all six default cards
   export BYTE-IDENTICAL through the dialog to the files they produced
   before the redesign.
+- THE DATE IS ALREADY IN THE BOX. The newsroom names a file
+  `subject-initials-YYMMDD`, the dialog says so above the field with the
+  team's own example, and the date is the one part of that the tool knows --
+  so it is filled in and the CARET IS PUT IN FRONT OF IT, which on an
+  untouched field is position 0. The writer types the subject and their
+  initials and the name completes itself. That replaced `select()`, whose
+  whole point was that the first keystroke replaced the value: with a date
+  in there, select-all would have thrown it away.
+  It is computed when the dialog OPENS and never at load, because a
+  workspace left open overnight would otherwise export yesterday's date, and
+  only the tail THIS PAGE put there is ever rewritten -- `autoTail` is what
+  remembers it, so characters the writer typed are never touched and
+  reopening cannot stack a second date on a name. Both engines carry their
+  own copy, as they already do for the dialog's wiring; `card-core.js` is
+  shared by the two Food cards and not by the Builder.
+  The sanitiser gained ONE thing for it, `.replace(/^-+|-+$/g, '')`: a
+  writer who types nothing downloads `261216.jpg` rather than `-261216.jpg`.
+  The placeholders and the `social-card` / `cooking-club` fallbacks are
+  untouched and still answer a field that is cleared.
 - THE GRADIENT HAS ONE COLOUR, `GRAD_BASE`, and the eyedropper and the Auto
   chip that used to choose it are gone by request. The value is
   `--blue-200`, the card's own ground, and that is the whole reason it is

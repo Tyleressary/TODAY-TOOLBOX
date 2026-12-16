@@ -58,6 +58,14 @@ their layouts.
   backdrop and the focus trap are the browser's. The download handler inside
   it is untouched: all six default cards export byte-identical through the
   dialog to the files they produced before the redesign.
+- **The date is already in the file name.** The dialog asks for
+  `subject-yourinitials-YYMMDD` — *Ex: Craig-Melvin-birthday-TE-261216* — and
+  opens with today's date in the box and the caret in front of it, so typing
+  `Craig-Melvin-birthday-TE` is the whole job. The date is read when the
+  dialog opens rather than when the page loads, so a workspace left open
+  overnight gets tomorrow's date tomorrow, and only the date the tool put
+  there is ever rewritten: reopening never stacks a second one on a name you
+  have typed.
 - **The gradient has one colour.** The eyedropper and the Auto chip are gone;
   `GRAD_BASE` is `--blue-200`, which is the colour the reference card
   already blended its scrim from — so the reference design is byte-identical

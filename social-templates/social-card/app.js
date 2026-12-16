@@ -6009,13 +6009,45 @@
   const exportBtn = document.getElementById('exportBtn');
   const exportModal = document.getElementById('exportModal');
   const exportCancel = document.getElementById('exportCancel');
+  // THE DATE IS ALREADY IN THE BOX. The newsroom names a file
+  // subject-initials-YYMMDD, and the date is the one part of that the tool
+  // knows, so it is filled in and the caret is put IN FRONT of it: the writer
+  // types the subject and their initials and the date is already there.
+  //
+  // It is computed when the dialog OPENS and not at load, because a workspace
+  // left open overnight would otherwise export yesterday's date. Only the tail
+  // this page itself put there is ever rewritten -- characters the writer
+  // typed are never touched, which is the same promise the punctuation
+  // converter makes.
+  let autoTail = '';
+  function todayTail() {
+    const d = new Date();
+    const p = (n) => String(n).padStart(2, '0');
+    return `-${p(d.getFullYear() % 100)}${p(d.getMonth() + 1)}${p(d.getDate())}`;
+  }
+  function fillExportDate() {
+    const tail = todayTail();
+    const v = filenameInput.value;
+    if (!v) filenameInput.value = tail;
+    else if (autoTail && v.endsWith(autoTail)) {
+      filenameInput.value = v.slice(0, v.length - autoTail.length) + tail;
+    }
+    autoTail = tail;
+    // The caret goes where the typing goes: in front of the date, which on an
+    // untouched field is position 0. select() would have put the whole value
+    // -- the date included -- in the way of the first keystroke.
+    const end = filenameInput.value.length;
+    const at = filenameInput.value.endsWith(tail) ? end - tail.length : end;
+    filenameInput.setSelectionRange(at, at);
+  }
+
   if (exportBtn && exportModal) {
     exportBtn.addEventListener('click', () => {
       // showModal() rather than show(): it is the one that brings the
       // backdrop, traps focus and lets Escape close it.
       if (!exportModal.open) exportModal.showModal();
       filenameInput.focus();
-      filenameInput.select();
+      fillExportDate();
     });
     if (exportCancel) exportCancel.addEventListener('click', () => exportModal.close());
     // Enter in the filename field means "download", not "submit a form that
@@ -6053,7 +6085,10 @@
     }
 
     const raw = filenameInput.value.trim() || 'social-card';
-    const safe = raw.replace(/[^a-z0-9-_ ]/gi, '').trim().replace(/\s+/g, '-') || 'social-card';
+    // The trailing hyphen trim is what the prefilled date needs: a writer who
+    // types nothing downloads 261216.jpg rather than -261216.jpg.
+    const safe = raw.replace(/[^a-z0-9-_ ]/gi, '').trim().replace(/\s+/g, '-')
+                    .replace(/^-+|-+$/g, '') || 'social-card';
     const a = document.createElement('a');
     a.href = canvas.toDataURL('image/jpeg', EXPORT_Q);
     a.download = `${safe}.jpg`;

@@ -225,7 +225,10 @@ window.FoodCore = (() => {
   // writes 4:4:4 only at 1.
   function saveJPEG(canvas, raw, fallback) {
     const base = (raw || '').trim() || fallback;
-    const safe = base.replace(/[^a-z0-9-_ ]/gi, '').trim().replace(/\s+/g, '-') || fallback;
+    // The trailing hyphen trim is what the prefilled date needs: a writer who
+    // types nothing downloads 261216.jpg rather than -261216.jpg.
+    const safe = base.replace(/[^a-z0-9-_ ]/gi, '').trim().replace(/\s+/g, '-')
+                     .replace(/^-+|-+$/g, '') || fallback;
     const a = document.createElement('a');
     a.href = canvas.toDataURL('image/jpeg', EXPORT_Q);
     a.download = `${safe}.jpg`;

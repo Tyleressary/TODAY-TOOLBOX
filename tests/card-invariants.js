@@ -219,6 +219,69 @@ const ok = (c, m) => { console.log((c ? '  PASS  ' : '  FAIL  ') + m); if (!c) f
   ok(dlgCheck.focused === 'filename' && dlgCheck.name === 'social-card',
      `with the filename focused and defaulted -> "${dlgCheck.name}"`);
 
+  // ---- and the date is already in the box
+  // The newsroom's filename is subject-initials-YYMMDD. The date is the one
+  // part of that the tool knows, so it is filled in and the caret is put in
+  // FRONT of it; the writer types the rest. The expected value is computed in
+  // the PAGE, from the same clock the engine read, so this cannot fail at a
+  // midnight that falls between the two.
+  const nameBox = await page.evaluate(async () => {
+    const f = document.getElementById('filename');
+    f.value = '';
+    document.getElementById('exportBtn').click();
+    await new Promise(r => setTimeout(r, 200));
+    const d = new Date();
+    const p2 = (n) => String(n).padStart(2, '0');
+    return {
+      v: f.value, at: f.selectionStart,
+      want: `-${p2(d.getFullYear() % 100)}${p2(d.getMonth() + 1)}${p2(d.getDate())}`,
+      rule: (document.getElementById('nameRule') || {}).textContent || '',
+    };
+  });
+  ok(nameBox.v === nameBox.want && /^-\d{6}$/.test(nameBox.v),
+     `the Export dialog opens with today's date in the field -> "${nameBox.v}"`);
+  ok(nameBox.at === 0,
+     `and the caret in front of it, so the first keystroke does not wipe it -> ${nameBox.at}`);
+  ok(/subject-yourinitials-YYMMDD/.test(nameBox.rule)
+     && /Craig-Melvin-birthday-TE-261216/.test(nameBox.rule),
+     `the dialog says how to name a file -> "${nameBox.rule.slice(0, 48)}..."`);
+
+  // Typing is all the writer does, and reopening must not stack a second date.
+  await page.keyboard.type('Craig-Melvin-birthday-TE');
+  const typed = await page.evaluate(async () => {
+    const f = document.getElementById('filename');
+    const after = f.value;
+    document.getElementById('exportCancel').click();
+    await new Promise(r => setTimeout(r, 150));
+    document.getElementById('exportBtn').click();
+    await new Promise(r => setTimeout(r, 200));
+    return { after, reopened: f.value };
+  });
+  ok(typed.after === `Craig-Melvin-birthday-TE${nameBox.want}`,
+     `typing the subject and initials completes the name -> "${typed.after}"`);
+  ok(typed.reopened === typed.after,
+     `and reopening does not stack a second date on it -> "${typed.reopened}"`);
+
+  // A writer who types nothing gets the date, not a file called "-261216".
+  await page.evaluate(() => { document.getElementById('filename').value = ''; });
+  await page.evaluate(async () => {
+    document.getElementById('exportCancel').click();
+    await new Promise(r => setTimeout(r, 150));
+    document.getElementById('exportBtn').click();
+    await new Promise(r => setTimeout(r, 200));
+  });
+  const [dl] = await Promise.all([
+    page.waitForEvent('download'),
+    page.click('#downloadBtn'),
+  ]);
+  ok(dl.suggestedFilename() === `${nameBox.want.slice(1)}.jpg`,
+     `and the date alone writes a file with no leading hyphen -> ${dl.suggestedFilename()}`);
+  await page.evaluate(() => {
+    const dlg = document.getElementById('exportModal');
+    document.getElementById('filename').value = '';
+    if (dlg.open) dlg.close();
+  });
+
   // ---- the toolbar fits beside the card on a desktop
   // It held 840px of controls in 630px of column and had to be scrolled.
   // Pairing them two abreast in a 360px column brought it to ~483. These

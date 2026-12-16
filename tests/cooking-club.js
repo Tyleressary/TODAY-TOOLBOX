@@ -220,10 +220,19 @@ const ok = (c, m) => { console.log((c ? '  PASS  ' : '  FAIL  ') + m); if (!c) f
       await new Promise((r) => setTimeout(r, 200));
       const typesBox = q('.rail-col .style-bar');
       const filmBox = q('.canvas-col .film-strip');
+      // The export dialog is the same dialog on both workspaces, so the
+      // prefilled date is checked on both: the field holds today's YYMMDD
+      // with the caret in front of it, and the rule is on screen.
+      const f = document.getElementById('filename');
+      const d = new Date();
+      const p2 = (n) => String(n).padStart(2, '0');
       return {
         // The lockup is one supplied image now, so the name is its alt text
         // rather than a word set beside the mark.
         header: !!q('.app-header-inner'),
+        dateIn: f.value, dateWant: `-${p2(d.getFullYear() % 100)}${p2(d.getMonth() + 1)}${p2(d.getDate())}`,
+        caretAt: f.selectionStart,
+        rule: (document.getElementById('nameRule') || {}).textContent || '',
         name: q('.app-logo') ? q('.app-logo').alt : null,
         lockupLoaded: !!(q('.app-logo') && q('.app-logo').complete && q('.app-logo').naturalWidth > 0),
         before, opened, closed: !dlg.open,
@@ -241,6 +250,10 @@ const ok = (c, m) => { console.log((c ? '  PASS  ' : '  FAIL  ') + m); if (!c) f
        'Export opens a dialog and closes it, with no inline download row left under the canvas');
     ok(shell.typesLeft && shell.filmUnderCanvas && shell.belowCard,
        'card types on the left, the filmstrip under the card');
+    ok(shell.dateIn === shell.dateWant && shell.caretAt === 0
+       && /subject-yourinitials-YYMMDD/.test(shell.rule),
+       `${name}: Export opens with today's date in the file name and the caret `
+       + `in front of it -> "${shell.dateIn}"`);
   }
 
   console.log(fails ? `\nFAILURES: ${fails}` : '\nall checks passed');
