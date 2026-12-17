@@ -7,31 +7,30 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Bodoni:ital,wght@0,400..700;1,400..700&family=Source+Sans+3:wght@400;600;700;900&display=swap">
-<link rel="stylesheet" href="../../assets/toolbox.css?v=20">
+<link rel="stylesheet" href="../../assets/toolbox.css?v=21">
 <link rel="stylesheet" href="style.css?v=12">
 </head>
 <body class="artkit">
   <header class="app-header">
-    <!-- THE ARTKIT BAR, the same shell on every page of the toolbox: the
-         lockup and the way home at the left, ONE centre slot, and Export
-         hard right where there is something to export. The centre holds the
-         page's own name while you are working in a template and the way back
-         when you are not, which is what tells the two kinds of page apart.
+    <!-- THE ARTKIT BAR IS THE WHOLE HEADER, the same shell on every page of
+         the toolbox: the lockup and the way home at the left, Export hard
+         right where there is something to export, and NOTHING between them.
+         The centre slot held a template's own name and a way back elsewhere,
+         and it went by request with the lavender band and the line of
+         explanatory copy under it -- the bar says where you are, the page's
+         own content says what it is, and neither repeats the other.
          Written in the markup rather than built by a script, so a page with
          no canvas needs no JavaScript to show its own header. -->
     <div class="app-header-inner">
-      <div class="app-brand">
+      <h1 class="app-brand">
         <a class="app-brand-link" href="../../index.html" title="Artkit home">
           <img src="../../assets/artkit/artkit-logo.png?v=1" alt="TODAY Artkit"
                class="app-logo">
         </a>
-      </div>
+      </h1>
       <a class="app-home" href="../../index.html" aria-label="Artkit home" title="Artkit home">
         <img src="../../assets/artkit/icon-home.png?v=1" alt="" aria-hidden="true">
       </a>
-      <div class="app-centre">
-        <h1 class="app-title">Tease Image Branding Kit</h1>
-      </div>
       <button type="button" class="btn btn-export app-export" id="exportBtn">
         <img src="../../assets/artkit/icon-download.png?v=1" alt="" aria-hidden="true"
              class="btn-icon">
@@ -39,10 +38,6 @@
       </button>
     </div>
   </header>
-  <header class="page-shell">
-    <p class="page-intro">One image or a 2-split at 2400&times;1200 or 1000&times;1000, with a branding bug locked to a bottom corner.</p>
-  </header>
-
   <main class="tool-main">
     <section class="layout-panel" aria-label="Branding options">
       <div class="control-group">

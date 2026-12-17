@@ -151,10 +151,6 @@
   --radius-lg: 20px;
   --radius-pill: 999px;
 
-  /* The TODAY wordmark fills the logo's full height, so a heading matches it
-     when its CAP height equals --logo-h. Libre Bodoni's cap is 0.77em
-     (measured), hence the divisor below -- the two stay locked at any width. */
-  --logo-h: clamp(16px, 2.6vw, 38px);
   --content-max: 1120px;
   --gutter: clamp(20px, 5vw, 48px);
   --tile: 172px;
@@ -198,80 +194,33 @@ a { color: inherit; }
 }
 
 /* ===================================================================
-   Brand band — the lavender header on every page
+   THE BAR IS THE WHOLE HEADER
+   ===================================================================
+
+   The lavender brand band and the line of explanatory copy under it both
+   went by request once the bar reached every page: the band repeated what
+   the bar already showed, and on a template page the intro sat between the
+   writer and the tool. With them went the bar's own centre slot -- the
+   page's name on a template, `<- back` elsewhere -- so the bar now holds
+   the lockup and the way home at the left and Export hard right, and
+   nothing at all between them.
+   What that leaves: every page's heading is the LOCKUP, whose alt text is
+   already "TODAY Artkit". The band's `h1.brand-word` and the bar's
+   `h1.app-title` were the heading on nine of the eleven pages, so without
+   this the pages would have none; `.app-brand` is the `<h1>` everywhere
+   now, which is the pattern the band's own `brand-band-title` used where a
+   page's name WAS the mark. It costs no box: the rule below sets
+   `margin: 0` over a block-level image.
    =================================================================== */
 
-.brand-band {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: clamp(8px, 1.4vw, 16px);
-  flex-wrap: nowrap;
-  text-align: center;
-  background: var(--band);
-  border-radius: var(--radius-lg);
-  padding: clamp(18px, 3.2vw, 30px) var(--space-4);
-  margin: var(--space-4) auto var(--space-5);
-}
-
-.brand-band .site-logo {
-  height: var(--logo-h);
-  width: auto;
-  flex-shrink: 0;
-  display: block;
-}
-
-/* Where the page's name IS the wordmark -- the TODAY workspace -- the mark
-   carries the heading, so the h1 is a wrapper and must not contribute a box
-   of its own. A flex container, rather than the default block, because an
-   inline image leaves its baseline's descender space under it and the band
-   would grow by a few pixels. */
-.brand-band-title {
-  margin: 0;
-  display: flex;
-  align-items: center;
-  /* A band takes its depth from the WORD beside the mark, which is taller
-     than the mark itself -- 48.6px against 37.4 at this viewport -- so
-     dropping the word would have made this one header 11px shallower than
-     it was. The word's own line box is therefore borrowed as a floor rather
-     than a number being invented, and the band is left at exactly the depth
-     it had. The workspace's own tighter padding (social-card/style.css,
-     which trims the header so the card and the download button share one
-     screen) still applies on top, as it did before. */
-  min-height: calc(var(--logo-h) / 0.77);
-}
-
-/* The page name, set in italic display type beside the wordmark. */
-.brand-word {
-  margin: 0;
-  font-family: var(--font-display);
-  font-style: italic;
-  font-weight: 400;
-  font-size: calc(var(--logo-h) / 0.77);
-  line-height: 1;
-  letter-spacing: -0.01em;
-  white-space: nowrap;
-  color: var(--text);
-}
-
-/* The intro's negative top margin BELONGED TO THE BAND it sat under: it
-   tucked the line up into the band's own bottom padding. The tool pages have
-   no band any more -- their name is in the bar -- and there the pull dragged
-   the intro up THROUGH the bar, measured at 28px of overlap. So the tuck is
-   the pairing's rather than the paragraph's, and a bare intro gets ordinary
-   space above it. The two landing pages still have a band and are unchanged. */
-.page-intro {
-  margin: 0 auto var(--space-5);
-  max-width: 62ch;
-  text-align: center;
-  color: var(--text-dim);
-  font-size: var(--text-lg);
-}
-
-.brand-band + .page-intro { margin-top: calc(var(--space-4) * -1); }
-
-/* The bar is its own block, so what follows it starts clear of it. */
-.app-header + .page-shell { padding-top: var(--space-4); }
+/* The bar is its own block, so what follows it starts clear of it. The
+   intro's `<header>` used to be that neighbour on a tool page and is gone,
+   which leaves `.tool-main` -- and it carries no top padding of its own
+   (see its rule below), so it is named here too. The two card workspaces
+   need neither: `.builder` has its own top padding in each workspace's
+   stylesheet. */
+.app-header + .page-shell,
+.app-header + .tool-main { padding-top: var(--space-4); }
 
 /* ===================================================================
    Card grid — flex, not auto-fit grid, so a short final row stays
@@ -676,14 +625,6 @@ a { color: inherit; }
     --tile: 156px;
     --card: 168px;
   }
-  /* The logo and heading stay on one row; a very long title wraps within
-     itself here rather than pushing the page sideways. */
-  .brand-band {
-    gap: 8px;
-    padding-left: var(--space-3);
-    padding-right: var(--space-3);
-  }
-  .brand-word { white-space: normal; }
   /* Labels keep --text-lg at every width on purpose: at 19px/700 they are
      "large text", so the 3:1 ratio applies and the red fill stays legible.
      Shrinking them would push white-on-red under the 4.5:1 normal-text bar. */
@@ -1012,63 +953,6 @@ body.artkit {
    is the tint behind it rather than a change to the artwork. */
 .app-home img { width: 19px; height: 19px; display: block; }
 .app-home:hover { background: var(--select-tint); }
-
-/* THE CENTRE SLOT. One slot, two things: the page's own title while you are
-   working in a template, and the way back when you are not -- which is the
-   whole of what tells the two kinds of page apart in this bar.
-   `flex: 1 1 auto` rather than a three-column grid, because the bar WRAPS at
-   phone width and a grid would not; the cost is that the title centres in
-   the space left between the brand and Export rather than on the bar's own
-   axis, which at every width the toolbox is used at is a few pixels. */
-.app-centre {
-  flex: 1 1 auto;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin: 0;
-}
-
-/* The title is the LOCKUP'S OWN HEIGHT, 26px, in the heaviest weight the
-   self-hosted face carries -- so a page's name reads as the same order of
-   thing as the mark beside it. It must not be taller than the 34px home
-   icon or the 36px Export button, because those already set the bar's
-   depth and the card's height budget is measured against it. */
-.app-title {
-  margin: 0;
-  font-family: var(--font-ui);
-  font-weight: 900;
-  font-size: 26px;
-  line-height: 1.1;
-  letter-spacing: -0.01em;
-  color: var(--text);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* The same size and weight, built to the `.app-home` pattern rather than a
-   new one: a quiet control that reads as part of the bar. The chevron is
-   coral because it is the thing that acts. */
-.app-back {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  /* 2px rather than 4: at 26px type the pill would otherwise stand 36.6px
-     and make the landing pages' bar a pixel deeper than every other one. */
-  padding: 2px 14px;
-  border-radius: var(--radius-pill);
-  font-family: var(--font-ui);
-  font-weight: 900;
-  font-size: 26px;
-  line-height: 1.1;
-  color: var(--text);
-  text-decoration: none;
-  transition: background 0.14s ease;
-}
-
-.app-back:hover { background: var(--select-tint); }
-.app-back-arrow { color: var(--accent); line-height: 1; }
 
 /* The export sits hard right, which is the only thing in the bar that is
    not navigation. */

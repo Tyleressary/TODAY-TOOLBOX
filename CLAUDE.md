@@ -192,19 +192,17 @@ so the whole team gets them, rather than in one person's browser.
   placed both above and below centred text. At 75 or 100 there is nowhere legal
   to put one and the bubble appears frozen. Do not raise it without re-running
   the free-space count.
-- THE NAMES ON THE LANDING PAGE are the team's, and the pattern behind them
-  is one rule: a page's brand band is the TODAY lockup plus the word that
-  FOLLOWS "TODAY". The root reads lockup + "Toolbox", the Food workspace
-  lockup + "Food" = TODAY Food. The Carousel Builder is called simply TODAY,
-  so there is no word left and the lockup IS the page heading
-  (`h1.brand-band-title` wrapping the mark, whose alt text is already
-  "TODAY"). That heading carries a `min-height` of the word's own line box,
-  borrowed rather than invented, so dropping the word did not make that one
-  band 11px shallower than it was. Internal identifiers, folder names
-  (`social-card/`, `food/`), the export filename prefix `cooking-club` and
-  every comment still say the old names on purpose: a mechanical rename
-  would change the file every export is called and bury the change that
-  mattered.
+- THE NAMES ON THE LANDING PAGES are the team's, and they live in the TILES
+  now: the brand band that used to carry a page's own name is gone with the
+  rest of the page furniture (see the bar's rule below), so what names a
+  workspace is the tile you click to reach it and the browser tab's title.
+  The rule those names follow is unchanged -- the TODAY lockup plus the word
+  that FOLLOWS "TODAY", so the Food workspace is TODAY Food and the Carousel
+  Builder is called simply TODAY, with no word left after the mark.
+  Internal identifiers, folder names (`social-card/`, `food/`), the export
+  filename prefix `cooking-club` and every comment still say the old names on
+  purpose: a mechanical rename would change the file every export is called
+  and bury the change that mattered.
 - A template that is ANNOUNCED BUT NOT BUILT is a `<span class="template-tile
   is-soon">`, never an `<a>`, and that is the mechanism rather than the
   styling: with no href there is nothing to click, nothing for Tab to reach,
@@ -308,27 +306,31 @@ so the whole team gets them, rather than in one person's browser.
   grid was derived from what these controls RENDER at (Place 160, Align
   98), so a tray that costs more pushes Place past its column. Measured at
   170 with a 3px tray, 166 with this one.
-- THE HEADER IS ONE BAR ON EVERY PAGE OF THE TOOLBOX, which is what it was
-  asked to be: the two workspaces had it and the other nine pages carried a
-  `.brand-band` and a `.home-link` pill instead -- two shells for one
-  product. It WRAPS at phone width rather than overflowing.
-  THREE SLOTS: the lockup and the way home at the left, ONE centre, and
-  Export hard right where there is something to export. The CENTRE is what
-  tells the two kinds of page apart -- the page's own name while you are
-  working in a template, `&lsaquo; back` when you are not:
-
-  | page | centre | Export |
-  |---|---|---|
-  | the five editorial templates, Split Image | its title | yes |
-  | Carousel Builder, TODAY Food | TODAY / TODAY Food | yes |
-  | Editorial Templates, Social Templates | `&lsaquo; back` | no |
-  | the root home page | nothing -- it IS home | no |
-
-  The title is Source Sans 3 at 900 and 26px, THE LOCKUP'S OWN HEIGHT, so a
-  page's name reads as the same order of thing as the mark beside it. It is
-  the page's `<h1>` and the lockup is a plain `<div>`, because the page's own
-  name is the heading and the product's mark is branding -- except on the
-  root, where the lockup IS the page's name and keeps the `<h1>`.
+- THE BAR IS THE WHOLE HEADER, ON EVERY PAGE OF THE TOOLBOX. It was asked to
+  be one shell everywhere -- the two workspaces had it and the other nine
+  pages carried a `.brand-band` and a `.home-link` pill instead, two shells
+  for one product -- and then asked to be ONLY that. It holds the lockup and
+  the way home at the left, Export hard right where there is something to
+  export, and NOTHING between them, on all eleven pages. It WRAPS at phone
+  width rather than overflowing.
+  WHAT WENT, and it went by request after being looked at: the bar's own
+  CENTRE SLOT, which carried a template's name in Source Sans 3 Black at the
+  lockup's 26px and `&lsaquo; back` on the two landing pages; the lavender
+  `.brand-band` under it, the TODAY mark plus a page's own word; and
+  `.page-intro`, the line of explanatory copy under that. The bar says where
+  you are, the page's own content says what it is, and neither repeats the
+  other. The two landing pages are the bar and their grid of tiles, nothing
+  else -- which was confirmed before it was built, not assumed.
+  So there is NO CONTROL THAT NAMES A PAGE anywhere in the shell, and that is
+  the rule rather than an omission. Do not re-add a title, a band or an intro
+  as a missing feature; all of it is in the history.
+  THE LOCKUP IS THE HEADING, on every page. `h1.brand-word` in the band and
+  `h1.app-title` in the bar were the `<h1>` on nine of the eleven pages, so
+  removing both would have left them with no heading at all; `.app-brand` is
+  the `<h1>` everywhere now and the mark's own alt text, "TODAY Artkit", is
+  the name. That is the pattern the band itself used where a page's name WAS
+  the mark (`h1.brand-band-title`), and it costs no box: `.app-brand` sets
+  `margin: 0` over a block-level image, measured at 58px before and after.
   THE MARKUP IS WRITTEN INTO EACH PAGE rather than built by a script: a
   landing page has no canvas and no reason to need JavaScript to show its own
   header.
@@ -339,14 +341,12 @@ so the whole team gets them, rather than in one person's browser.
   here is border-box, so the rule is the whole 58 and not the 36 of its
   contents. It is also what the card's height budget is measured against, so
   the cards are still 504x630 and 480x600.
-  The two LANDING pages keep their own `.brand-band` below the bar: it is the
-  TODAY mark plus their own word, which is how those pages announce
-  themselves, and it does not repeat the ARTKIT lockup above it. The ROOT's
-  band went, because there it was the same lockup twice.
-  `.page-intro`'s negative top margin BELONGED TO THE BAND it sat under --
-  measured, with the band gone it dragged the line 28px up through the bar --
-  so it is `.brand-band + .page-intro` now and a bare intro gets ordinary
-  space.
+  `.app-header + .page-shell` is what keeps a page's content clear of the
+  bar, and it names `.tool-main` TOO. The intro's `<header class="page-shell">`
+  used to be the bar's neighbour on a tool page; with it gone the neighbour
+  is `.tool-main`, which carries no top padding of its own, and without the
+  second selector every editorial tool's first control sat against the bar.
+  The two workspaces need neither -- `.builder` has its own.
 - EXPORT REPLACED EVERY TOOL'S OWN DOWNLOAD BUTTON, and the mechanism is that
   THE IDS DID NOT CHANGE. Each editorial tool had an `.export-panel` holding
   `<input id="filename">` and `<button id="downloadBtn">`; the panel is the

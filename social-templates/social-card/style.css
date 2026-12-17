@@ -177,16 +177,6 @@
 .toggle-row input { accent-color: var(--select); }
 
 /* ===================================================================
-   Vertical rhythm -- the page is built to put the control bar, the
-   whole card and the download button within one screen.
-   =================================================================== */
-
-.brand-band {
-  margin: var(--space-2) auto var(--space-3);
-  padding: clamp(10px, 1.8vw, 16px) var(--space-4);
-}
-
-/* ===================================================================
    The Carousel Builder workspace. Style selector across the top, the
    cards down the left, the card being edited in the middle, its
    toolbar on the right, file name and download under the canvas.

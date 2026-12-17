@@ -1626,17 +1626,18 @@ a spaced hyphen between words is exactly the incorrect form the standard names.
 
 Shared in `assets/toolbox.css` and used by every page.
 
-- **Type**: Libre Bodoni (`--font-display`) for the page name in the header band
-  and the home link; Source Sans 3 (`--font-ui`) for all functional UI. Both load
+- **Type**: Libre Bodoni (`--font-display`) for display italic on the cards;
+  Source Sans 3 (`--font-ui`) for all functional UI. Both load
   from Google Fonts. Mada stays self-hosted and is reserved for the Word
   template's canvas output, where a runtime font failure would corrupt the export.
-- **Header**: `.app-header` — the Artkit bar, on every page: the ARTKIT lockup
-  and the way home at the left, one centre slot (the template's name, or
-  **‹ back**), and Export hard right. 58px deep everywhere, which is what the
-  card workspaces' height budget is measured against. `.brand-band` — the
-  lavender (`--purple-100`) band with the TODAY wordmark and the page name —
-  survives on the two category pages only, under the bar, as how those pages
-  announce themselves.
+- **Header**: `.app-header` — the Artkit bar, and the whole header, on every
+  page: the ARTKIT lockup and the way home at the left, Export hard right
+  where there is something to export, and nothing between them. 58px deep
+  everywhere, which is what the card workspaces' height budget is measured
+  against. The bar's centre slot (a template's name, or **‹ back**), the
+  lavender `.brand-band` and the `.page-intro` line under it were all removed
+  by request; the lockup's own alt text is each page's `<h1>`. Content clears
+  the bar through `.app-header + .page-shell, .app-header + .tool-main`.
 - **Cards**: `.category-card` is the envelope used on the home page (tinted body,
   saturated flap cut with `clip-path`); `.template-tile` is the flat square used
   on category pages. Fill and label ink are paired by the `.fill-*` classes.
@@ -1654,9 +1655,10 @@ Shared in `assets/toolbox.css` and used by every page.
 - **Contrast elsewhere**: body and control text all meet AA. Selected controls
   use `--purple-500` rather than red, because white on red-500 is 3.2:1 — fine
   for the large Download button, not for a 14px control label.
-- **Header sizing**: `--logo-h` drives both the wordmark height and the heading
-  size. Libre Bodoni's cap height is 0.77em (measured), so the heading is set to
-  `--logo-h / 0.77` and its capitals match the TODAY wordmark at every width.
+- **Header sizing**: the bar is sized by the lockup (26px) against
+  `.app-header-inner`'s `min-height: 58px`, which is what holds the home
+  page's bar — the lockup is all it carries — to the same depth as a bar with
+  a 36px Export button in it.
 
 ## Palette
 

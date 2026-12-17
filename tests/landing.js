@@ -152,11 +152,13 @@ const LABEL = `(el) => el.innerHTML.replace(/<br\\s*\\/?>/g, ' ')
     });
     ok(r.title === title && r.canvas,
        `tile ${i + 1} opens the same workspace, titled "${r.title}"`);
-    // The lockup is the product's branding and the PAGE'S OWN NAME is now in
-    // the bar's centre, so the heading is that title rather than the mark.
+    // THE LOCKUP CARRIES THE HEADING. The bar's centre slot is gone -- no
+    // title on a template, no way back on a landing page -- so the mark's own
+    // alt text is each page's h1, which is the pattern the old brand band
+    // used where a page's name WAS the mark.
     ok(r.file === 'artkit-logo.png' && r.alt === 'TODAY Artkit' && r.loaded && !r.word
-       && r.heading === 'app-title',
-       `the supplied lockup is the brand and the title is the heading -> `
+       && r.heading === 'app-brand',
+       `the supplied lockup is the brand AND the heading -> `
        + `${r.file}, alt "${r.alt}"`);
     // The supplied artwork is 2183x301, i.e. 7.252:1. The built file is
     // sized by its HEIGHT so the integer rounding costs 0.001 rather than
@@ -189,12 +191,14 @@ const LABEL = `(el) => el.innerHTML.replace(/<br\\s*\\/?>/g, ' ')
 
   /* ---- ONE BAR ON EVERY PAGE ---- */
 
-  // The shell is the same everywhere, and the one thing that differs is what
-  // the CENTRE holds: the page's own name while you are working in a
-  // template, the way back when you are not. The depth is checked on every
-  // one of them because it is what the card's height budget is measured
-  // against -- a bar a few pixels deeper on one page would be a smaller card
-  // on it.
+  // The shell is the same everywhere and now holds the SAME THINGS
+  // everywhere: the lockup and the way home at the left, Export hard right
+  // where there is something to export, and nothing between them. The
+  // centre slot, the lavender band under it and the line of explanatory
+  // copy all went by request, so what this pass mostly checks is that none
+  // of them survived anywhere. The depth is checked on every page because
+  // it is what the card's height budget is measured against -- a bar a few
+  // pixels deeper on one page would be a smaller card on it.
   const SHELL = [
     ['/index.html', 'home'],
     ['/editorial-templates/index.html', 'landing'],
@@ -211,9 +215,17 @@ const LABEL = `(el) => el.innerHTML.replace(/<br\\s*\\/?>/g, ' ')
     await open(u);
     const b = await page.evaluate(() => {
       const bar = document.querySelector('.app-header-inner');
-      const t = document.querySelector('.app-title');
-      const cs = t ? getComputedStyle(t) : null;
       const q = (sel) => !!document.querySelector(sel);
+      const h1s = [...document.querySelectorAll('h1')];
+      // The bar is its own block, so the page's content must start clear of
+      // it -- the tuck that used to belong to the band would now pull the
+      // first thing up through the bar.
+      const after = document.querySelector('.app-header').nextElementSibling;
+      const barBox = document.querySelector('.app-header').getBoundingClientRect();
+      // The first child that actually RENDERS: the calendar's .tool-main
+      // opens with an empty #proofNote, whose box is 0x0 at the origin.
+      const firstBox = after
+        ? [...after.children].find((el) => el.getBoundingClientRect().height > 0) : null;
       return {
         bars: document.querySelectorAll('.app-header-inner').length,
         h: bar ? Math.round(bar.getBoundingClientRect().height) : 0,
@@ -221,31 +233,40 @@ const LABEL = `(el) => el.innerHTML.replace(/<br\\s*\\/?>/g, ' ')
           .getBoundingClientRect().height),
         linked: q('.app-brand-link'),
         home: q('.app-home'),
-        title: t ? t.textContent.trim() : null,
-        face: cs ? `${cs.fontWeight}/${cs.fontSize}` : null,
-        back: q('.app-back'),
         exportBtn: q('#exportBtn'),
         dialog: q('#exportModal'),
-        // the old shell, which must not survive on a tool page
-        band: q('.brand-band'), homeLink: q('.home-link'), panel: q('.export-panel'),
+        // ONE heading, and it is the lockup, on every page.
+        headings: h1s.map((h) => h.className),
+        // Everything this change removed, on every page: the centre slot and
+        // its two occupants, the band, the intro, and the shell the bar
+        // replaced before them.
+        gone: ['.app-centre', '.app-title', '.app-back', '.brand-band',
+               '.page-intro', '.home-link', '.export-panel'].filter(q),
+        after: after ? after.className.split(' ')[0] : null,
+        padTop: after ? getComputedStyle(after).paddingTop : null,
+        clear: firstBox
+          ? +(firstBox.getBoundingClientRect().top - barBox.bottom).toFixed(1) : null,
       };
     });
     ok(b.bars === 1 && b.h === 58 && b.logo === 26,
        `${u}: one bar, 58px deep, lockup at 26 -> ${b.h} / ${b.logo}`);
     ok(b.home === (kind !== 'home') && b.linked === (kind !== 'home'),
        `${u}: a way home, except on the home page itself -> icon ${b.home}`);
-    if (kind === 'tool') {
-      ok(!!b.title && b.face === '900/26px' && !b.back,
-         `${u}: its own name in the centre -> "${b.title}" at ${b.face}`);
-      ok(b.exportBtn && b.dialog && !b.panel && !b.band && !b.homeLink,
-         `${u}: Export in the bar, and the old panel, band and pill gone`);
-    } else if (kind === 'landing') {
-      ok(b.back && !b.title && !b.exportBtn,
-         `${u}: the way back in the centre, and nothing to export`);
-    } else {
-      ok(!b.back && !b.title && !b.exportBtn && !b.band,
-         `${u}: the home page's bar is the lockup alone`);
-    }
+    ok(b.gone.length === 0,
+       `${u}: no centre slot, no band, no intro -> ${b.gone.join(' ') || 'none left'}`);
+    ok(b.headings.length === 1 && b.headings[0] === 'app-brand',
+       `${u}: the lockup is the one heading -> ${b.headings.join(', ') || 'NONE'}`);
+    // The intro's <header> used to be the bar's neighbour on a tool page;
+    // with it gone the padding had to move to `.tool-main`, which carried
+    // none -- so this reads the padding itself rather than where the first
+    // child happens to land, which its own margin also moves. The two card
+    // workspaces keep `.builder`'s own tighter padding, because their height
+    // budget is measured against it.
+    ok(b.clear > 0 && (b.after === 'builder' || b.padTop === '28px'),
+       `${u}: its content starts clear of the bar -> ${b.padTop} of padding on `
+       + `<${b.after}>, first child ${b.clear}px down`);
+    ok(b.exportBtn === (kind === 'tool') && b.dialog === (kind === 'tool'),
+       `${u}: Export ${kind === 'tool' ? 'in the bar' : 'nowhere, with nothing to export'}`);
   }
 
   /* ---- and every tool still exports, through the bar ---- */
