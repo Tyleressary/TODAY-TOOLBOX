@@ -1603,6 +1603,106 @@ so the whole team gets them, rather than in one person's browser.
   it: Logo (span 9) and Emphasis (span 7) already shared one row with
   Align's 8 making exactly 24.
 
+## A second brand — TODAY with Jenna & Sheinelle
+
+- `social-templates/jenna-sheinelle/` is a BRAND RECORD AND A PAGE, not a
+  second engine and not a fork. It loads `../social-card/app.js`,
+  `../social-card/carousel.js` and `../social-card/style.css` unchanged and
+  sets `window.__brand` above the script tags -- the same rule the export
+  dialog follows, because the engine reads the record at boot. With no
+  record every expression in `app.js` is the literal it replaced, which is
+  what leaves `a14fcf56d18e9ea3`, `dadee5dc637029f2`, `3944407463` and the
+  six default exports byte-identical. Same technique as `emFlags()`
+  returning null and `alignLeft()`'s `!isMeme()`: GUARD THE READER, never
+  fork the file.
+- A BRAND OWNS FOUR THINGS and no geometry: the faces, the gradient's target
+  palette, the lockup and the meme caption boxes. That is measured rather
+  than asserted -- the supplied `QUOTE TEMPLATES.jpg` is sixteen **1200x1500**
+  tiles (four content types across Place and Align) carrying THIS ENGINE'S
+  OWN placeholder copy with the face renamed, so the layouts are the ones
+  already shipping. The ground measures rgb(201,237,251), which is `CARD_BG`
+  itself.
+- THE TYPE IS NEULIS NEUE FROM AN ADOBE FONTS KIT, which is the one thing
+  here that is not self-hosted and cannot be. The engine answers that with a
+  gate at both ends: the first render already waited on `document.fonts`,
+  and the DOWNLOAD HANDLER now awaits the same promise and repaints before
+  encoding if the faces were not in. A JPG set in a fallback face is exactly
+  what must not leave the tool.
+  LOADED IS NOT PRESENT, AND NEITHER IS `check()`. Both were measured:
+  `document.fonts.load()` resolves when nothing matched, and
+  `document.fonts.check("900 100px 'neulis-neue'")` returns TRUE when the kit
+  serves only 400 and 700, because CSS font matching always finds a nearest
+  face -- the advance of one string is identical at 600/700/800/900 and
+  identical again at 100 through 500, two faces answering nine weights. So
+  `faceServed()` reads the FontFace REGISTRY, which is the only thing that
+  answers the question, and reports the misses on `window.__fontsMissing`.
+  As supplied the kit serves **400 and 700 with italics, plus a 100
+  hairline**. The reference sheet asks for Black 900, Extra Bold 800 and
+  Light 300, and NONE of those are in it; until they are added to the web
+  project the card draws them in the nearest face and says so.
+- THE WEIGHT TRAVELS WITH THE SIZE, which the TODAY cards do not do. The
+  sheet names one at each size -- Black at 90 for a standard headline, Bold
+  at 65 for a long one, Extra Bold at 90 for a short quote, Bold at 60 for a
+  long one -- so `weightAt` is read in `styleWeight()`, the single place the
+  canvas picks a face, and with no `weightAt` the expression is `st.weight`.
+  The quote's floor is **60** for this brand against the TODAY card's 65.
+- SPACING IS A PROPERTY OF THE FACE and the TRACKING carried over almost
+  exactly: solved against the sheet's own ink widths it wants 0.0095 on the
+  headline where this card uses 0.01, 0.0349 on the eyebrow against 0.04,
+  -0.025 on the dek against -0.02. What did NOT carry over is the WORD
+  SPACE: the 0.21em the TODAY blocks add to every space makes a Neulis Neue
+  headline about 9% too wide and costs a word a line, so a brand's
+  `wordSpace` is null -- the face's own advance. The headline ships at
+  **0.004** rather than its solved 0.0095 for one measured reason: the
+  sheet's widest line inks 1002 in a 1000 box, so its layout box is a few
+  pixels wider than the card's, and 0.004 is the largest tracking at which
+  the sheet's own four-line break is reproduced in the box the card has.
+- THE RESERVED BOX AND THE PAINTED BOX ARE NOT THE SAME ONE, and this is the
+  trap worth knowing. `logoRect()` is what the TYPE is composed against and
+  it must not move for any brand -- measured, a bottom-placed Jenna &
+  Sheinelle card's dek inks to y1340 where the TODAY card's reaches 1331, so
+  both set their copy in the same place. What moves is the ARTWORK: the
+  sheet puts the mark at the OPPOSITE END from the type (ink y 55..144 with
+  the copy at the foot, y 1366..1455 with it at the head), derived from
+  Place exactly as `memeLogoSide()` is derived from where the captions
+  landed. `logoDrawTop()` is read in `render()` and NOT in the three layout
+  builders: threading it through them put the quote card's whole stack above
+  the top edge of the canvas. Centre has no end to be opposite to and keeps
+  the foot.
+  `align.v` says the foot as **'original'**, never as 'bottom'. Testing for
+  that literal reads correctly and is false on every untouched card.
+- THE GRADIENT RAMPS TO THE PURE SWATCH AND THEN HOLDS IT, which is a
+  different shape from the grey scrim and is measured: the ground is still
+  flat at y730, the swatch is reached by y1050 and the last 450px are that
+  colour unbroken. So `BRAND_RAMP` is 0.42 of the band and `BRAND_SOFT` 0.6,
+  fitted over seven sampled alphas; this card's own 1.15 is slower at the
+  onset and would still be 30% short of the colour at the foot. A brand's
+  deep end is its OWN colour, so `gradNeutral()` returns the swatch and the
+  near-black pivot does not apply -- pulling it toward black past 0.70 would
+  put a different colour on the card than the one that was picked.
+  `gradSide()` is untouched, so text at the foot puts the scrim at the foot,
+  text at the head mirrors it and centred text has none.
+- ONE LOCKUP AND ONE FAMILY MEAN NO CONTROL FOR EITHER. The artwork is white
+  only and the sheet uses white throughout, so the colour choice is hidden;
+  everything is set in Neulis Neue, so the font choice is too. A control
+  with one answer can only make the card wrong -- the rule Align already
+  follows on the meme card. It is `data-brand-off` rather than `hidden`,
+  because `assets/carousel.js` recomputes every `data-styles` group on each
+  style change and would put a bare `hidden` back.
+- `assets/jenna-sheinelle/build-logo.py` crops the supplied artwork to its
+  ink, the same pattern and the same reason as `build-icons.py`: about 30%
+  of the file is transparent padding, and `logoRect()` anchors by the BOX,
+  so padding would shift the mark off the card's axis and draw it smaller
+  than the width it was given. Cropped it is 206x94 and pure #ffffff, drawn
+  203 wide, which is what the sheet measures.
+- A MEME CAPTION'S INK FOLLOWS ITS OWN STRIP, measured rather than listed:
+  `memeBoxInk()` picks whichever of charcoal and white has the better
+  contrast against the fill the canvas actually paints. White and Orange
+  take charcoal, Red, Rose and Plum take white, and a colour nobody has
+  added yet is answered correctly too.
+- ITS OWN DRAWER, `jenna-sheinelle`, named by the brand so the ONE adapter
+  serves both workspaces rather than being copied for the second.
+
 ## Social placements
 
 - `assets/safe-areas.js` says where a platform CUTS a card, in the card's

@@ -29,10 +29,45 @@
   // Minimum air between two bubbles' rings, so a pair reads as a pair.
   const BUBBLE_GAP = 16;
 
+  // ONE ENGINE, TWO BRANDS. A page sets `window.__brand` before this script
+  // runs and every brand-specific value below reads it; with no record at
+  // all, each expression is the literal it replaced, which is what leaves
+  // the Carousel Builder's canvas a14fcf56d18e9ea3 and its export
+  // dadee5dc637029f2 byte-identical. Same technique as emFlags() returning
+  // null and alignLeft()'s !isMeme(): guard the READER, never fork the file.
+  //
+  // What a brand owns is exactly four things -- the faces, the gradient's
+  // target palette, the lockup and the meme caption boxes. It owns no
+  // geometry: Jenna & Sheinelle's reference sheet is sixteen 1200x1500
+  // tiles carrying this card's own placeholder copy, so the layouts are the
+  // ones already shipping and are not re-derived.
+  const BRAND = window.__brand || {};
+  const brandWeight = (block, dflt) => (
+    BRAND.weights && BRAND.weights[block] != null ? BRAND.weights[block] : dflt);
+
+  // SPACING IS A PROPERTY OF THE FACE, not of the layout, so a brand sets
+  // its own. Measured on the Jenna & Sheinelle reference, this card's
+  // TRACKING carries over almost exactly -- solved against the sheet's own
+  // line widths it wants 0.0095 on the headline where this card uses 0.01,
+  // 0.0349 on the eyebrow against 0.04, -0.025 on the dek against -0.02 --
+  // but its WORD SPACE does not: the 0.210em this card adds to a Source
+  // Sans 3 space makes a Neulis Neue line about 9% too wide, which is a
+  // word a line. A null wordSpace is the face's own advance, which is what
+  // the reference measures.
+  const brandSpace = (block, tracking, wordSpace) => {
+    const o = (BRAND.spacing && BRAND.spacing[block]) || null;
+    return { tracking: o && o.tracking != null ? o.tracking : tracking,
+             wordSpace: o && 'wordSpace' in o ? o.wordSpace : wordSpace };
+  };
+
   // Canvas-only families, self-hosted. Canvas text must not depend on a
   // runtime font fetch: a fallback face would silently export off-brand type.
-  const SANS = "'Source Sans 3 Canvas'";
-  const SERIF = "'Libre Bodoni Canvas'";
+  // A brand that names its own family takes responsibility for that itself --
+  // Jenna & Sheinelle's Neulis Neue is served by an Adobe Fonts kit, so its
+  // page waits on document.fonts before the first render AND before an
+  // export, which is the gate that replaces self-hosting's guarantee.
+  const SANS = BRAND.sans || "'Source Sans 3 Canvas'";
+  const SERIF = BRAND.serif || "'Libre Bodoni Canvas'";
 
   // Every number below was measured off the supplied Figma reference card at
   // 1200x1500, not estimated. Text box is 1000 wide, centred (the widest
@@ -140,8 +175,10 @@
   let eyebrowInk = null;                       // null = automatic
   const eyebrowResolved = () => eyebrowInk || ink;
 
-  const EYEBROW = { family: SANS, weight: 900, size: 38, leading: 0.95, tracking: 0.04, wordSpace: 0.240 };
-  const DEK = { family: SANS, weight: 500, size: 50, leading: 1.10, tracking: -0.02, wordSpace: 0.200 };
+  const EYEBROW = { family: SANS, weight: brandWeight('eyebrow', 900), size: 38,
+                    leading: 0.95, ...brandSpace('eyebrow', 0.04, 0.240) };
+  const DEK = { family: SANS, weight: brandWeight('dek', 500), size: 50,
+                leading: 1.10, ...brandSpace('dek', -0.02, 0.200) };
 
   // The Quote card's three blocks. Sizes are the TODAY type panel's own --
   // SANS L QUOTE 65/100, SOURCE 38/110, CAPTION 30/110 -- and every one of
@@ -159,12 +196,21 @@
   // type panel's own samples show. The quote's 0.01 tracking is confirmed the
   // same way: it reproduces all four reference line widths, 0 tracking is
   // narrower than the ink actually measures.
-  const QUOTE = { family: SANS, weight: 900, min: 65, max: 90, maxLines: 3, leading: 1.00,
-                  tracking: 0.01, wordSpace: 0.210, boxW: QUOTE_BOX_W };
-  const SOURCE = { family: SANS, weight: 900, size: 38, leading: 1.10,
-                   tracking: 0.04, wordSpace: 0.240, boxW: QUOTE_BOX_W };
-  const CAPTION = { family: SANS, weight: 900, size: 30, leading: 1.10,
-                    tracking: 0.04, wordSpace: 0.240, boxW: QUOTE_BOX_W };
+  //
+  // A BRAND MAY MOVE THE WEIGHT AND THE FLOOR, and Jenna & Sheinelle does
+  // both: its reference sets a short quote in Extra Bold at 90 and a long
+  // one in Bold at 60, so the weight travels with the swept size and the
+  // floor is 60 rather than 65. `weightAt` is how that is said -- absent,
+  // setStyle() reads st.weight and the sweep is the one it always was.
+  const QUOTE = { family: SANS, weight: brandWeight('quote', 900),
+                  weightAt: BRAND.quoteWeightAt || null,
+                  min: (BRAND.quoteMin != null ? BRAND.quoteMin : 65),
+                  max: 90, maxLines: 3, leading: 1.00,
+                  ...brandSpace('quote', 0.01, 0.210), boxW: QUOTE_BOX_W };
+  const SOURCE = { family: SANS, weight: brandWeight('source', 900), size: 38, leading: 1.10,
+                   ...brandSpace('source', 0.04, 0.240), boxW: QUOTE_BOX_W };
+  const CAPTION = { family: SANS, weight: brandWeight('caption', 900), size: 30, leading: 1.10,
+                    ...brandSpace('caption', 0.04, 0.240), boxW: QUOTE_BOX_W };
 
   // The Text card: a Libre Bodoni display headline over Source Sans 3 body
   // copy. Its headline IS the serif headline style already here, at
@@ -277,8 +323,9 @@
   const TEXT_HEADS = {
     serif: { label: 'Libre Bodoni', family: SERIF, weight: 700, fixed: 100, min: 85,
              leading: 1.14, tracking: -0.01, wordSpace: 0.210 },
-    sans: { label: 'Source Sans 3', family: SANS, weight: 900, fixed: 100, min: 85,
-            leading: 1.14, tracking: 0.01, wordSpace: 0.210 },
+    sans: { label: BRAND.sansLabel || 'Source Sans 3', family: SANS,
+            weight: brandWeight('textHead', 900), fixed: 100, min: 85,
+            leading: 1.14, ...brandSpace('textHead', 0.01, 0.210) },
   };
   let textHeadKey = 'serif';
   function textHeadStyle() { return TEXT_HEADS[textHeadKey]; }
@@ -310,6 +357,37 @@
   // the renderer and the warning all have to mean the same line, or the card
   // would warn about copy it still drew, or clip copy it said had fitted.
   function logoGuard() { return logoRect().y0 - TEXT_LOGO_CLEAR; }
+
+  // THE RESERVED BOX AND THE PAINTED BOX ARE NOT ALWAYS THE SAME ONE.
+  // logoRect() is the box the TYPE is composed against, and it stays where
+  // it is for every brand -- measured on the Jenna & Sheinelle reference, a
+  // bottom-placed card's dek inks to y1340 where this card's own reaches
+  // 1331, so both brands set their copy in the same place and moving the
+  // reserved box would move the composition with it.
+  // What DOES move is the artwork. That reference puts the lockup at the
+  // OPPOSITE END from the type -- ink y 55..144 with the copy at the foot,
+  // y 1366..1455 with the copy at the head -- so this is DERIVED from Place
+  // and is not a control, exactly as memeLogoSide() is derived from where
+  // the captions landed. Centre has no end to be opposite to and keeps the
+  // foot, which is where every other style's lockup lives.
+  function logoDrawTop() {
+    // The foot is the DEFAULT composition and `align.v` says so as
+    // 'original' -- never as 'bottom', which no default ever holds. Testing
+    // for that literal is the bug this comment exists to prevent: it reads
+    // correctly and is false on every card nobody has touched. gradSide()
+    // draws the same distinction, and for the same reason.
+    if (!BRAND.logoOpposite) return logoRect().y0;
+    if (align.v === 'top' || align.v === 'center') return logoRect().y0;
+    return LOGO_BOTTOM_MARGIN;
+  }
+
+  // The painted box, for everything that must keep off the MARK rather than
+  // off the type's reserved foot: the bubbles and both inset pictures.
+  function logoDrawRect() {
+    const r = logoRect();
+    const y0 = logoDrawTop();
+    return { x0: r.x0, x1: r.x1, y0, y1: y0 + r.h, h: r.h };
+  }
   // ONE background for every style: the pale blue the headline and quote
   // cards show with no photo on them. The text card was built on the
   // reference's cream (#fff6ea) and was moved onto this by request, so that
@@ -331,8 +409,9 @@
   // from the headline's descender to the dek's cap top -- against measured
   // Bodoni metrics (cap 76, descender 33 at 100px; dek ascent 36 at 50px).
   const HEAD_STYLES = {
-    sans: { label: 'Source Sans 3', family: SANS, weight: 900,
-            min: 65, max: 90, leading: 1.00, tracking: 0.01, wordSpace: 0.210,
+    sans: { label: BRAND.sansLabel || 'Source Sans 3', family: SANS,
+            weight: brandWeight('head', 900), weightAt: BRAND.headWeightAt || null,
+            min: 65, max: 90, leading: 1.00, ...brandSpace('head', 0.01, 0.210),
             gapEye: 77, gapDek: 72.5 },
     // fixed is the design size; min is only reached when no acceptable
     // composition exists at 100px -- see chooseLayout().
@@ -443,7 +522,8 @@
   // card's body does. CSS and the canvas then break the same string the same
   // way, which is what keeps the caret on the glyphs and what lets a caption
   // carry the writer's own line breaks.
-  const MEME_CAP = { family: SANS, weight: 900, leading: 1.00, tracking: 0,
+  const MEME_CAP = { family: SANS, weight: brandWeight('memeCap', 900),
+                     leading: 1.00, tracking: 0,
                      wordSpace: null, rich: true, paras: true };
   const MEME_CENTRE_SPEC = { size: 65, min: 50 };
   const MEME_PANEL_SPEC = { size: 45, min: 34 };
@@ -461,9 +541,27 @@
   // own ink -- a caption is charcoal on a white strip whatever else the card
   // is set in, which is why the Text colour control stays off a meme card.
   const MEME_INK = '#363b43';
+
+  // A CAPTION'S INK FOLLOWS ITS OWN STRIP, measured rather than listed. The
+  // strip was White or Yellow, and charcoal reads on both; a brand may fill
+  // it with anything -- Jenna & Sheinelle offers White plus its four
+  // gradient colours, and charcoal on Plum #734A70 is 2.0:1, which is not a
+  // caption anyone can read. So the ink is whichever of charcoal and white
+  // has the better contrast against the fill the canvas ACTUALLY paints,
+  // which keeps the choice correct for a colour nobody has added yet.
+  function memeBoxInk(hex) {
+    const rgb = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    const l = relLum(rgb);
+    const onDark = (1.05) / (l + 0.05);          // white over it
+    const onLight = (l + 0.05) / (relLum([0x36, 0x3b, 0x43]) + 0.05);
+    return onDark > onLight ? '#ffffff' : MEME_INK;
+  }
   // White, and the yellow the published Andy Cohen conversation card uses to
   // tell its two speakers apart, measured off that card at (242,206,50).
-  const MEME_BOXES = [
+  function memeBoxOf(c) {
+    return MEME_BOXES.find((x) => x.key === (c && c.box)) || MEME_BOXES[0];
+  }
+  const MEME_BOXES = BRAND.memeBoxes || [
     { key: 'white', name: 'White', hex: '#ffffff' },
     { key: 'yellow', name: 'Yellow', hex: '#f2ce32' },
   ];
@@ -583,8 +681,13 @@
   // Back-solved from the reference's two most reliable baselines: headline
   // line 4 has no descenders so its ink bottom (1204) is exactly its baseline,
   // and the all-caps eyebrow's is 932.
-  const LOGO_BOTTOM_MARGIN = 49;   // card bottom -> logo bottom (logo top 1417)
-  const LOGO_WIDTH = 247;          // logo renders 247 x 34
+  // A brand's lockup is its own artwork at its own size. Jenna & Sheinelle's
+  // is a stacked two-line mark drawn 203 wide -- measured off its reference
+  // sheet, where the ink spans x 498..700, centred on the card's own axis --
+  // against this one's 247x34 bar. logoRect() derives the height from the
+  // file's own aspect either way, so no lockup is ever stretched.
+  const LOGO_BOTTOM_MARGIN = BRAND.logoMargin != null ? BRAND.logoMargin : 49;
+  const LOGO_WIDTH = BRAND.logoWidth || 247;   // logo renders 247 x 34
   const GAP_DEK_LOGO = 85.5;       // dek last baseline -> logo top
                                    // (independent of the headline's face)
 
@@ -603,7 +706,21 @@
   // brand neutral and how opaque it gets; height is how far up the card it
   // reaches. The easing exponent is fixed at the 1.15 the reference measures.
   const SOFTNESS = 1.15;
-  const GRAD_DEFAULTS = { strength: 0.70, height: 0.525 };
+  const GRAD_DEFAULTS = Object.assign(
+    { strength: 0.70, height: 0.525 }, BRAND.gradDefaults || {});
+
+  // A BRAND MAY NAME ITS OWN RAMP TARGETS, as swatches the writer picks
+  // between. `grad.swatch` is a key into this list and rides in getState()
+  // for nothing, because the whole grad object is spread into the state --
+  // so it reaches the thumbnail, the saved series and signature() with no
+  // plumbing of its own. With no list the control is not built and every
+  // expression below is the one it replaced.
+  const SWATCHES = BRAND.swatches || null;
+  function swatchRGB() {
+    const hit = SWATCHES && (SWATCHES.find((x) => x.key === grad.swatch) || SWATCHES[0]);
+    const hex = hit ? hit.hex : '#000000';
+    return [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  }
 
   function gradStart() { return 1 - grad.height; }
   function gradNeutralise() { return grad.strength; }
@@ -678,17 +795,35 @@
   // evaluates is the identical one and the reference card cannot move.
   const SOFTNESS_DEEP = 0.9;
 
+  // A brand ramp's own two numbers, measured off the Jenna & Sheinelle
+  // reference and used only when a brand supplies swatches -- see
+  // drawGradient(), where they are derived.
+  const BRAND_RAMP = 0.42;
+  const BRAND_SOFT = 0.6;
+
   function gradDeep() {
     return Math.max(0, (grad.strength - GRAD_PIVOT) / (1 - GRAD_PIVOT));
   }
 
   function gradNeutral() {
+    // A BRAND'S DEEP END IS ITS OWN COLOUR, not this one's near-black. The
+    // pivot exists because --gray-600 ran out of authority at the top of the
+    // slider; a swatch does not, and the Jenna & Sheinelle reference wants
+    // the foot of the card to be the PURE swatch (measured rgb(196,103,147)
+    // against Rose #C46693), which is exactly what Strength 1 gives when the
+    // target is the swatch itself. Pulling it toward black past 0.70 would
+    // put a different colour on the card than the one the writer picked.
+    if (SWATCHES) return swatchRGB();
     if (grad.strength <= GRAD_PIVOT) return NEUTRAL;
     const t = gradDeep();
     return NEUTRAL.map((c, i) => c + (NEUTRAL_DEEP[i] - c) * t);
   }
 
   function gradSoftness() {
+    // Same reason: the easing eases past the pivot to bring density UP a
+    // grey band. A brand ramp already reaches its full colour, so it keeps
+    // the reference's own 1.15 at every strength.
+    if (SWATCHES) return SOFTNESS;
     if (grad.strength <= GRAD_PIVOT) return SOFTNESS;
     return SOFTNESS + (SOFTNESS_DEEP - SOFTNESS) * gradDeep();
   }
@@ -710,8 +845,14 @@
   // heaviest weight at or above 700 that the family has, never below the
   // block's own, and italic is offered only where there is an italic file.
   // Where neither can move, the button says so by being disabled.
+  // What the repository actually HOLDS for each family, which is what the
+  // Emphasis buttons are allowed to ask for. A brand says its own, because
+  // what its kit serves is a fact about the kit: Neulis Neue arrives from
+  // Adobe Fonts as 400 and 700 with italics, so Bold on a 700 block is
+  // refused there exactly as it is on a Black headline here.
   const FACES = {};
-  FACES[SANS] = { maxWeight: 900, italic: true };
+  FACES[SANS] = { maxWeight: BRAND.sansMaxWeight || 900,
+                  italic: BRAND.sansItalic !== undefined ? BRAND.sansItalic : true };
   FACES[SERIF] = { maxWeight: 700, italic: false };
   function faceOf(st) { return FACES[st.family] || { maxWeight: 700, italic: false }; }
   function boldWeight(st) { return Math.min(faceOf(st).maxWeight, Math.max(st.weight, 700)); }
@@ -819,7 +960,12 @@
   // the same box whichever is selected and switching cannot move, resize or
   // reflow anything -- the dek gap and the bubble guard both read that rect.
   // Both are preloaded, so a switch never shows a frame without the lockup.
-  const LOGOS = [
+  // A BRAND SUPPLIES ITS OWN, and may supply only one: Jenna & Sheinelle's
+  // artwork is white alone, and its reference uses white throughout --
+  // including over the pale blue ground -- so that workspace shows no colour
+  // choice rather than a choice with one answer. The same rule the meme
+  // card's Align follows.
+  const LOGOS = BRAND.logos || [
     { key: 'white', name: 'White', file: 'logo-white.png' },
     { key: 'black', name: 'Black', file: 'logo-black.png' },
   ];
@@ -834,16 +980,59 @@
   let logoImg = logoImgs.white;
 
   // Canvas text needs the real face before the first measurement, or wrapping
-  // and auto-sizing would be computed against a fallback.
-  Promise.all([
-    document.fonts.load(`900 100px ${SANS}`),
-    document.fonts.load(`500 100px ${SANS}`),
-    document.fonts.load(`700 100px ${SERIF}`),
-    document.fonts.load(`400 100px ${SANS}`),
-    document.fonts.load(`700 100px ${SANS}`),
-    document.fonts.load(`italic 400 100px ${SANS}`),
-    document.fonts.load(`italic 700 100px ${SANS}`),
-  ]).then(() => { fontsReady = true; render(); });
+  // and auto-sizing would be computed against a fallback. A brand names the
+  // faces it is set in, because a brand's weights are its own: this one is
+  // self-hosted and carries 200-900, Jenna & Sheinelle's arrives from an
+  // Adobe Fonts kit and carries what that kit was published with.
+  const FONT_PROBES = BRAND.fontProbes || [
+    `900 100px ${SANS}`, `500 100px ${SANS}`, `700 100px ${SERIF}`,
+    `400 100px ${SANS}`, `700 100px ${SANS}`,
+    `italic 400 100px ${SANS}`, `italic 700 100px ${SANS}`,
+  ];
+
+  // LOADED IS NOT THE SAME AS PRESENT, AND NEITHER IS check(). Both were
+  // measured rather than assumed, because getting this wrong is the whole
+  // difference between a brand's own type and a lookalike:
+  //   - document.fonts.load() resolves happily when NOTHING matched. It
+  //     promises only that the lookup finished.
+  //   - document.fonts.check('900 100px "neulis-neue"') returns TRUE when
+  //     the kit serves only 400 and 700, because CSS font matching always
+  //     finds a nearest face. Measured on the real kit: the advance of one
+  //     string is identical at 600, 700, 800 and 900 (1744.1px) and
+  //     identical again at 100 through 500 (1756.6px) -- two faces
+  //     answering nine weights.
+  // So the registry itself is read. A FontFace declares the weight it IS,
+  // or the range a variable face COVERS, and that is the only thing that
+  // answers "is this weight really on the page". A miss is reported rather
+  // than swallowed: the card still draws, because refusing to render would
+  // be worse, but nobody is told the result is the design.
+  function faceServed(family, weight, italic) {
+    const want = family.replace(/^['"]|['"]$/g, '');
+    for (const f of document.fonts) {
+      if (f.family.replace(/^['"]|['"]$/g, '') !== want) continue;
+      if ((f.style === 'italic') !== !!italic) continue;
+      const [lo, hi] = String(f.weight).split(/\s+/).map(Number);
+      if (weight >= lo && weight <= (hi === undefined ? lo : hi)) return true;
+    }
+    return false;
+  }
+
+  const fontsPromise = Promise.all(FONT_PROBES.map((f) => document.fonts.load(f)))
+    .then(() => {
+      const missing = FONT_PROBES.filter((f) => {
+        const m = /^(italic\s+)?(\d+)\s+\d+px\s+(.+)$/.exec(f);
+        return m && !faceServed(m[3], Number(m[2]), !!m[1]);
+      });
+      if (missing.length) {
+        window.__fontsMissing = missing;
+        console.warn('[card] these weights are NOT served and are being drawn '
+                     + 'in the nearest face the browser could find: '
+                     + missing.join(', '));
+      }
+      fontsReady = true;
+      render();
+    });
+  window.__fontsReady = fontsPromise;
 
   function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
 
@@ -1697,7 +1886,7 @@
   // Everything a picture keeps off, including the other picture. `self` is
   // excluded so a frame is never held off itself.
   function imageKeepOut(self, l) {
-    return { logo: logoRect(), text: textBoxes(l || lastLayout),
+    return { logo: logoDrawRect(), text: textBoxes(l || lastLayout),
              bubbles: bubbleKeepOut(),
              rects: liveInsets().filter((el) => el !== self)
                                 .map(frameOf).filter(Boolean) };
@@ -2396,8 +2585,17 @@
 
   // Sets font, tracking, word spacing and kerning together, so a measurement
   // can never be taken under different settings than the drawing.
+  // THE WEIGHT MAY TRAVEL WITH THE SIZE, which is a brand's choice and is
+  // read HERE, in the single place the canvas picks a face -- so wrapping,
+  // the size sweep, faceBand(), the meme strips and the export all agree
+  // without one of them being told separately. With no `weightAt` this is
+  // `st.weight`, the expression it replaced.
+  function styleWeight(st, size) {
+    return st.weightAt ? st.weightAt(size) : st.weight;
+  }
+
   function setStyle(st, size) {
-    setFont(st.family, st.weight, size, st.italic);
+    setFont(st.family, styleWeight(st, size), size, st.italic);
     if (CAP.fontKerning) ctx.fontKerning = 'normal';
     if (CAP.letterSpacing) ctx.letterSpacing = `${(st.tracking * size).toFixed(3)}px`;
     if (CAP.wordSpacing) {
@@ -3035,7 +3233,7 @@
   // The keep-out set for a drag: computed once at pointerdown, because text
   // cannot reflow mid-drag and a boundary that jitters is unusable.
   function keepOut(l) {
-    return { logo: logoRect(), text: textBoxes(l || lastLayout) };
+    return { logo: logoDrawRect(), text: textBoxes(l || lastLayout) };
   }
 
   // Is this centre legal for bubble i? Edges are clamped separately; this is
@@ -3889,7 +4087,7 @@
                   visible: true, wrapsItself: true, paras: true, paraGap: 0,
                   baselines: lines.map((ln, k) => top + k * pitch + padY + band.asc),
                   cap: i, rect, top, totalH, band, padX, padY, boxH,
-                  boxHex: (MEME_BOXES.find((x) => x.key === c.box) || MEME_BOXES[0]).hex,
+                  boxHex: memeBoxOf(c).hex, inkHex: memeBoxInk(memeBoxOf(c).hex),
                   fits: totalH <= rect.h - MEME_EDGE * 2 };
       b.strips = memeStripRects(b);
       blocks.push(b);
@@ -4027,12 +4225,28 @@
     const gr = top ? ctx.createLinearGradient(0, band, 0, 0)
                    : ctx.createLinearGradient(0, startY, 0, H);
     // A few eased stops rather than one linear ramp, so the onset stays soft.
-    const stops = [0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1];
     const op = gradOpacity();
     const soft = gradSoftness();
+    // A BRAND RAMP REACHES ITS COLOUR AND THEN HOLDS IT, which is a
+    // different shape from the grey scrim and is measured rather than
+    // guessed. On the Jenna & Sheinelle reference the ground is still flat
+    // at y730, the pure swatch is reached by y1050 and the last 450px of
+    // the card are that colour unbroken -- so the ramp occupies 0.42 of the
+    // band and the rest is solid. Fitted over the seven sampled points, the
+    // approach is p^0.6 (measured alphas 0.178 / 0.385 / 0.585 / 0.741 /
+    // 0.844 / 0.933 / 1 against 0.187 / 0.409 / 0.558 / 0.687 / 0.800 /
+    // 0.904 / 1), where this card's own 1.15 is slower at the onset and
+    // would still be 30% short of the colour at the card's foot.
+    // The stops are placed inside the ramp for the same reason: eight even
+    // ones across the whole band would put only three in it.
+    const stops = SWATCHES
+      ? [0, 0.05, 0.11, 0.16, 0.21, 0.27, 0.32, 0.37, BRAND_RAMP, 1]
+      : [0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1];
+    const alphaAt = SWATCHES
+      ? (p) => Math.pow(Math.min(1, p / BRAND_RAMP), BRAND_SOFT) * op
+      : (p) => Math.pow(p, soft) * op;
     stops.forEach((p) => {
-      const a = Math.pow(p, soft) * op;
-      gr.addColorStop(p, `rgba(${r}, ${g}, ${b}, ${a})`);
+      gr.addColorStop(p, `rgba(${r}, ${g}, ${b}, ${alphaAt(p)})`);
     });
     ctx.fillStyle = gr;
     if (top) ctx.fillRect(0, 0, W, band);
@@ -4234,7 +4448,7 @@
     // can carry a colour of its own, and it still resolves at paint time; a
     // meme caption is charcoal on its strip whatever the card's own ink is.
     for (const b of l.blocks) {
-      const colour = b.ink === 'meme' ? MEME_INK
+      const colour = b.ink === 'meme' ? (b.inkHex || MEME_INK)
                    : b.ink === 'eyebrow' ? eyebrowResolved() : ink;
       drawLines(b.lines, b.baselines, b.st, b.size, colour, b.flags, b.clip, l.textFloor);
     }
@@ -4244,8 +4458,19 @@
     if ('wordSpacing' in ctx) ctx.wordSpacing = '0px';
 
     if (logoImg.complete && logoImg.naturalWidth) {
+      // WHERE THE MARK IS PAINTED, which is not where the type was composed
+      // against. `l.logoTop` is the reserved box every layout anchors its
+      // bottom-anchored stack to; drawing from it was right while the mark
+      // always sat there, and a brand that moves the mark must move only
+      // the drawing. Reading logoDrawTop() here and not in the builders is
+      // what keeps that true -- measured, threading it through them put the
+      // quote card's whole stack above the top edge of the canvas.
+      // The meme card is the exception and says so by setting `logoX`: it
+      // derives its own side from where the captions landed, so it has
+      // already decided and `l.logoTop` is its answer.
+      const logoY = l.logoX != null ? l.logoTop : logoDrawTop();
       ctx.drawImage(logoImg, l.logoX != null ? l.logoX : CENTRE_X - LOGO_WIDTH / 2,
-                    l.logoTop, LOGO_WIDTH, l.logoH);
+                    logoY, LOGO_WIDTH, l.logoH);
     }
 
     // A photograph held because nothing would fit lands by itself the moment
@@ -5362,10 +5587,12 @@
     // caret is the one thing they can see of the overlay, so it follows the
     // colour the canvas ACTUALLY fills, per block, exactly as the eyebrow's
     // does.
-    MEME_EDIT.forEach((el) => {
+    MEME_EDIT.forEach((el, i) => {
       if (!el) return;
-      el.style.setProperty('--card-ink', MEME_INK);
-      el.style.setProperty('--card-ink-dim', dim(MEME_INK));
+      // Per block, because the strips may now differ from one another.
+      const hex = memeBoxInk(memeBoxOf(memeCaps[i] || {}).hex);
+      el.style.setProperty('--card-ink', hex);
+      el.style.setProperty('--card-ink-dim', dim(hex));
     });
   }
 
@@ -5650,6 +5877,60 @@
     syncGradientEnabled();
     render();
   });
+
+  // THE FOUR APPROVED COLOURS, as swatches, built from the brand's own list
+  // rather than written into the markup -- so the page cannot offer a colour
+  // the engine does not know, and a brand with no list gets no control at
+  // all. The container exists only on a branded page and every reference to
+  // it guards on its being absent, the rule typesetToggle already follows.
+  const swatchRow = document.getElementById('gradSwatches');
+  if (swatchRow && SWATCHES) {
+    SWATCHES.forEach((sw) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'grad-swatch';
+      b.dataset.swatch = sw.key;
+      b.style.background = sw.hex;
+      // The name is the label: a colour chip with no text needs one, and
+      // `title` alone is not reachable from the keyboard.
+      b.setAttribute('aria-label', sw.name);
+      b.title = sw.name;
+      b.addEventListener('click', () => {
+        grad.swatch = sw.key;
+        syncSwatches();
+        render();
+      });
+      swatchRow.appendChild(b);
+    });
+  }
+
+  // A COLOUR CHOICE WITH ONE ANSWER IS A CONTROL THAT CAN ONLY BE WRONG, so
+  // a brand that supplies a single lockup shows none -- the same reasoning
+  // that took Align off the meme card. The chips themselves are built from
+  // LOGOS as they always were.
+  (() => {
+    // `data-brand-off` rather than `hidden`, because the rail re-computes
+    // every data-styles group's visibility on each style change and would
+    // put a bare `hidden` back. The attribute is what it reads.
+    const off = (sel, when) => {
+      const g = document.querySelector(sel);
+      if (g && when) { g.dataset.brandOff = '1'; g.hidden = true; }
+    };
+    off('.ctl-logo', LOGOS.length < 2);
+    // A FONT choice with one answer, for the same reason: a brand that sets
+    // its display and its body in the one family -- as Jenna & Sheinelle
+    // sets everything in Neulis Neue -- has nothing to choose between, and
+    // both options would name the same face.
+    off('.ctl-font', SANS === SERIF);
+  })();
+
+  function syncSwatches() {
+    if (!swatchRow) return;
+    swatchRow.querySelectorAll('.grad-swatch').forEach((b) => {
+      b.classList.toggle('active', b.dataset.swatch === grad.swatch);
+    });
+  }
+  syncSwatches();
 
   // The gradient's controls mean nothing while nothing is drawn, and the
   // picked colour is kept so switching back restores exactly what was there.
@@ -6029,7 +6310,16 @@
   // the dialog itself, after that guard.
   if (window.ExportUI) window.ExportUI.wire();
 
-  downloadBtn.addEventListener('click', () => {
+  downloadBtn.addEventListener('click', async () => {
+    // THE FILE IS NEVER WRITTEN BEFORE THE FACES ARE IN. The first render is
+    // already gated on this, so by the time anyone can reach Export the
+    // promise is long settled and the await costs a microtask -- but a kit
+    // served over the network can be slow or fail, and a JPG set in a
+    // fallback face is exactly what cannot be allowed to leave the tool. If
+    // it was NOT ready, the card is repainted before it is encoded, so the
+    // file and the preview are the same canvas.
+    if (!fontsReady) { await fontsPromise; render(); }
+
     // Nothing leaves this tool with straight punctuation in it. Blur normally
     // fires first, but commit every block anyway and repaint, so the export
     // is both correct and still identical to the preview.
@@ -6462,6 +6752,9 @@
     Object.assign(grad, st.grad);
     strengthRange.value = String(grad.strength);
     heightRange.value = String(grad.height);
+    // The swatch rides inside `grad`, so it is restored by the assign above
+    // for free -- this is only the chips catching up with it.
+    syncSwatches();
     photo = st.photo ? { ...st.photo } : null;
     bubbles[0] = st.bubbles[0] ? { ...st.bubbles[0] } : null;
     bubbles[1] = st.bubbles[1] ? { ...st.bubbles[1] } : null;
@@ -6552,6 +6845,11 @@
               ink: MEME_INK, boxes: MEME_BOXES, logo: { x: MEME_LOGO_X, y: MEME_LOGO_Y } },
     },
     layout: chooseLayout, grad, gradientColour,
+    // The brand this page is set in, and where its lockup is actually
+    // painted -- the suite measures what the card draws rather than
+    // re-deriving it beside the engine.
+    brand: BRAND, logoRect, logoDrawRect, swatches: SWATCHES,
+    fontsMissing: () => window.__fontsMissing || [],
     headStyle: () => ({ ...headStyle(), key: headKey }),
     shown,
     styles: { EYEBROW, DEK, HEAD_STYLES, QUOTE, SOURCE, CAPTION, BODY },

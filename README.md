@@ -1660,6 +1660,15 @@ Shared in `assets/toolbox.css` and used by every page.
   page's bar — the lockup is all it carries — to the same depth as a bar with
   a 36px Export button in it.
 
+## Brands
+
+`social-templates/social-card/app.js` renders two brands from one file. A page
+sets `window.__brand` before the engine loads; with no record every expression
+is the literal it replaced, so the TODAY cards are byte-identical. A brand owns
+the faces, the gradient's target palette, the lockup and the meme caption boxes
+— and no geometry. See `social-templates/jenna-sheinelle/brand.js`, and
+`CLAUDE.md` for what each number was measured against.
+
 ## Palette
 
 Shared color palette and tokens live in `assets/toolbox.css` (`:root`), documented in `docs/color-palette.md`.

@@ -891,3 +891,40 @@
 .bubble-zoom { display: inline-flex; align-items: center; gap: 6px; }
 .bubble-zoom label { font-size: var(--text-xs); color: var(--gray-600); }
 .bubble-zoom input[type="range"] { width: 86px; }
+
+/* ===================================================================
+   THE BRAND GRADIENT SWATCHES -- a branded workspace only
+
+   Four approved colours, built from the brand's own list by app.js. The
+   container exists only on a branded page, so this costs the Carousel
+   Builder nothing: no element, no rule applied. SELECTION IS PURPLE is
+   the toolbox's own rule, and it is followed rather than tinting the
+   ring with the swatch's colour -- a selected chip has to read as
+   selected against four different fills, which only one constant ring
+   can do.
+   =================================================================== */
+
+.grad-swatches {
+  display: flex;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.grad-swatch {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  /* The fill IS the content, so nothing inside it and no transition on
+     the colour -- only on the ring, which is what moves. */
+  transition: box-shadow 0.14s ease, border-color 0.14s ease;
+}
+
+.grad-swatch:hover { border-color: var(--text-dim); }
+
+.grad-swatch.active {
+  border-color: var(--select);
+  box-shadow: 0 0 0 2px var(--select-tint);
+}

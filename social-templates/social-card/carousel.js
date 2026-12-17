@@ -76,10 +76,12 @@
     signature,
     emptyDoc,
     thumbBg: '#c9edfa',
-    // The drawer this workspace's series is kept in. The two workspaces
-    // name different ones: a Cooking Club series and a Builder series are
-    // different work and must not overwrite each other.
-    store: 'carousel-builder',
+    // The drawer this workspace's series is kept in. Every workspace names
+    // its own: a Cooking Club series, a Builder series and a Jenna &
+    // Sheinelle series are different work and must not overwrite each
+    // other. The brand names it, which is what lets this one adapter serve
+    // both brands rather than being copied for the second.
+    store: (window.__brand && window.__brand.store) || 'carousel-builder',
     onRendered: (fn) => { window.__cardRendered = fn; },
   });
 })();

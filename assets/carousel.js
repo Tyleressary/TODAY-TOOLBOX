@@ -226,7 +226,13 @@ window.Carousel = (() => {
       // has no photo, no scrim and no placement -- so each group may name the
       // styles it appears on. No attribute means every style.
       document.querySelectorAll(`${ids.shared} .control-group[data-styles]`).forEach((g) => {
-        g.hidden = !g.dataset.styles.split(' ').includes(key);
+        // A group the BRAND has turned off stays off whatever style is
+        // selected. Without this the engine's one-shot hide is undone the
+        // first time the rail syncs -- measured, the font control came back
+        // on a Jenna & Sheinelle card, offering two options naming the one
+        // family it sets everything in.
+        g.hidden = g.dataset.brandOff === '1'
+          || !g.dataset.styles.split(' ').includes(key);
       });
       if (!st.ready) {
         stubNote.textContent = `${st.name} cards and their controls arrive in ${st.phase}. `

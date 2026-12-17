@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Jenna &amp; Sheinelle | TODAY Artkit</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Bodoni:ital,wght@0,400..700;1,400..700&family=Source+Sans+3:wght@400;600;700;900&display=swap">
+<link rel="preconnect" href="https://use.typekit.net" crossorigin>
+<!-- Neulis Neue, by Adobe Fonts web project. THIS PAGE ONLY: the TODAY
+     cards are set in the self-hosted faces and must not see this. The
+     engine gates its first render AND its export on document.fonts, and
+     reports any weight the kit did not serve -- see brand.js. -->
+<link rel="stylesheet" href="https://use.typekit.net/naq8jrv.css">
+<link rel="stylesheet" href="../../assets/toolbox.css?v=21">
+  <link rel="stylesheet" href="../../assets/proofread.css?v=2">
+  <link rel="stylesheet" href="../../assets/carousel.css?v=4">
+  <!-- The workspace's own layout, SHARED with the Carousel Builder: this
+       is the same application with a brand record on it, not a copy. -->
+  <link rel="stylesheet" href="../social-card/style.css?v=55">
+</head>
+<body class="artkit">
+  <!-- THE ARTKIT HEADER. One bar on every editing page: the lockup, a way
+       home, and the one action that leaves the workspace.
+       The lockup is the SUPPLIED ARTWORK, one piece rather than the mark
+       plus a word set beside it, so it carries the page heading by itself
+       and its alt text is the product's name. The two icons are supplied
+       too -- see assets/artkit/, where build-icons.py crops each one to its
+       ink, because about 70% of each file as delivered is transparent
+       padding that would have rendered the glyph small and off centre. -->
+  <header class="app-header">
+    <div class="app-header-inner">
+      <!-- THE LOCKUP IS ITSELF A WAY HOME. A product's mark is the thing
+           people click to get back, so it links to the Artkit home; the
+           round home icon beside it stays, because an explicit control is
+           what a writer looks for and the two together are the ordinary
+           site-header pattern. The alt text is still the page heading and
+           is also the link's name, so no second label is invented. -->
+      <h1 class="app-brand">
+        <a class="app-brand-link" href="../../index.html" title="Artkit home">
+          <img src="../../assets/artkit/artkit-logo.png?v=1" alt="TODAY Artkit"
+               class="app-logo">
+        </a>
+      </h1>
+      <a class="app-home" href="../../index.html" aria-label="Artkit home" title="Artkit home">
+        <img src="../../assets/artkit/icon-home.png?v=1" alt="" aria-hidden="true">
+      </a>
+      <button type="button" class="btn btn-export app-export" id="exportBtn">
+        <img src="../../assets/artkit/icon-download.png?v=1" alt="" aria-hidden="true"
+             class="btn-icon">
+        Export
+      </button>
+    </div>
+  </header>
+
+  <main class="builder">
+
+    <div class="builder-grid">
+      <!-- Left: every card in the carousel. The selected one is live in the
+           centre; the others are the last frame they rendered. -->
+      <!-- Left: what a new card can BE. The thumbnails moved under the
+           canvas, where a carousel reads as the strip it is; this column
+           holds the one decision taken before a card exists. -->
+      <aside class="rail-col panel" aria-label="Card types">
+        <h2 class="col-title">Cards</h2>
+        <p class="col-hint">Choose a card type to start your design.</p>
+        <nav class="style-bar" id="styleBar" aria-label="Card style"></nav>
+      </aside>
+
+      <!-- Centre: the card being edited, and the controls that belong to the
+           card rather than to the workspace. -->
+      <section class="canvas-col" aria-label="Card">
+      <div class="card-stage" id="stage">
+        <canvas id="canvas" width="1200" height="1500"></canvas>
+        <div class="edit-layer">
+          <!-- Every block is contenteditable="true" with data-rich: bold and
+               italic are DOM structure, and plaintext-only would strip them.
+               The sanitiser keeps what the browser writes down to b/i (and,
+               in the body, paragraphs). -->
+          <div class="edit-text" id="edEyebrow" contenteditable="true" data-rich="1"
+               role="textbox" aria-label="Eyebrow" data-placeholder="Eyebrow">Eyebrow text</div>
+          <div class="edit-text" id="edHeadline" contenteditable="true" data-rich="1"
+               role="textbox" aria-label="Headline" data-placeholder="Click to add a headline">Use Neulis Neue Bold at 65pt for Long Headlines and Keep Extended Headline Treatments Within Four Lines Maximum</div>
+          <div class="edit-text" id="edDek" contenteditable="true" data-rich="1"
+               role="textbox" aria-label="Dek" data-placeholder="Dek">The dek goes here when needed and it’s in Neulis Neue Light, 50pt</div>
+          <!-- The quote card's blocks. They share the overlay, the canvas and
+               the export with the headline's; which three are on screen is
+               decided by the layout, not here. Hidden to start, because the
+               workspace opens on a headline card. -->
+          <div class="edit-text" id="edQuote" contenteditable="true" data-rich="1"
+               role="textbox" aria-label="Quote" data-placeholder="Click to add a quote" hidden>“Always use Neulis Neue Bold at 60 point for longer quotes that need more emphasis and keep text readable across all layouts.”</div>
+          <div class="edit-text" id="edSource" contenteditable="true" data-rich="1"
+               role="textbox" aria-label="Source" data-placeholder="Source" hidden>First Last</div>
+          <div class="edit-text" id="edCaption" contenteditable="true" data-rich="1"
+               role="textbox" aria-label="Caption" data-placeholder="Caption" hidden>Explanatory caption can go here</div>
+          <!-- The text card. Every block above takes emphasis too; the body
+               is the one that also takes PARAGRAPHS, which is what data-paras
+               marks -- Enter is allowed here and nowhere else. They are divs
+               because that is what Enter makes, and because the gap between
+               them has to be a CSS margin the canvas can match. -->
+          <div class="edit-text" id="edTextHead" contenteditable="true" data-rich="1"
+               role="textbox" aria-label="Display headline"
+               data-placeholder="Click to add a headline" hidden>Use this Display font Neulis Neue Black</div>
+          <div class="edit-text edit-rich" id="edBody" contenteditable="true" data-rich="1" data-paras="1"
+               role="textbox" aria-multiline="true" aria-label="Body copy"
+               data-placeholder="Click to add body copy" hidden><div>Use Neulis Neue regular for all body copy to maintain a clean and highly readable layout.</div><div>You can bold important phrases or italicize supporting details to create emphasis, establish hierarchy, and guide the reader’s attention naturally through the content.</div><div>Consistent typography choices will help keep the overall composition polished and cohesive.</div></div>
+          <!-- THE MEME CARD. A fixed pool of five captions: one per panel
+               and the card's own centred one. They carry data-paras, which
+               is what allows Enter -- a caption keeps the writer's own line
+               breaks, and with a zero paragraph gap a paragraph here is
+               simply a line. Which of them a card shows is the layout's
+               business, not this file's. -->
+          <div class="edit-text edit-rich meme-cap" id="edMeme0" contenteditable="true" data-rich="1" data-paras="1"
+               role="textbox" aria-multiline="true" aria-label="Caption 1"
+               data-placeholder="Caption 1" hidden></div>
+          <div class="edit-text edit-rich meme-cap" id="edMeme1" contenteditable="true" data-rich="1" data-paras="1"
+               role="textbox" aria-multiline="true" aria-label="Caption 2"
+               data-placeholder="Caption 2" hidden></div>
+          <div class="edit-text edit-rich meme-cap" id="edMeme2" contenteditable="true" data-rich="1" data-paras="1"
+               role="textbox" aria-multiline="true" aria-label="Caption 3"
+               data-placeholder="Caption 3" hidden></div>
+          <div class="edit-text edit-rich meme-cap" id="edMeme3" contenteditable="true" data-rich="1" data-paras="1"
+               role="textbox" aria-multiline="true" aria-label="Caption 4"
+               data-placeholder="Caption 4" hidden></div>
+          <div class="edit-text edit-rich meme-cap" id="edMemeCentre" contenteditable="true" data-rich="1" data-paras="1"
+               role="textbox" aria-multiline="true" aria-label="Centre caption"
+               data-placeholder="Click to add meme text" hidden></div>
+        </div>
+        <!-- Bubble chrome and hit targets. Deliberately an SVG over the canvas
+             rather than canvas drawing: selection rings and guides can then
+             never reach toDataURL, and a circle here hit-tests above the
+             editable layer, so a click on a bubble is not swallowed by the
+             text. The viewBox matches the card, so geometry is written in
+             canvas pixels and scales itself. -->
+        <svg class="bubble-layer" id="bubbleLayer" viewBox="0 0 1200 1500"
+             preserveAspectRatio="xMidYMid meet" role="group" aria-label="Image bubbles"></svg>
+      </div>
+        <p class="edit-hint">Click any text on the card to edit it.</p>
+        <p class="size-note" id="sizeNote"></p>
+        <p class="size-note" id="bubbleNote"></p>
+        <p class="size-note" id="inkNote"></p>
+        <p class="size-note" id="proofNote"></p>
+
+        <!-- THE CAROUSEL, under the card it belongs to. Same rail, same
+             component, same ids -- assets/carousel.js is unchanged by the
+             move, because it was always handed its container rather than
+             finding one. The Add button is the strip's trailing tile now,
+             which is what the reference draws and what a filmstrip wants:
+             the next card sits where the next card would go. -->
+        <div class="film-strip" aria-label="Cards in this carousel">
+          <div class="card-rail" id="cardRail"></div>
+          <button type="button" class="add-card" id="addCard" title="Add card">
+            <span class="add-card-plus" aria-hidden="true">+</span>
+            <span class="sr-only">Add card</span>
+          </button>
+          <!-- DELETE clears the whole series and leaves a blank card. It is a
+               tile of the strip rather than a control elsewhere, because what
+               it acts on is the strip; it asks first, in the row below, which
+               is where the per-card trash already puts its question. Same 56px
+               tile as Add, so the strip's measured 112px height -- the number
+               the card's own size is budgeted against -- does not move.
+               "Delete all" rather than "Delete", because the per-card trash
+               deletes too and a bare word would read as the card you are on. -->
+          <button type="button" class="add-card delete-all" id="deleteAll"
+                  title="Delete every card and start over"><span>Delete all</span></button>
+        </div>
+        <p class="rail-undo" id="railUndo" hidden></p>
+      </section>
+
+      <!-- Right: the toolbar for whichever style is selected. One slot, one
+           panel per style; there is deliberately no generic panel holding
+           every control in the toolbox. -->
+      <aside class="card-tools" aria-label="Editing toolbar">
+        <h2 class="col-title" id="toolsTitle">Headline controls</h2>
+        <div class="tools-slot" id="toolsSlot">
+          <div class="tool-panel layout-panel" id="panelShared" data-style="shared">
+          <!-- The controls that belong to the CARD rather than to one style:
+               background image, lockup, scrim, type colour, alignment and
+               placement. They sit outside the style panels so that every
+               style reaches them through the engine's one set of element ids
+               -- a second Logo, Gradient or Place control would be a second
+               binding to keep in step. Place is here because both working
+               styles have it: a headline and a quote are both compositions
+               that can sit bottom, top or centred, and the gradient follows
+               it. In source order they read the way the grid lays them out,
+               so tabbing follows the rows. -->
+      <div data-styles="headline quote" class="control-group ctl-image upload-group" id="uploadRow"></div>
+      <div class="control-group ctl-logo">
+        <span class="control-label" id="logoLabel">Logo</span>
+        <div class="logo-row" id="logoRow" role="group" aria-labelledby="logoLabel"></div>
+      </div>
+      <!-- The gradient is a switch and two sliders. It had a colour too --
+           an eyedropper and an Auto chip that sampled the photograph -- and
+           both were removed by request: one approved colour serves every
+           template now, and it is the one the reference card already used.
+           See GRAD_BASE in app.js. -->
+      <div data-styles="headline quote" class="control-group ctl-gradient grad-group">
+        <label class="control-label check-label" id="colourLabel">
+          <input type="checkbox" id="gradToggle" checked> Gradient
+        </label>
+        <!-- The four approved colours. Filled by app.js from the brand's own
+             list, so this page cannot offer one the engine does not know. -->
+        <div class="grad-swatches" id="gradSwatches" role="group"
+             aria-labelledby="colourLabel"></div>
+      </div>
+      <div data-styles="headline quote" class="control-group ctl-strength">
+        <label class="control-label" for="gradStrength">Strength</label>
+        <input id="gradStrength" type="range" min="0" max="1" step="0.01" value="0.70">
+      </div>
+      <div data-styles="headline quote" class="control-group ctl-height">
+        <label class="control-label" for="gradHeight">Height</label>
+        <input id="gradHeight" type="range" min="0.2" max="0.85" step="0.005" value="0.525">
+      </div>
+      <!-- Two styles set their headline in a choice of the two committed
+           families, and both reach the same select: a second one would be a
+           second binding to keep in step. A quote has no font control --
+           Source Sans 3 is the only family a quote is set in. -->
+      <div data-styles="headline text" class="control-group ctl-font">
+        <label class="control-label" for="fontSelect">Font</label>
+        <select class="select-control" id="fontSelect">
+          <option value="sans" selected>Source Sans 3</option>
+          <option value="serif">Libre Bodoni</option>
+        </select>
+      </div>
+      <div class="control-group ctl-emphasis">
+        <span class="control-label" id="emphasisLabel">Emphasis</span>
+        <div class="segmented" id="emphasisRow" role="group" aria-labelledby="emphasisLabel">
+          <button type="button" id="boldBtn" title="Bold the selection"><b>B</b></button>
+          <button type="button" id="italicBtn" title="Italicize the selection"><i>I</i></button>
+        </div>
+      </div>
+      <div data-styles="headline quote" class="control-group ctl-text">
+        <span class="control-label" id="inkLabel">Text</span>
+        <div class="ink-row" id="inkRow" role="group" aria-labelledby="inkLabel"></div>
+      </div>
+      <div data-styles="headline quote text" class="control-group ctl-align">
+        <span class="control-label" id="alignLabel">Align</span>
+        <div class="segmented" id="alignX" role="group" aria-labelledby="alignLabel">
+          <button type="button" data-v="left">Left</button>
+          <button type="button" data-v="center" class="active">Center</button>
+        </div>
+      </div>
+      <div data-styles="headline quote" class="control-group ctl-place">
+        <span class="control-label" id="placeLabel">Place</span>
+        <div class="segmented" id="alignY" role="group" aria-labelledby="placeLabel">
+          <button type="button" data-v="original" class="active">Bottom</button>
+          <button type="button" data-v="top">Top</button>
+          <button type="button" data-v="center">Center</button>
+        </div>
+      </div>
+      <!-- The supporting image. SHARED, with no data-styles: it belongs to
+           the card rather than to one of its styles, and all three working
+           styles take one. In the headline panel it was reachable on a
+           headline card and nowhere else. Four controls -- the rest is done
+           on the card itself, the way a bubble is. Laid out last by its
+           order, so it is the one group whose source position is not its
+           grid position: it was appended to the reference's six rows. -->
+      <div data-styles="headline quote text" class="control-group ctl-support" id="imageGroup">
+        <div class="image-rows" role="group" aria-labelledby="imageLabel">
+          <div class="image-row">
+            <span class="control-label" id="imageLabel">Inset image</span>
+            <label class="btn-mini" for="imageFile" id="imagePick">Add image</label>
+            <input type="file" id="imageFile" accept="image/*" class="sr-field">
+            <button type="button" class="btn-mini" id="imageRemove" title="Remove the inset image" hidden>&#10005;</button>
+          </div>
+          <div class="image-only" hidden id="imageOpts">
+            <div class="image-row">
+              <div class="seg" id="imageShape" role="group" aria-label="Inset image shape">
+                <button type="button" data-v="horizontal" title="Landscape, 4:3">Horizontal</button>
+                <button type="button" data-v="square" title="Square, 1:1">Square</button>
+                <button type="button" data-v="vertical" title="Portrait, 3:4">Vertical</button>
+              </div>
+            </div>
+            <div class="image-row">
+              <label class="slider-label" for="imageZoom">Zoom</label>
+              <input type="range" id="imageZoom" min="1" max="3" step="0.01">
+              <button type="button" class="btn-mini" id="imageAdjust" aria-pressed="false"
+                      title="Move the photograph inside its frame instead of moving the frame">Adjust</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <!-- SOCIAL COMMENT: a screenshot of an audience reaction. The same
+           frame as the inset image, with its aspect taken from the FILE
+           rather than from a preset, which is why it has a width where the
+           inset image has three shapes. Its options appear only while it is
+           selected, like the inset image's. -->
+      <div data-styles="headline quote text" class="control-group ctl-social" id="socialGroup">
+        <div class="image-rows" role="group" aria-labelledby="socialLabel">
+          <div class="image-row">
+            <span class="control-label" id="socialLabel">Social comment</span>
+            <label class="btn-mini" for="socialFile" id="socialPick">Add screenshot</label>
+            <input type="file" id="socialFile" accept="image/*" class="sr-field">
+            <button type="button" class="btn-mini" id="socialRemove" title="Remove the social comment" hidden>&#10005;</button>
+          </div>
+          <div class="image-only" hidden id="socialOpts">
+            <div class="image-row">
+              <label class="slider-label" for="socialWidth">Width</label>
+              <input type="range" id="socialWidth" min="600" max="1000" step="1">
+              <button type="button" class="btn-mini" id="socialReset"
+                      title="Back to the screenshot's own proportions, full width and no zoom">Reset</button>
+            </div>
+            <div class="image-row">
+              <label class="slider-label" for="socialZoom">Zoom</label>
+              <input type="range" id="socialZoom" min="1" max="3" step="0.01">
+              <button type="button" class="btn-mini" id="socialAdjust" aria-pressed="false"
+                      title="Move the screenshot inside its frame instead of moving the frame">Adjust</button>
+            </div>
+          </div>
+        </div>
+      </div>
+          </div>
+          <div class="tool-panel layout-panel" id="panelHeadline" data-style="headline">
+      <!-- The headline card's own: Show|Eyebrow, then Bubbles across both
+           columns. Nothing here appears on a quote or a text card. -->
+      <div class="control-group ctl-show">
+        <span class="control-label">Show</span>
+        <div class="toggle-row">
+          <label><input type="checkbox" id="eyebrowToggle" checked> Eyebrow</label>
+          <label><input type="checkbox" id="dekToggle" checked> Dek</label>
+        </div>
+      </div>
+      <div class="control-group ctl-eyebrow">
+        <span class="control-label" id="eyebrowInkLabel">Eyebrow</span>
+        <div class="ink-row" id="eyebrowRow" role="group" aria-labelledby="eyebrowInkLabel"></div>
+      </div>
+      <div class="control-group ctl-bubbles bubble-group">
+        <span class="control-label" id="bubbleLabel">Bubbles</span>
+        <div class="bubble-row" id="bubbleRow" role="group" aria-labelledby="bubbleLabel"></div>
+      </div>
+          </div>
+          <div class="tool-panel layout-panel" id="panelQuote" data-style="quote" hidden>
+            <div class="control-group ctl-quote-show">
+              <span class="control-label">Show</span>
+              <div class="toggle-row">
+                <label><input type="checkbox" id="quoteToggle" checked> Quote</label>
+                <label><input type="checkbox" id="sourceToggle" checked> Source</label>
+                <label><input type="checkbox" id="captionToggle" checked> Caption</label>
+              </div>
+            </div>
+          </div>
+          <!-- The text card's own. Its emphasis buttons moved to the shared
+               panel when every style gained them; what is left is the pair of
+               blocks, either of which can be switched off. -->
+          <div class="tool-panel layout-panel" id="panelText" data-style="text" hidden>
+            <div class="control-group ctl-text-show">
+              <span class="control-label">Show</span>
+              <div class="toggle-row">
+                <label><input type="checkbox" id="textHeadToggle" checked> Headline</label>
+                <label><input type="checkbox" id="bodyToggle" checked> Body copy</label>
+              </div>
+            </div>
+            <!-- Four formats of the one body block, never four templates:
+                 a paragraph is an item, and only the marker and the indent
+                 change. Plain text is what the body has always been. -->
+            <div class="control-group ctl-list">
+              <label class="control-label" for="listSelect">List style</label>
+              <select class="select-control" id="listSelect">
+                <option value="plain" selected>Plain text</option>
+                <option value="bullet">Bullets</option>
+                <option value="number">Numbers</option>
+                <option value="check">Checkboxes</option>
+              </select>
+            </div>
+          </div>
+          <!-- The meme card's own. ONE editor for six arrangements: the
+               arrangement, the panels' photographs, the captions and where
+               the lockup goes. Everything that is NOT here is shared -- the
+               White/Black lockup, Align and the Emphasis pair -- because a
+               second binding to the engine's ids is a second thing to keep
+               in step. -->
+          <div class="tool-panel layout-panel" id="panelMeme" data-style="meme" hidden>
+            <div class="control-group ctl-meme-layout">
+              <label class="control-label" for="memeLayoutSelect">Layout</label>
+              <select class="select-control" id="memeLayoutSelect"></select>
+            </div>
+            <div class="control-group ctl-meme-photos meme-panel-group">
+              <span class="control-label" id="memePhotoLabel">Photos</span>
+              <div class="meme-photo-rows" id="memePhotoRow" role="group"
+                   aria-labelledby="memePhotoLabel"></div>
+            </div>
+            <div class="control-group ctl-meme-show">
+              <span class="control-label" id="memeShowLabel">Captions</span>
+              <div class="toggle-row" id="memeShowRow" role="group"
+                   aria-labelledby="memeShowLabel"></div>
+            </div>
+            <div class="control-group ctl-meme-cap" id="memeCapGroup">
+              <span class="control-label" id="memeCapLabel">Caption</span>
+              <div class="meme-cap-controls" id="memeCapRow" role="group"
+                   aria-labelledby="memeCapLabel"></div>
+            </div>
+          </div>
+          <div class="tool-panel is-stub" id="panelStub" data-style="stub" hidden>
+            <p class="stub-note" id="stubNote"></p>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+  </main>
+
+  <footer class="site-footer">
+    <p>TODAY Artkit &mdash; internal team tools</p>
+  </footer>
+
+  <!-- EXPORT. The filename and the download were a panel under the canvas,
+       which spent the canvas's own height on a control used once a card.
+       A native <dialog> instead, so Escape, the backdrop and the focus trap
+       are the browser's rather than three more listeners to keep in step.
+       Opening it downloads nothing: the writer confirms the name first. -->
+  <dialog class="modal" id="exportModal" aria-labelledby="exportTitle">
+    <form method="dialog" id="exportForm">
+      <div class="modal-head">
+        <h2 class="modal-title" id="exportTitle">Export</h2>
+      </div>
+      <div class="modal-body">
+        <label class="modal-label" for="filename">File name</label>
+        <p class="modal-note" id="nameRule">Save file name as subject-yourinitials-YYMMDD.<br>Ex: Craig-Melvin-birthday-TE-261216</p>
+        <input id="filename" class="field" type="text" placeholder="social-card"
+               autocomplete="off" spellcheck="false" aria-describedby="nameRule">
+        <p class="modal-note">Saved as a JPG at 1200 x 1500.</p>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-quiet" id="exportCancel">Cancel</button>
+        <button type="button" class="btn btn-primary" id="downloadBtn">Download JPG</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="../../assets/store.js?v=1"></script>
+  <script src="../../assets/export-ui.js?v=1"></script>
+  <script src="../../assets/smart-punctuation.js?v=19"></script>
+  <script src="../../assets/proofreader.js?v=1"></script>
+  <script src="../../assets/proofread-ui.js?v=1"></script>
+  <!-- The brand record must load BEFORE the engine, which reads it at
+       boot, exactly as the export dialog must sit above these tags. -->
+  <script src="brand.js?v=1"></script>
+  <script src="../social-card/app.js?v=62"></script>
+  <script src="../../assets/carousel.js?v=4"></script>
+  <script src="../social-card/carousel.js?v=12"></script>
+
+</body>
+</html>

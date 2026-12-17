@@ -59,17 +59,22 @@ const LABEL = `(el) => el.innerHTML.replace(/<br\\s*\\/?>/g, ' ')
   const live = tiles.filter((t) => !t.soon);
   const soon = tiles.filter((t) => t.soon);
 
-  ok(tiles.length === 5 && live.length === 2 && soon.length === 3,
-     `five tiles, two live and three announced -> ${tiles.length} / ${live.length} / ${soon.length}`);
+  ok(tiles.length === 5 && live.length === 3 && soon.length === 2,
+     `five tiles, three live and two announced -> ${tiles.length} / ${live.length} / ${soon.length}`);
   ok(live[0].name === 'TODAY' && live[0].href === 'social-card/index.html',
      `the Carousel Builder is TODAY now and its link is untouched -> "${live[0].name}" `
      + `-> ${live[0].href}`);
   ok(live[1].name === 'TODAY Food' && live[1].href === 'food/index.html',
      `Cooking Club is TODAY Food and its link is untouched -> "${live[1].name}" `
      + `-> ${live[1].href}`);
-  ok(soon.map((t) => t.name).join(' | ')
-     === 'Jenna & Sheinelle | Read with Jenna | TODAY Parents',
-     `the three announced ones, in order -> ${soon.map((t) => t.name).join(' | ')}`);
+  // Jenna & Sheinelle was announced and is built: the tile is an anchor now,
+  // which is the whole of opening one -- the is-soon rule is the mechanism,
+  // so dropping the class and giving it an href is the entire change.
+  ok(live[2].name === 'Jenna & Sheinelle'
+     && live[2].href === 'jenna-sheinelle/index.html',
+     `Jenna & Sheinelle is live -> "${live[2].name}" -> ${live[2].href}`);
+  ok(soon.map((t) => t.name).join(' | ') === 'Read with Jenna | TODAY Parents',
+     `the two still announced, in order -> ${soon.map((t) => t.name).join(' | ')}`);
 
   // THE REQUIREMENT: there must be no way in.
   ok(soon.every((t) => t.tag !== 'A' && t.href === null && !t.inAnchor),
@@ -86,7 +91,7 @@ const LABEL = `(el) => el.innerHTML.replace(/<br\\s*\\/?>/g, ' ')
      + `${live[0].w}x${live[0].h}`);
   ok(soon.every((t) => t.bg !== live[0].bg && t.bg !== live[1].bg && t.ink !== live[0].ink),
      `pale rather than saturated, with the name in the body ink -> ${soon[0].bg} / ${soon[0].ink}`);
-  ok(new Set(soon.map((t) => t.bg)).size === 3,
+  ok(new Set(soon.map((t) => t.bg)).size === soon.length,
      'each in its own colour, as the live tiles are');
 
   // Tab must walk straight past them.
