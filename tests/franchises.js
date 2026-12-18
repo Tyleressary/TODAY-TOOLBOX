@@ -1,0 +1,247 @@
+// TODAY Franchises, and the Commercial Break card.
+//
+// Franchises is a WORKSPACE rather than a brand: it changes which styles its
+// carousel offers and which drawer its series is kept in, and nothing else.
+// So the checks are in two halves -- the card itself, measured against the
+// two supplied 1200x1500 examples in canvas pixels, and the proof that the
+// engine's other four styles and the other two workspaces cannot see it.
+//
+// The numbers below are read off EX1 (with an eyebrow) and EX2 (without):
+// the ground is rgb(66,75,166), the coral box is x 65..925 from y190 and is
+// 130 tall with the title alone, the white headline box is x 261..1169 with
+// its foot on 1380, and the title's cap measures 58 -- which is what says
+// 88px Black.
+const { chromium } = require('playwright');
+
+const BASE = process.env.BASE || 'http://localhost:8000';
+const FR = `${BASE}/social-templates/franchises/index.html`;
+const TODAY = `${BASE}/social-templates/social-card/index.html`;
+
+let fails = 0;
+const ok = (c, m) => { console.log((c ? '  PASS  ' : '  FAIL  ') + m); if (!c) fails++; };
+
+const BLUE = [66, 75, 166];
+const CORAL = [255, 112, 89];
+const near = (a, b, tol) => a.every((v, i) => Math.abs(v - b[i]) <= tol);
+
+(async () => {
+  const br = await chromium.launch();
+  const ctx = await br.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await ctx.newPage();
+  const errs = [];
+  page.on('pageerror', (e) => errs.push('JS: ' + e.message));
+  page.on('console', (m) => {
+    if (m.type() === 'error' && !/typekit|TUNNEL/.test(m.text())) errs.push('CON: ' + m.text());
+  });
+
+  const open = async (url) => {
+    await page.goto(url, { waitUntil: 'networkidle' });
+    await page.waitForFunction(() => window.__card && window.__card.exportURL);
+    await page.waitForTimeout(900);
+  };
+  const px = (x, y) => page.evaluate(([a, b]) => {
+    const d = document.getElementById('canvas').getContext('2d')
+      .getImageData(a, b, 1, 1).data;
+    return [d[0], d[1], d[2]];
+  }, [x, y]);
+  const layout = () => page.evaluate(() => {
+    const l = window.__card.layout();
+    return { coral: l.coralRect, head: l.headRect, well: l.well,
+             arrow: l.arrow, overflow: l.overflow,
+             blocks: l.blocks.map((b) => ({ name: b.name, n: b.lines.length,
+                                            size: b.size, ink: b.inkHex })) };
+  });
+
+  /* ---- THE WORKSPACE ---- */
+
+  await open(FR);
+  const boot = await page.evaluate(() => ({
+    brand: window.__brand.key,
+    store: window.__brand.store,
+    styles: window.__brand.styles.map((s) => s.key),
+    style: window.__card.cardStyle(),
+  }));
+  ok(boot.brand === 'franchises' && boot.store === 'franchises',
+     `its own workspace and its own drawer -> ${boot.brand} / ${boot.store}`);
+  ok(boot.styles.join() === 'commercial',
+     `Commercial Break is the style it offers -> ${boot.styles.join(', ')}`);
+
+  // IT OPENS ON ONE, without being told. The engine's own default is the
+  // headline card, so a workspace that does not offer one would otherwise
+  // show the Commercial Break panel over a headline card -- which is what it
+  // did until this was looked at on screen.
+  ok(boot.style === 'commercial',
+     `and a commercial card is what it OPENS on -> ${boot.style}`);
+  const panels = await page.evaluate(() => ({
+    commercial: !document.getElementById('panelCommercial').hidden,
+    headline: !document.getElementById('panelHeadline').hidden,
+  }));
+  ok(panels.commercial && !panels.headline,
+     `with its own panel on screen and no other -> ${JSON.stringify(panels)}`);
+
+  // EVERY CONTROL IS REACHABLE. A group with no placement in the 24-column
+  // grid is auto-placed in a single column under the shared Emphasis pair,
+  // where the pointer finds Emphasis instead: measured, the Arrow checkbox
+  // was unclickable. Hit-test each one rather than trust the layout.
+  const buried = await page.evaluate(() => {
+    const ids = ['cbEyebrowToggle', 'cbArrowToggle', 'cbPhotoPick'];
+    return ids.filter((id) => {
+      const el = document.getElementById(id);
+      const r = el.getBoundingClientRect();
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return !(hit === el || el.contains(hit) || hit.contains(el));
+    });
+  });
+  ok(buried.length === 0,
+     `and every control answers the pointer${buried.length ? ' -> buried: ' + buried.join(', ') : ''}`);
+
+  /* ---- THE CARD, AGAINST THE EXAMPLES ---- */
+
+  const l1 = await layout();
+  ok(near(await px(20, 20), BLUE, 3) && near(await px(1180, 1480), BLUE, 3),
+     `the ground is the brand blue, corner to corner -> rgb(${(await px(20, 20)).join(',')})`);
+  ok(l1.coral.x === 65 && l1.coral.w === 860 && l1.coral.y === 190,
+     `the coral box is where the examples put it -> x${l1.coral.x} w${l1.coral.w} y${l1.coral.y}`);
+  ok(near(await px(80, 300), CORAL, 3),
+     'and it is drawn in the brand coral');
+  ok(l1.head.x === 261 && l1.head.w === 908 && l1.head.y + l1.head.h === 1380,
+     `the headline box is bottom-anchored on 1380 -> y${l1.head.y} h${l1.head.h}`);
+
+  // The type: the eyebrow at 50 and both display blocks at 88, which is what
+  // the brief specifies and what the examples' 58px cap confirms.
+  const sizes = Object.fromEntries(l1.blocks.map((b) => [b.name, b.size]));
+  ok(sizes.cbEyebrow === 50 && sizes.cbTitle === 88 && sizes.cbHead === 88,
+     `eyebrow 50, title 88, headline 88 -> ${JSON.stringify(sizes)}`);
+  const inks = Object.fromEntries(l1.blocks.map((b) => [b.name, b.ink]));
+  ok(inks.cbEyebrow === '#ffffff' && inks.cbTitle === '#ffe477',
+     `white eyebrow over a yellow title -> ${inks.cbEyebrow} / ${inks.cbTitle}`);
+
+  /* ---- THE EYEBROW IS OPTIONAL, AND THE BOX FOLLOWS IT ---- */
+
+  const withEye = l1.coral.h;
+  await page.click('#cbEyebrowToggle');
+  await page.waitForTimeout(400);
+  const l2 = await layout();
+  ok(l2.coral.h < withEye && l2.coral.y === 190,
+     `dropping the eyebrow shrinks the box from its FOOT, not its head `
+     + `-> ${withEye} to ${l2.coral.h}, still from y190`);
+  // EX2 measures 130 tall with the title alone. Equal padding is the brief's,
+  // so this is the example's own number rather than a tolerance invented here.
+  ok(Math.abs(l2.coral.h - 130) <= 6,
+     `and lands on the example's own height -> ${l2.coral.h} against 130`);
+  ok(l2.well.y < l1.well.y,
+     `the photo well follows it up -> ${l1.well.y} to ${l2.well.y}`);
+  await page.click('#cbEyebrowToggle');
+  await page.waitForTimeout(300);
+
+  /* ---- THE HEADLINE GROWS UPWARD, AND STOPS AT FOUR LINES ---- */
+
+  const type = async (html) => {
+    await page.evaluate((t) => {
+      const el = document.getElementById('edCbHead');
+      el.innerHTML = t;
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    }, html);
+    await page.waitForTimeout(450);
+    return layout();
+  };
+  const short = await type('One line only');
+  const long = await type('Which Sarah J. Mass character would you choose to play in a '
+                        + 'film adaptation and why exactly is that the one you picked');
+  ok(short.head.y + short.head.h === 1380 && long.head.y + long.head.h === 1380,
+     `its foot never moves -> ${short.head.y + short.head.h} / ${long.head.y + long.head.h}`);
+  ok(long.head.y < short.head.y,
+     `it grows UPWARD as the copy grows -> y${short.head.y} to y${long.head.y}`);
+  const n = long.blocks.find((b) => b.name === 'cbHead').n;
+  ok(n === 4 && long.overflow,
+     `four lines is the ceiling, and copy past it is flagged -> ${n} lines, overflow ${long.overflow}`);
+
+  /* ---- THE ARROW ---- */
+
+  ok(long.arrow, 'the arrow is on by default');
+  await page.click('#cbArrowToggle');
+  await page.waitForTimeout(350);
+  ok(!(await layout()).arrow, 'and it can be turned off');
+  await page.click('#cbArrowToggle');
+  await page.waitForTimeout(300);
+
+  /* ---- THE PHOTO WELL ---- */
+
+  const well = (await layout()).well;
+  ok(well.x === 100 && well.w === 1000,
+     `the well is the card's own 1000px measure -> x${well.x} w${well.w}`);
+  ok(well.y + well.h === 1380, `and shares the headline box's foot -> ${well.y + well.h}`);
+
+  // EDITING CHROME NEVER REACHES THE FILE. An empty well is drawn with a
+  // dashed edge so it reads as a place a photograph goes; the export renders
+  // once without it. Sampled inside the well, above the headline box.
+  const onScreen = await px(105, well.y + 40);
+  const inFile = await page.evaluate(async () => {
+    const url = window.__card.exportURL();
+    const img = new Image();
+    await new Promise((r) => { img.onload = r; img.src = url; });
+    const c = document.createElement('canvas');
+    c.width = 1200; c.height = 1500;
+    c.getContext('2d').drawImage(img, 0, 0);
+    const y = window.__card.layout().well.y + 40;
+    const d = c.getContext('2d').getImageData(105, y, 1, 1).data;
+    return [d[0], d[1], d[2]];
+  });
+  ok(!near(onScreen, BLUE, 4) && near(inFile, BLUE, 6),
+     `the empty well's chrome is on screen only -> screen rgb(${onScreen.join(',')}) `
+     + `vs file rgb(${inFile.join(',')})`);
+
+  /* ---- A PHOTOGRAPH GOES IN THROUGH THE FILE INPUT ---- */
+
+  // Through the INPUT, not through the engine's own setter: the repository
+  // has already shipped a picture the engine supported and nothing on screen
+  // could add, because every check drove the setter directly.
+  const png = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAFUlEQVR4nGP8z8DwnwEJMKEL'
+    + 'jAoNTkEAFbwBAzBZU3sAAAAASUVORK5CYII=', 'base64');
+  await page.setInputFiles('#cbPhotoFile',
+    { name: 'shot.png', mimeType: 'image/png', buffer: png });
+  await page.waitForTimeout(700);
+  const w2 = (await layout()).well;
+  const filled = await px(w2.x + 8, w2.y + 8);
+  ok(!near(filled, BLUE, 6),
+     `the well takes the file and is drawn -> rgb(${filled.join(',')})`);
+  const opts = await page.evaluate(() => ({
+    zoom: !document.getElementById('cbPhotoOpts').hidden,
+    pick: document.getElementById('cbPhotoPick').textContent.trim(),
+    remove: !document.getElementById('cbPhotoRemove').hidden,
+  }));
+  ok(opts.zoom && opts.remove && opts.pick === 'Replace',
+     `and the controls follow it -> ${JSON.stringify(opts)}`);
+  await page.click('#cbPhotoRemove');
+  await page.waitForTimeout(400);
+  ok(await page.evaluate(() => document.getElementById('cbPhotoOpts').hidden),
+     'Remove puts them away again');
+
+  /* ---- AND THE OTHER WORKSPACES CANNOT SEE IT ---- */
+
+  await open(TODAY);
+  const today = await page.evaluate(() => ({
+    styles: window.__carousel ? null : null,
+    tiles: [...document.querySelectorAll('.style-btn, .card-type-tile, [data-style-key]')]
+      .map((b) => b.dataset.styleKey || b.textContent.trim()).filter(Boolean),
+    brand: window.__brand || null,
+    drawer: (window.__brand && window.__brand.store) || 'carousel-builder',
+  }));
+  ok(!today.brand && today.drawer === 'carousel-builder',
+     `the Builder has no brand record and keeps its own drawer -> ${today.drawer}`);
+  ok(!today.tiles.some((t) => /commercial/i.test(t)),
+     `and does not offer Commercial Break -> ${today.tiles.join(', ') || '(none listed)'}`);
+  // The engine still KNOWS the style -- it is the workspace that does not
+  // list it -- so a card built elsewhere would still render.
+  ok(await page.evaluate(() => {
+    window.__card.setCardStyle('commercial');
+    return window.__card.cardStyle();
+  }) === 'commercial', 'though the engine itself still renders one');
+
+  ok(errs.length === 0, `no js errors${errs.length ? ' -> ' + errs.join(' | ') : ''}`);
+
+  await br.close();
+  console.log(fails ? `\nFAILURES: ${fails}` : '\nall checks passed');
+  process.exit(fails ? 1 : 0);
+})();

@@ -207,12 +207,14 @@ exported file and bury the changes that matter in a mechanical diff. Read
 "Cooking Club" below as the engine behind TODAY Food, and "Carousel Builder"
 as the one behind TODAY.
 
-Three more franchises are announced on the page and not built: **Jenna &
-Sheinelle**, **Read with Jenna** and **TODAY Parents**. Each is a tile in its
-own colour's pale tint with a *Coming soon* line, and each is a `<span>`
-rather than an `<a>` — with no `href` there is nothing to click, nothing for
-Tab to reach and nothing to drag, so no empty page had to be invented to link
-to. `tests/landing.js` checks that mechanism rather than the look of it.
+Four workspaces are live from the Social page — **TODAY**, **TODAY Food**,
+**TODAY with Jenna & Sheinelle** and **Franchises** — and two more are
+announced and not built: **Read with Jenna** and **TODAY Parents**. Each of
+those two is a tile in its own colour's pale tint with a *Coming soon* line,
+and each is a `<span>` rather than an `<a>` — with no `href` there is nothing
+to click, nothing for Tab to reach and nothing to drag, so no empty page had
+to be invented to link to. `tests/landing.js` checks that mechanism rather
+than the look of it.
 
 #### Food — Cooking Club Headline (`/social-templates/food/`)
 
@@ -1662,12 +1664,19 @@ Shared in `assets/toolbox.css` and used by every page.
 
 ## Brands
 
-`social-templates/social-card/app.js` renders two brands from one file. A page
-sets `window.__brand` before the engine loads; with no record every expression
-is the literal it replaced, so the TODAY cards are byte-identical. A brand owns
-the faces, the gradient's target palette, the lockup and the meme caption boxes
-— and no geometry. See `social-templates/jenna-sheinelle/brand.js`, and
-`CLAUDE.md` for what each number was measured against.
+`social-templates/social-card/app.js` renders three workspaces from one file.
+A page sets `window.__brand` before the engine loads; with no record every
+expression is the literal it replaced, so the TODAY cards are byte-identical.
+
+A **brand** owns the faces, the gradient's target palette, the lockup and the
+meme caption boxes — and no geometry: see
+`social-templates/jenna-sheinelle/brand.js`.
+
+A **workspace** owns less again. `social-templates/franchises/brand.js` names
+a drawer and the one card type the page offers, declares no faces and no
+palette, and is the whole of what makes Franchises a separate page.
+
+`CLAUDE.md` has what each number was measured against.
 
 ## Palette
 

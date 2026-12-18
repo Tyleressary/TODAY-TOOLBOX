@@ -2306,3 +2306,72 @@ so the whole team gets them, rather than in one person's browser.
   RGBA — and `build-logos.py` pre-sizes each to 400 wide for drawing. Same
   lesson as `assets/logo-black.build.py`: drawing the full-size artwork into
   a 150px box every render is the 136ms mistake.
+
+## Franchises — the Commercial Break card
+
+- `social-templates/franchises/` is a WORKSPACE, not a brand, and the
+  difference is the whole of why it cost so little. `brand.js` names a drawer
+  and the one style the page offers and declares NO faces and NO palette, so
+  every type and gradient expression in `app.js` evaluates to the literal it
+  always did and `a14fcf56d18e9ea3`, `dadee5dc637029f2`, `3944407463` and the
+  six default exports are byte-identical. Same technique as the brand record
+  above and as `emFlags()` returning null: GUARD THE READER, never fork the
+  file.
+- THE WORKSPACE OPENS ON ITS FIRST STYLE. `cardStyle` is
+  `BRAND.styles[0].key` or `'headline'`, which is not a convenience: a
+  workspace whose list does not contain the headline card at all would
+  otherwise show the Commercial Break panel over a headline card, which is
+  exactly what it did until this was found on screen.
+- The palette is the brief's four, and the ground is measured rather than
+  assumed: rgb(66,75,166) on BOTH examples, which is `#424ca7` exactly.
+  Coral `#ff7059`, yellow `#ffe477`, cream `#fff4dd`. Background and
+  Headline box are the two controls that choose among them; the type's own
+  colours are the layout's and are not offered, because every reference sets
+  a white eyebrow over a yellow title on coral and charcoal on the headline
+  box.
+- Every number comes off the two supplied 1200x1500 examples, EX1 with an
+  eyebrow and EX2 without: the lockup inks x 98..408 y 82..146 (aspect 4.785
+  against the artwork's own 4.822, drawn 311 wide); the coral box is
+  x 65..925 from y190, 201 tall with an eyebrow and 130 without; the white
+  headline box is x 261..1169 with its foot on 1380; the title's cap
+  measures 58, which is 88px Black, and the eyebrow's ink 46, which is 50.
+  Those are the brief's own sizes, confirmed rather than taken on trust.
+- THE TWO BOXES GROW IN OPPOSITE DIRECTIONS, and that is the shape of
+  `layoutCommercial()` rather than a pair of special cases. The coral box
+  grows DOWNWARD from a fixed top at 190, so dropping the eyebrow shortens
+  it from its FOOT and the title stays where it was -- measured, 201 to 133
+  against the example's 130. The headline box grows UPWARD from a fixed foot
+  at 1380, so a one-line and a four-line headline sit on the same line.
+  FOUR LINES IS THE CEILING, the brief's own number: past it the copy is cut
+  to four and `overflow` is flagged.
+- The photo well is what is BETWEEN them: the card's own 1000px measure,
+  from under the coral box to the headline box's foot, so it moves with the
+  eyebrow and needs no number of its own.
+- `CB_BOX_RIGHT_PAD` IS 20 AND THE MOCK'S 38 IS NOT A CONTRADICTION: padding
+  here is on the ADVANCE and the mock measures INK. At 35 the title's own
+  798.3 advance overflowed a 790 column and wrapped to two lines where the
+  reference sets one. The symmetric `CB_PAD` is 36, taken from EX2; EX1's
+  18/25 is read as a rough sketch's slip rather than a second specification.
+- The arrow is a DRAWN PATH, which is this repository's standing rule for a
+  mark (the Food card's star, the list's bullet) and here is also a fact
+  about the subset: U+2192 is not in the committed face at all. It reserves
+  room on the LAST LINE ONLY, where it is drawn -- taking the reserve off
+  every line would re-break copy that has nothing to do with it.
+- EDITING CHROME NEVER REACHES THE FILE. An empty well is a wash and a
+  dashed edge, so it reads as a place a photograph goes rather than as a
+  hole in the card -- the Cover card's answer for an empty tile -- and
+  `drawCommercialPlate()` guards it on the `exporting` flag `exportData()`
+  sets. `tests/franchises.js` samples the same pixel on screen and in the
+  decoded JPG, which is what says the guard holds.
+- `alignLeft()` gained `isCommercial() ||` and `gradientOn()` gained
+  `&& !isCommercial()`: this card is left-set and carries no scrim, and
+  guarding the readers rather than writing state means every other style
+  evaluates the expression it always did.
+- The panel is the toolbox's OWN FURNITURE -- `.image-rows` for the picture,
+  `.toggle-row` for the pair of checkboxes, `.grad-swatches` for a colour --
+  and its four groups are PLACED in the 24-column grid like every other:
+  Show rides beside the shared Emphasis pair with a bare span, the photo
+  takes the width, and the two colour rows pair under it. A group with no
+  placement at all is auto-placed at order 0 in a single column and lands
+  UNDER Emphasis, where the pointer cannot reach it: measured, the Arrow
+  checkbox was unclickable until the rules were written.

@@ -56,6 +56,10 @@
       st.memeLayout,
       st.memePanels.map(panel),
       st.memeCaps,
+      // Commercial Break, or a photograph dropped in its well -- or either
+      // of its two colours -- would not commit a provisional card, and the
+      // next selection would drop the lot.
+      panel(st.cbPhoto), st.cbGround, st.cbHeadFill,
     ]);
   }
 
@@ -72,7 +76,11 @@
 
   window.__carousel = window.Carousel.create({
     engine: card,
-    styles: STYLES,
+    // The styles this WORKSPACE offers, which is not the same as the styles
+    // the engine supports: the engine knows a Commercial Break card, and
+    // only the Franchises workspace lists it. A brand that names its own
+    // takes them; with none, these four.
+    styles: (window.__brand && window.__brand.styles) || STYLES,
     signature,
     emptyDoc,
     thumbBg: '#c9edfa',

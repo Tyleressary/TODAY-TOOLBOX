@@ -133,7 +133,15 @@
   // needs no migration. align.h stays in the card's state; a meme card simply
   // does not read it. For every other style the expression is the one it
   // replaced, which is what leaves the recorded hashes where they are.
-  function alignLeft() { return !isMeme() && align.h === 'left'; }
+  // A COMMERCIAL BREAK CARD IS LEFT-SET AND HAS NO SAY IN IT, the same way a
+  // meme card is centred and has none: every one of its three blocks hangs
+  // off the left edge of a box, and a centred one would float inside it.
+  // Guarding the READER rather than writing `align.h` is what means a card
+  // arriving with 'center' needs no migration, and for every other style the
+  // expression is the one it replaced.
+  function alignLeft() {
+    return isCommercial() || (!isMeme() && align.h === 'left');
+  }
   function placeLimit() { return align.v === 'original' ? TOP_LIMIT : SAFE_TOP; }
 
   // Three independent typographic controls per style:
@@ -455,10 +463,16 @@
   // overlay or a second export path. Everything under the layout --
   // background, gradient, logo, colour, contrast note, export -- is shared and
   // knows nothing about it.
-  let cardStyle = 'headline';
+  // THE WORKSPACE'S FIRST STYLE IS THE ONE IT OPENS ON. A brand record may
+  // offer a style list that does not include the headline card at all --
+  // Franchises offers Commercial Break alone -- and the rail would then show
+  // one style's panel over another style's card. With no record the
+  // expression is the literal it replaced.
+  let cardStyle = (BRAND.styles && BRAND.styles[0] && BRAND.styles[0].key) || 'headline';
   const isQuote = () => cardStyle === 'quote';
   const isText = () => cardStyle === 'text';
   const isMeme = () => cardStyle === 'meme';
+  const isCommercial = () => cardStyle === 'commercial';
 
   /* ---------- the MEME card ---------- */
 
@@ -751,7 +765,8 @@
   // A text card is set on the flat background: no photo, and therefore no
   // scrim. One test here rather than at each call site.
   function gradientOn() {
-    return !isText() && !isMeme() && shown.gradient && gradSide() !== 'none';
+    return !isText() && !isMeme() && !isCommercial()
+      && shown.gradient && gradSide() !== 'none';
   }
   const NEUTRAL = [0x36, 0x3b, 0x43]; // --gray-600
 
@@ -889,6 +904,9 @@
     // The meme captions: four panel slots and the card's own. A fixed POOL
     // of ids, because the engine binds ids and never a layout; which of them
     // a card shows is the layout's business.
+    cbEyebrow: document.getElementById('edCbEyebrow'),
+    cbTitle: document.getElementById('edCbTitle'),
+    cbHead: document.getElementById('edCbHead'),
     meme0: document.getElementById('edMeme0'),
     meme1: document.getElementById('edMeme1'),
     meme2: document.getElementById('edMeme2'),
@@ -925,9 +943,38 @@
   const filenameInput = document.getElementById('filename');
   const downloadBtn = document.getElementById('downloadBtn');
 
+  // THE COMMERCIAL BREAK PALETTE, which is the brand's own four plus white.
+  // It is declared HERE, above the state that reads it, rather than beside
+  // the layout's geometry: a `const` is unreachable until it is evaluated,
+  // and with the palette further down the page threw on load and the
+  // workspace never started.
+  const CB_BG = '#424ca7';       // measured rgb(66,75,166) on both examples
+  const CB_CORAL = '#ff7059';
+  const CB_YELLOW = '#ffe477';
+  const CB_CREAM = '#fff4dd';
+  const CB_WHITE = '#ffffff';
+
   const shown = { eyebrow: true, dek: true, gradient: true,
                   quote: true, source: true, caption: true,
-                  textHead: true, body: true };
+                  textHead: true, body: true,
+                  // Commercial Break: the eyebrow is optional by design and
+                  // the arrow is the writer's choice.
+                  cbEyebrow: true, cbArrow: true };
+  // The Commercial Break card's own photograph, in the well the layout
+  // reserves for it. The same record every other panel uses, so
+  // panelImageMetrics(), drawPanelImage() and panBy() work on it unchanged.
+  let cbPhoto = null;
+  // EDITING CHROME NEVER REACHES THE FILE. The empty photo well is drawn
+  // with a dashed edge so it reads as a place a photograph goes rather than
+  // a hole in the card -- but that is a thing the WRITER is shown, not part
+  // of the graphic. Every export renders once with this on, reads the
+  // canvas, and renders back. The flag is false at all other times, so no
+  // other style's pixels can move: the six default cards still export
+  // byte-identical.
+  let exporting = false;
+  // Its two surfaces a writer may recolour, from the brand's own four.
+  let cbGround = CB_BG;
+  let cbHeadFill = CB_WHITE;
   let photo = null; // { img, scaleMultiplier, panX, panY }
   // Two bubble slots. Each is null or a record carrying the same four panel
   // fields as `photo`, so panelImageMetrics() and drawPanelImage() work on a
@@ -984,6 +1031,13 @@
     img.src = `../../assets/${l.file}`;
     logoImgs[l.key] = img;
   });
+  // The COMMERCIAL BREAK lockup, pre-sized by assets/franchises/build-logo.py
+  // from the supplied artwork. It is this card's own mark and never the TODAY
+  // one, so it is loaded separately and drawn only by that layout.
+  const cbLogoImg = new Image();
+  cbLogoImg.onload = () => render();
+  cbLogoImg.src = '../../assets/franchises/logo-commercial.png?v=1';
+
   let logoKey = 'white';
   let logoImg = logoImgs.white;
 
@@ -4146,6 +4200,220 @@
     return { ...l, overflow: l.over };
   }
 
+  // The ink a run of lines actually covers, which is what the coral box is
+  // padded around. The Food card's boxes are built from the FACE's band so
+  // they hold still as the words change; this box is a HIGHLIGHT behind the
+  // words rather than a row in a rhythm, so it hugs what is drawn -- which
+  // is also what reproduces the supplied example exactly: an all-caps title
+  // inks 58 tall and sits in a 130 box, i.e. 36 of padding each side.
+  function inkBand(lines, st, size) {
+    setStyle(st, size);
+    let asc = 0, desc = 0;
+    for (const ln of (lines.length ? lines : ['H'])) {
+      const m = ctx.measureText(ln || 'H');
+      asc = Math.max(asc, m.actualBoundingBoxAscent || size * 0.7);
+      desc = Math.max(desc, m.actualBoundingBoxDescent || 0);
+    }
+    return { asc, desc };
+  }
+
+  /* ---------- Commercial Break ----------
+   *
+   * The FIFTH layout, and like the Quote, Text and Meme cards it is a layout
+   * and a set of blocks, never a second editor. Every number is measured off
+   * the two supplied 1200x1500 examples, so they are canvas pixels already:
+   * the ground is rgb(66,75,166) -- the brand's #424CA7 -- the lockup's ink
+   * runs x 98..408 y 82..146 at an aspect of 4.785 against the supplied
+   * artwork's own 4.822, the coral box is x 65..925 from y190, the photo
+   * well's measure is the card's own 1000, and the white headline box is
+   * x 261..1169 with its foot on 1380.
+   *
+   * WHAT IS NOT COPIED is the padding. The example WITH an eyebrow carries 18
+   * above it and 25 under the title; the one WITHOUT carries a symmetric
+   * 36/36. Those cannot both be right, and the brief asks for equal padding,
+   * so 36 is taken as the spec and the box's HEIGHT follows its content --
+   * which is also what makes the eyebrow genuinely optional rather than a
+   * line that leaves a hole behind it.
+   */
+  // The lockup, drawn at the width its ink measures on the examples. The
+  // file is pre-sized to twice that by assets/franchises/build-logo.py.
+  const CB_LOGO_X = 100;
+  const CB_LOGO_Y = 82;
+  const CB_LOGO_W = 311;
+
+  // The coral box. Its left edge bleeds 35px INSIDE the card's own 100px
+  // margin while the type pens on that margin, so the box reads as a
+  // highlight behind the words rather than a panel they sit in -- and the
+  // type stays on the same axis as the lockup above it. Its width is fixed
+  // rather than fitted: both examples hold it at 860 whether the line is
+  // "Our 1 Question for" or the title twice its length.
+  const CB_BOX_X = 65;
+  const CB_BOX_W = 860;
+  const CB_BOX_TOP = 190;
+  const CB_PEN = 100;                       // the card's own margin
+  // PADDING IS ON THE ADVANCE, never on the ink -- the Food card's rule, for
+  // its reason: an `M` and an `A` have different side bearings. The example's
+  // own title inks 787 and ADVANCES 798, and its visible right padding
+  // measures 38, so a column cut 35 from the box edge wraps a title the
+  // design sets on one line. 20 is the advance-side padding at which the
+  // example's title fits with room to spare and its INK still lands 35 in
+  // from the box, which is what the eye reads.
+  const CB_BOX_RIGHT_PAD = 20;
+  const CB_PAD = 36;                        // symmetric, from the no-eyebrow example
+  const CB_GAP = 21;                        // eyebrow ink bottom to title ink top
+
+  // The photo well: the card's own 1000px measure, running from under the
+  // coral box to the foot of the headline box, which the examples bottom-align
+  // to the pixel (both 1380).
+  const CB_WELL_X = BOX_LEFT;               // 100, the card's own margin
+  const CB_WELL_W = BOX_W;                  // 1000
+  const CB_WELL_TOP_GAP = 24;
+  const CB_FOOT = 1380;
+
+  // The white headline box, bottom-anchored. Measured x 261..1169 with the
+  // ink 40 in from the left and 37 from the right, so one pad of 40.
+  const CB_HEAD_X = 261;
+  const CB_HEAD_W = 908;
+  const CB_HEAD_PAD = 40;
+  const CB_HEAD_MAX_LINES = 4;
+
+  // The arrow is INLINE -- the last glyph of the headline's last line, which
+  // is what both examples show and what makes it wrap with the words rather
+  // than float beside them. It is a DRAWN PATH, never a glyph: the Food
+  // card's star rule, for its reason -- a font renders differently wherever
+  // the tool is opened, and U+2192 is not in the committed subset at all.
+  const CB_ARROW = '\u2192';
+
+  const CB_EYEBROW = { family: SANS, weight: 900, size: 50, leading: 1.10,
+                       tracking: 0, wordSpace: null };
+  const CB_TITLE = { family: SANS, weight: 900, size: 88, leading: 1.00,
+                     tracking: 0, wordSpace: null };
+  const CB_HEAD = { family: SANS, weight: 900, size: 88, leading: 1.00,
+                    tracking: 0, wordSpace: null };
+
+  // The three boxes a Commercial Break card is built from, each derived
+  // rather than placed: change the type and every edge follows.
+  function cbTextBox() {
+    return { ...CB_TITLE, boxLeft: CB_PEN,
+             boxW: CB_BOX_X + CB_BOX_W - CB_BOX_RIGHT_PAD - CB_PEN };
+  }
+  function cbEyebrowBox() {
+    return { ...CB_EYEBROW, boxLeft: CB_PEN,
+             boxW: CB_BOX_X + CB_BOX_W - CB_BOX_RIGHT_PAD - CB_PEN };
+  }
+  function cbHeadBox() {
+    return { ...CB_HEAD, boxLeft: CB_HEAD_X + CB_HEAD_PAD,
+             boxW: CB_HEAD_W - CB_HEAD_PAD * 2 };
+  }
+
+  // The arrow's own advance, so the headline can reserve room for it on the
+  // line it will be drawn after.
+  function cbArrowW(size) { return size * 0.62; }
+  function cbArrowGap(size) { return size * 0.24; }
+
+  function layoutCommercial() {
+    const eyeSt = cbEyebrowBox();
+    const titleSt = cbTextBox();
+    const headSt = cbHeadBox();
+
+    const eyeRich = blockRich(EDIT.cbEyebrow);
+    const titleRich = blockRich(EDIT.cbTitle);
+    const headRich = blockRich(EDIT.cbHead);
+    const eyeText = shown.cbEyebrow ? eyeRich.text : '';
+    const titleText = titleRich.text;
+    const headText = headRich.text;
+    const eyeFlags = shown.cbEyebrow ? emFlags(eyeRich.flags) : null;
+    const titleFlags = emFlags(titleRich.flags);
+    const headFlags = emFlags(headRich.flags);
+
+    const eyeLines = eyeText.trim()
+      ? wrap(eyeText, eyeSt, eyeSt.size, eyeSt.boxW, eyeFlags) : [];
+    const titleLines = titleText.trim()
+      ? wrap(titleText, titleSt, titleSt.size, titleSt.boxW, titleFlags)
+      : placeholderLines(EDIT.cbTitle, titleSt, titleSt.size);
+
+    // THE HEADLINE RESERVES ROOM FOR THE ARROW ON ITS LAST LINE ONLY, which
+    // is where the arrow is drawn. Taking the reserve off every line instead
+    // would cost the whole block width for a mark that touches one line, and
+    // would re-break copy that had nothing to do with it.
+    let headLines = headText.trim()
+      ? wrap(headText, headSt, headSt.size, headSt.boxW, headFlags)
+      : placeholderLines(EDIT.cbHead, headSt, headSt.size);
+    if (shown.cbArrow && headText.trim()) {
+      const room = headSt.boxW - cbArrowW(headSt.size) - cbArrowGap(headSt.size);
+      let guard = 0;
+      while (guard++ < CB_HEAD_MAX_LINES) {
+        const last = headLines[headLines.length - 1] || '';
+        setStyle(headSt, headSt.size);
+        if (measureFlagged(last, null, headSt, headSt.size) <= room) break;
+        if (headLines.length >= CB_HEAD_MAX_LINES) break;
+        // Push the last word down a line and let the arrow have the room.
+        const cutAt = last.lastIndexOf(' ');
+        if (cutAt < 0) break;
+        headLines = headLines.slice(0, -1)
+          .concat([last.slice(0, cutAt)], [last.slice(cutAt + 1)]);
+      }
+    }
+    const over = headLines.length > CB_HEAD_MAX_LINES;
+    if (over) headLines = headLines.slice(0, CB_HEAD_MAX_LINES);
+
+    /* --- the coral box, which GROWS DOWNWARD from a fixed top --- */
+    const eyeBand = inkBand(eyeLines, eyeSt, eyeSt.size);
+    const titleBand = inkBand(titleLines, titleSt, titleSt.size);
+    const eyePitch = eyeSt.size * eyeSt.leading;
+    const titlePitch = titleSt.size * titleSt.leading;
+
+    let y = CB_BOX_TOP + CB_PAD;
+    const eyeBaselines = [];
+    if (eyeLines.length) {
+      for (let i = 0; i < eyeLines.length; i++) eyeBaselines[i] = y + eyeBand.asc + i * eyePitch;
+      y = eyeBaselines[eyeBaselines.length - 1] + eyeBand.desc + CB_GAP;
+    }
+    const titleBaselines = [];
+    for (let i = 0; i < titleLines.length; i++) titleBaselines[i] = y + titleBand.asc + i * titlePitch;
+    const boxBottom = titleBaselines[titleBaselines.length - 1] + titleBand.desc + CB_PAD;
+    const coralRect = { x: CB_BOX_X, y: CB_BOX_TOP,
+                        w: CB_BOX_W, h: boxBottom - CB_BOX_TOP };
+
+    /* --- the headline box, which GROWS UPWARD from a fixed foot --- */
+    const headBand = inkBand(headLines, headSt, headSt.size);
+    const headPitch = headSt.size * headSt.leading;
+    const inkH = headBand.asc + headBand.desc + (headLines.length - 1) * headPitch;
+    const headRect = { x: CB_HEAD_X, w: CB_HEAD_W,
+                       h: inkH + CB_HEAD_PAD * 2 };
+    headRect.y = CB_FOOT - headRect.h;
+    const headBaselines = [];
+    for (let i = 0; i < headLines.length; i++) {
+      headBaselines[i] = headRect.y + CB_HEAD_PAD + headBand.asc + i * headPitch;
+    }
+
+    /* --- the photo well, between the two --- */
+    const wellTop = coralRect.y + coralRect.h + CB_WELL_TOP_GAP;
+    const well = { x: CB_WELL_X, y: wellTop, w: CB_WELL_W, h: CB_FOOT - wellTop };
+
+    const blocks = [
+      { name: 'cbEyebrow', el: EDIT.cbEyebrow, lines: eyeLines, baselines: eyeBaselines,
+        st: eyeSt, size: eyeSt.size, ink: 'body', inkHex: CB_WHITE,
+        visible: shown.cbEyebrow,
+        flags: sliceFlags(eyeText, eyeFlags, eyeLines) },
+      { name: 'cbTitle', el: EDIT.cbTitle, lines: titleText.trim() ? titleLines : [],
+        baselines: titleBaselines, st: titleSt, size: titleSt.size,
+        ink: 'body', inkHex: CB_YELLOW, visible: true,
+        flags: sliceFlags(titleText, titleFlags, titleLines) },
+      { name: 'cbHead', el: EDIT.cbHead, lines: headText.trim() ? headLines : [],
+        baselines: headBaselines, st: headSt, size: headSt.size,
+        ink: 'body', inkHex: MEME_INK, visible: true,
+        flags: sliceFlags(headText, headFlags, headLines) },
+    ];
+
+    return { style: 'commercial', blocks, coralRect, headRect, well,
+             arrow: shown.cbArrow && !!headText.trim(),
+             arrowBaseline: headBaselines[headBaselines.length - 1],
+             arrowLast: headLines[headLines.length - 1] || '',
+             overflow: over, size: titleSt.size,
+             logoTop: CB_LOGO_Y, logoH: 0 };
+  }
+
   // Two conditions make a headline "comfortable": at most three lines, and a
   // block that stays below the card's vertical centre. Take the largest size
   // in 65..90 that satisfies both. Shrinking fits more characters per line, so
@@ -4156,6 +4424,7 @@
   // than to some larger size with more lines: that keeps the block compact and
   // is what the Figma reference itself is (four lines at 65px).
   function chooseLayout() {
+    if (isCommercial()) return layoutCommercial();
     if (isMeme()) return chooseMemeLayout();
     if (isText()) return chooseTextLayout();
     if (isQuote()) return chooseQuoteLayout();
@@ -4383,6 +4652,86 @@
     }
   }
 
+  // EVERYTHING UNDER THE TYPE, in one pass and in the order it stacks: the
+  // photograph in its well, the coral box over it, and the white headline
+  // box over both. It runs where the meme strips run -- after the layout,
+  // because the well's top is the coral box's bottom and that is only known
+  // once the title has been set.
+  function drawCommercialPlate(l) {
+    if (cbPhoto && cbPhoto.img && l.well.h > 0) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(l.well.x, l.well.y, l.well.w, l.well.h);
+      ctx.clip();
+      drawPanelImage(cbPhoto, { minX: l.well.x, maxX: l.well.x + l.well.w,
+                                minY: l.well.y, maxY: l.well.y + l.well.h });
+      ctx.restore();
+    } else if (l.well.h > 0) {
+      // An empty well reads as a place a photograph GOES rather than as a
+      // hole in the card: the ground a shade down, with a dashed edge, which
+      // is the Cover card's own answer for an empty tile. It is editing
+      // chrome and never reaches an export -- see the guard below.
+      if (!exporting) {
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+        ctx.fillRect(l.well.x, l.well.y, l.well.w, l.well.h);
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+        ctx.lineWidth = 3;
+        ctx.setLineDash([14, 12]);
+        ctx.strokeRect(l.well.x + 1.5, l.well.y + 1.5, l.well.w - 3, l.well.h - 3);
+        ctx.restore();
+      }
+    }
+    ctx.fillStyle = CB_CORAL;
+    ctx.fillRect(l.coralRect.x, l.coralRect.y, l.coralRect.w, l.coralRect.h);
+    ctx.fillStyle = cbHeadFill;
+    ctx.fillRect(l.headRect.x, l.headRect.y, l.headRect.w, l.headRect.h);
+  }
+
+  // The arrow, drawn as a PATH after the headline's last line -- a font
+  // renders differently wherever the tool is opened, and U+2192 is not in
+  // the committed subset at all. A shaft and two strokes, mitred like the
+  // Food card's star rather than stroked round, so it reads as type.
+  function drawCommercialArrow(l) {
+    if (!l.arrow || !l.arrowBaseline) return;
+    const st = l.blocks.find((b) => b.name === 'cbHead').st;
+    const size = st.size;
+    const lastW = measureFlagged(l.arrowLast, null, st, size);
+    const left = alignLeft() || true;                 // this card is left-set
+    const x0 = st.boxLeft + lastW + cbArrowGap(size);
+    const w = cbArrowW(size);
+    // Sat on the cap's optical centre rather than the baseline, which is
+    // where the examples put it.
+    const y = l.arrowBaseline - size * 0.24;
+    const head = size * 0.20;
+    ctx.save();
+    ctx.strokeStyle = MEME_INK;
+    ctx.lineWidth = size * 0.085;
+    ctx.lineCap = 'square';
+    ctx.lineJoin = 'miter';
+    ctx.beginPath();
+    ctx.moveTo(x0, y);
+    ctx.lineTo(x0 + w, y);
+    ctx.moveTo(x0 + w - head, y - head);
+    ctx.lineTo(x0 + w, y);
+    ctx.lineTo(x0 + w - head, y + head);
+    ctx.stroke();
+    ctx.restore();
+    void left;
+  }
+
+  // The one place a file's pixels are read, so the one place the chrome is
+  // taken off. Rendering back afterwards is what leaves the writer looking
+  // at the card they were editing.
+  function exportData() {
+    exporting = true;
+    render();
+    const url = canvas.toDataURL('image/jpeg', EXPORT_Q);
+    exporting = false;
+    render();
+    return url;
+  }
+
   function render() {
     if (canvas.width !== W) canvas.width = W;
     if (canvas.height !== H) canvas.height = H;
@@ -4391,7 +4740,12 @@
     ctx.fillStyle = '#f0f2f5';
     ctx.fillRect(0, 0, W, H);
 
-    if (isMeme()) {
+    if (isCommercial()) {
+      // The flat ground only. Everything else this card draws depends on
+      // where the type landed, so it waits for the layout.
+      ctx.fillStyle = cbGround;
+      ctx.fillRect(0, 0, W, H);
+    } else if (isMeme()) {
       drawMemePanels();
     } else if (isText()) {
       ctx.fillStyle = CARD_BG;
@@ -4452,20 +4806,30 @@
     syncInkNote(l);
     // The white strips go down in one pass before any type does.
     if (isMeme()) drawMemeStrips(l);
+    if (isCommercial()) drawCommercialPlate(l);
     // One loop, in the layout's own order. The eyebrow is the only block that
     // can carry a colour of its own, and it still resolves at paint time; a
     // meme caption is charcoal on its strip whatever the card's own ink is.
     for (const b of l.blocks) {
-      const colour = b.ink === 'meme' ? (b.inkHex || MEME_INK)
+      const colour = b.inkHex ? b.inkHex
+                   : b.ink === 'meme' ? MEME_INK
                    : b.ink === 'eyebrow' ? eyebrowResolved() : ink;
       drawLines(b.lines, b.baselines, b.st, b.size, colour, b.flags, b.clip, l.textFloor);
     }
     drawListMarks(l, ink);
+    if (isCommercial()) drawCommercialArrow(l);
     // Leave no spacing set on the context for whatever draws next.
     if (CAP.letterSpacing) ctx.letterSpacing = '0px';
     if ('wordSpacing' in ctx) ctx.wordSpacing = '0px';
 
-    if (logoImg.complete && logoImg.naturalWidth) {
+    if (isCommercial()) {
+      // ITS OWN MARK, top-left on the card's margin, and painted LAST so a
+      // box can never be drawn over it.
+      if (cbLogoImg.complete && cbLogoImg.naturalWidth) {
+        const h = Math.round(CB_LOGO_W * cbLogoImg.height / cbLogoImg.width);
+        ctx.drawImage(cbLogoImg, CB_LOGO_X, CB_LOGO_Y, CB_LOGO_W, h);
+      }
+    } else if (logoImg.complete && logoImg.naturalWidth) {
       // WHERE THE MARK IS PAINTED, which is not where the type was composed
       // against. `l.logoTop` is the reserved box every layout anchors its
       // bottom-anchored stack to; drawing from it was right while the mark
@@ -4989,6 +5353,98 @@
   }
 
   function removeMemePanel(i) { setMemePanelImage(i, null); }
+
+  /* ---------- Commercial Break controls ---------- */
+
+  // The card's four approved surfaces. Background takes all of them; the
+  // headline box takes only the two light ones, because the charcoal
+  // headline has to stay readable on it -- the same measured-contrast rule
+  // the meme caption boxes follow, applied once here rather than left to
+  // whoever picks a colour.
+  const CB_SURFACES = [
+    { key: 'blue', name: 'Blue', hex: CB_BG },
+    { key: 'coral', name: 'Coral', hex: CB_CORAL },
+    { key: 'yellow', name: 'Yellow', hex: CB_YELLOW },
+    { key: 'cream', name: 'Cream', hex: CB_CREAM },
+  ];
+  const CB_BOX_FILLS = [
+    { key: 'white', name: 'White', hex: CB_WHITE },
+    { key: 'cream', name: 'Cream', hex: CB_CREAM },
+  ];
+
+  function setCbPhoto(img) {
+    cbPhoto = img ? { img, scaleMultiplier: 1, panX: 0, panY: 0 } : null;
+    syncCbControls();
+    render();
+  }
+
+  function syncCbControls() {
+    const has = !!(cbPhoto && cbPhoto.img);
+    const lbl = document.getElementById('cbPhotoPick');
+    const rm = document.getElementById('cbPhotoRemove');
+    const zoomRow = document.getElementById('cbPhotoOpts');
+    if (lbl) lbl.textContent = has ? 'Replace' : 'Add photo';
+    if (rm) rm.hidden = !has;
+    if (zoomRow) zoomRow.hidden = !has;
+    const mark = (row, list, cur) => {
+      if (!row) return;
+      row.querySelectorAll('.grad-swatch').forEach((b) => {
+        b.classList.toggle('active', b.dataset.hex === cur);
+      });
+      void list;
+    };
+    mark(document.getElementById('cbGroundRow'), CB_SURFACES, cbGround);
+    mark(document.getElementById('cbBoxRow'), CB_BOX_FILLS, cbHeadFill);
+    const eb = document.getElementById('cbEyebrowToggle');
+    const ar = document.getElementById('cbArrowToggle');
+    if (eb) eb.checked = shown.cbEyebrow;
+    if (ar) ar.checked = shown.cbArrow;
+  }
+
+  (() => {
+    const swatches = (row, list, pick) => {
+      if (!row) return;
+      list.forEach((sw) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'grad-swatch';
+        b.dataset.hex = sw.hex;
+        b.style.background = sw.hex;
+        b.setAttribute('aria-label', sw.name);
+        b.title = sw.name;
+        b.addEventListener('click', () => { pick(sw.hex); syncCbControls(); render(); });
+        row.appendChild(b);
+      });
+    };
+    swatches(document.getElementById('cbGroundRow'), CB_SURFACES, (h) => { cbGround = h; });
+    swatches(document.getElementById('cbBoxRow'), CB_BOX_FILLS, (h) => { cbHeadFill = h; });
+
+    const file = document.getElementById('cbPhotoFile');
+    if (file) {
+      file.addEventListener('change', () => {
+        const f = file.files && file.files[0];
+        // Cleared on every change, or choosing the SAME file again fires
+        // nothing at all -- the Cover card's own finding.
+        if (f) decodeImage(f).then(setCbPhoto).catch(() => {});
+        file.value = '';
+      });
+    }
+    const rm = document.getElementById('cbPhotoRemove');
+    if (rm) rm.addEventListener('click', () => setCbPhoto(null));
+    const zoom = document.getElementById('cbPhotoZoom');
+    if (zoom) {
+      zoom.addEventListener('input', () => {
+        if (!cbPhoto) return;
+        cbPhoto.scaleMultiplier = +zoom.value;
+        render();
+      });
+    }
+    const eb = document.getElementById('cbEyebrowToggle');
+    if (eb) eb.addEventListener('change', () => { shown.cbEyebrow = eb.checked; render(); });
+    const ar = document.getElementById('cbArrowToggle');
+    if (ar) ar.addEventListener('change', () => { shown.cbArrow = ar.checked; render(); });
+    syncCbControls();
+  })();
 
   function loadMemeFile(i, file) {
     decodeImage(file).then((img) => setMemePanelImage(i, img)).catch(() => {});
@@ -6357,7 +6813,7 @@
     const safe = raw.replace(/[^a-z0-9-_ ]/gi, '').trim().replace(/\s+/g, '-')
                     .replace(/^-+|-+$/g, '') || 'social-card';
     const a = document.createElement('a');
-    a.href = canvas.toDataURL('image/jpeg', EXPORT_Q);
+    a.href = exportData();
     a.download = `${safe}.jpg`;
     document.body.appendChild(a); a.click(); a.remove();
     // The file is written; the writer goes back to the card they were on.
@@ -6618,7 +7074,7 @@
   // Switching the LIVE card's style. Cards are never converted by the
   // workspace -- a style button makes a new card -- so this exists for
   // setState()'s benefit and for the suite.
-  const CARD_STYLES = ['headline', 'quote', 'text', 'meme'];
+  const CARD_STYLES = ['headline', 'quote', 'text', 'meme', 'commercial'];
   function setCardStyle(key) {
     const next = CARD_STYLES.indexOf(key) > 0 ? key : 'headline';
     if (next === cardStyle) return;
@@ -6681,6 +7137,9 @@
         meme2: EDIT.meme2.innerHTML,
         meme3: EDIT.meme3.innerHTML,
         memeCentre: EDIT.memeCentre.innerHTML,
+        cbEyebrow: EDIT.cbEyebrow.innerHTML,
+        cbTitle: EDIT.cbTitle.innerHTML,
+        cbHead: EDIT.cbHead.innerHTML,
       },
       headPristine,
       headKey,
@@ -6702,6 +7161,12 @@
       memePristine,
       memePanels: memePanels.map(panelState),
       memeCaps: memeCaps.map((c) => ({ ...c })),
+      // Commercial Break. A field added to the card must join getState(), or
+      // it leaks from one card to the next -- the rule this engine has
+      // already been caught by twice.
+      cbPhoto: panelState(cbPhoto),
+      cbGround,
+      cbHeadFill,
       filename: filenameInput.value,
     };
   }
@@ -6718,6 +7183,12 @@
     EDIT.textHead.innerHTML = st.text.textHead || '';
     EDIT.body.innerHTML = st.text.body || '';
     MEME_EDIT.forEach((el, i) => { if (el) el.innerHTML = st.text[MEME_KEYS[i]] || ''; });
+    EDIT.cbEyebrow.innerHTML = st.text.cbEyebrow || '';
+    EDIT.cbTitle.innerHTML = st.text.cbTitle || '';
+    EDIT.cbHead.innerHTML = st.text.cbHead || '';
+    cbPhoto = st.cbPhoto ? { ...st.cbPhoto } : null;
+    cbGround = st.cbGround || CB_BG;
+    cbHeadFill = st.cbHeadFill || CB_WHITE;
     // Whatever was stored, only emphasis and paragraphs come back out of it.
     Object.values(EDIT).forEach((el) => { if (el) sanitiseRich(el); });
     headPristine = !!st.headPristine;
@@ -7033,7 +7504,7 @@
     setEyebrowInk,
     inkRatio: () => lastInkRatio,
     inkNote: () => inkNote.textContent,
-    exportURL: () => canvas.toDataURL('image/jpeg', EXPORT_Q),
+    exportURL: exportData,
     defaults: { ...DEFAULT_HEAD },
     caps: () => ({ ...CAP }),
     baseSpace, wordAdvance, wordSpacingPx, measureLine,

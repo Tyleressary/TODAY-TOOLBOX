@@ -26,6 +26,8 @@ node tests/food-recipe.js
 node tests/cooking-club.js
 node tests/cover-card.js
 node tests/safe-areas.js
+node tests/jenna-sheinelle.js
+node tests/franchises.js
 node tests/landing.js
 ```
 

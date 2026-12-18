@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="../../assets/toolbox.css?v=21">
   <link rel="stylesheet" href="../../assets/proofread.css?v=2">
   <link rel="stylesheet" href="../../assets/carousel.css?v=4">
-  <link rel="stylesheet" href="style.css?v=55">
+  <link rel="stylesheet" href="style.css?v=56">
 </head>
 <body class="artkit">
   <!-- THE ARTKIT HEADER. One bar on every editing page: the lockup, a way
@@ -118,6 +118,21 @@
           <div class="edit-text edit-rich meme-cap" id="edMemeCentre" contenteditable="true" data-rich="1" data-paras="1"
                role="textbox" aria-multiline="true" aria-label="Centre caption"
                data-placeholder="Click to add meme text" hidden></div>
+          <!-- COMMERCIAL BREAK. Three blocks: the optional eyebrow and the
+               title, both inside the coral box, and the headline in the
+               white box at the foot. They live in this file like every other
+               block because the engine binds IDS and never a layout -- which
+               workspace can START a commercial card is its carousel's
+               business, and the Carousel Builder does not list it. -->
+          <div class="edit-text" id="edCbEyebrow" contenteditable="true" data-rich="1"
+               role="textbox" aria-label="Commercial Break eyebrow"
+               data-placeholder="Eyebrow" hidden>Our 1 Question for</div>
+          <div class="edit-text" id="edCbTitle" contenteditable="true" data-rich="1"
+               role="textbox" aria-label="Commercial Break title"
+               data-placeholder="Click to add a title" hidden>DAISY EDGAR JONES</div>
+          <div class="edit-text" id="edCbHead" contenteditable="true" data-rich="1"
+               role="textbox" aria-label="Commercial Break headline"
+               data-placeholder="Click to add a headline" hidden>Which Sarah J. Mass Character would you play? TKTKTKTKTK</div>
         </div>
         <!-- Bubble chrome and hit targets. Deliberately an SVG over the canvas
              rather than canvas drawing: selection rings and guides can then
@@ -178,7 +193,8 @@
                it. In source order they read the way the grid lays them out,
                so tabbing follows the rows. -->
       <div data-styles="headline quote" class="control-group ctl-image upload-group" id="uploadRow"></div>
-      <div class="control-group ctl-logo">
+      <!-- Every style but Commercial Break, which draws its own lockup. -->
+      <div data-styles="headline quote text meme" class="control-group ctl-logo">
         <span class="control-label" id="logoLabel">Logo</span>
         <div class="logo-row" id="logoRow" role="group" aria-labelledby="logoLabel"></div>
       </div>
@@ -379,6 +395,51 @@
                    aria-labelledby="memeCapLabel"></div>
             </div>
           </div>
+          <!-- COMMERCIAL BREAK. Its own panel, in the order the card reads:
+               the photograph that goes in the well, what is shown, and the
+               two surfaces a writer may recolour from the brand's four. -->
+          <!-- COMMERCIAL BREAK. Show rides beside the shared Emphasis pair on
+               one row; the photo well takes the width; the two colour rows
+               pair under it. Built on the controls the toolbox already has
+               -- .image-rows for a picture, .toggle-row for a pair of
+               checkboxes, .grad-swatches for a colour -- so the panel is the
+               Builder's own furniture rather than a second set. -->
+          <div class="tool-panel layout-panel" id="panelCommercial" data-style="commercial" hidden>
+            <div class="control-group ctl-cb-show">
+              <span class="control-label">Show</span>
+              <div class="toggle-row">
+                <label><input type="checkbox" id="cbEyebrowToggle" checked> Eyebrow</label>
+                <label><input type="checkbox" id="cbArrowToggle" checked> Arrow</label>
+              </div>
+            </div>
+            <div class="control-group ctl-cb-photo">
+              <div class="image-rows" role="group" aria-labelledby="cbPhotoLabel">
+                <div class="image-row">
+                  <span class="control-label" id="cbPhotoLabel">Photo</span>
+                  <label class="btn-mini" for="cbPhotoFile" id="cbPhotoPick">Add photo</label>
+                  <input type="file" id="cbPhotoFile" accept="image/*" class="sr-field">
+                  <button type="button" class="btn-mini" id="cbPhotoRemove"
+                          title="Remove the photo" hidden>&#10005;</button>
+                </div>
+                <div class="image-only" hidden id="cbPhotoOpts">
+                  <div class="image-row">
+                    <label class="slider-label" for="cbPhotoZoom">Zoom</label>
+                    <input type="range" id="cbPhotoZoom" min="1" max="3" step="0.01" value="1">
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="control-group ctl-cb-ground">
+              <span class="control-label" id="cbGroundLabel">Background</span>
+              <div class="grad-swatches" id="cbGroundRow" role="group"
+                   aria-labelledby="cbGroundLabel"></div>
+            </div>
+            <div class="control-group ctl-cb-box">
+              <span class="control-label" id="cbBoxLabel">Headline box</span>
+              <div class="grad-swatches" id="cbBoxRow" role="group"
+                   aria-labelledby="cbBoxLabel"></div>
+            </div>
+          </div>
           <div class="tool-panel is-stub" id="panelStub" data-style="stub" hidden>
             <p class="stub-note" id="stubNote"></p>
           </div>
@@ -421,9 +482,9 @@
   <script src="../../assets/smart-punctuation.js?v=19"></script>
   <script src="../../assets/proofreader.js?v=1"></script>
   <script src="../../assets/proofread-ui.js?v=1"></script>
-  <script src="app.js?v=63"></script>
+  <script src="app.js?v=65"></script>
   <script src="../../assets/carousel.js?v=4"></script>
-  <script src="carousel.js?v=12"></script>
+  <script src="carousel.js?v=13"></script>
 
 </body>
 </html>

@@ -59,8 +59,8 @@ const LABEL = `(el) => el.innerHTML.replace(/<br\\s*\\/?>/g, ' ')
   const live = tiles.filter((t) => !t.soon);
   const soon = tiles.filter((t) => t.soon);
 
-  ok(tiles.length === 5 && live.length === 3 && soon.length === 2,
-     `five tiles, three live and two announced -> ${tiles.length} / ${live.length} / ${soon.length}`);
+  ok(tiles.length === 6 && live.length === 4 && soon.length === 2,
+     `six tiles, four live and two announced -> ${tiles.length} / ${live.length} / ${soon.length}`);
   ok(live[0].name === 'TODAY' && live[0].href === 'social-card/index.html',
      `the Carousel Builder is TODAY now and its link is untouched -> "${live[0].name}" `
      + `-> ${live[0].href}`);
@@ -73,6 +73,8 @@ const LABEL = `(el) => el.innerHTML.replace(/<br\\s*\\/?>/g, ' ')
   ok(live[2].name === 'Jenna & Sheinelle'
      && live[2].href === 'jenna-sheinelle/index.html',
      `Jenna & Sheinelle is live -> "${live[2].name}" -> ${live[2].href}`);
+  ok(live[3].name === 'Franchises' && live[3].href === 'franchises/index.html',
+     `and Franchises opens its own workspace -> "${live[3].name}" -> ${live[3].href}`);
   ok(soon.map((t) => t.name).join(' | ') === 'Read with Jenna | TODAY Parents',
      `the two still announced, in order -> ${soon.map((t) => t.name).join(' | ')}`);
 

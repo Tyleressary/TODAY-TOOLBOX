@@ -379,6 +379,18 @@
 .card-tools .ctl-meme-show   { order: 13; grid-column: 1 / -1; }
 .card-tools .ctl-meme-cap    { order: 14; grid-column: 1 / -1; }
 
+/* The Commercial Break card's own groups. Emphasis is the ONLY shared
+   control it shows -- 7 of the 24 columns -- so Show rides beside it on
+   that row with a bare span, and the three rows under it are the photo
+   well across the width and the two colour rows paired. Written out
+   because a group with no placement at all is auto-placed at order 0 in a
+   single column and lands UNDER Emphasis, where the pointer cannot reach
+   it: measured, the Arrow checkbox was unclickable. */
+.card-tools .ctl-cb-show   { order: 8;  grid-column: span 12; }
+.card-tools .ctl-cb-photo  { order: 11; grid-column: 1 / -1; }
+.card-tools .ctl-cb-ground { order: 12; grid-column: 1 / span 12; }
+.card-tools .ctl-cb-box    { order: 13; grid-column: span 12; }
+
 .meme-photo-rows { display: flex; flex-direction: column; gap: 6px; width: 100%; }
 .meme-slots { display: flex; flex-wrap: wrap; gap: 6px; }
 .meme-slot { display: inline-flex; }
