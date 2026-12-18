@@ -327,7 +327,15 @@
             weight: brandWeight('textHead', 900), fixed: 100, min: 85,
             leading: 1.14, ...brandSpace('textHead', 0.01, 0.210) },
   };
-  let textHeadKey = 'serif';
+  // A BRAND WITH ONE FAMILY HAS NO SERIF ENTRY TO CHOOSE. The text card
+  // starts on 'serif' because that is the display face this card was built
+  // around -- but TEXT_HEADS.serif carries Libre Bodoni's own weight and
+  // tracking, so a brand that sets everything in one family was drawing its
+  // text headline at Bold 700 with a serif's tracking while its record
+  // asked for Black. Measured: the block reported weight 700 against the
+  // 900 the brand names. The font control is already hidden in that case,
+  // so nothing could ever have moved it off the wrong entry.
+  let textHeadKey = SANS === SERIF ? 'sans' : 'serif';
   function textHeadStyle() { return TEXT_HEADS[textHeadKey]; }
 
   // What an untouched text headline says, which names the face it is set in.

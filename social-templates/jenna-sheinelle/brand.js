@@ -53,9 +53,14 @@
     sansLabel: 'Neulis Neue',
 
     // What the kit actually serves, which is what the Emphasis buttons are
-    // allowed to ask for. Bold on a 700 block is therefore refused with the
-    // button saying why, exactly as it is on a Black TODAY headline.
-    sansMaxWeight: BOLD,
+    // allowed to ask for. The web project was republished with Light 300,
+    // Extra Bold 800 and Black 900 added, so the family's heaviest is Black
+    // now; Bold on a Black headline is still refused, because boldWeight()
+    // never returns lighter than the block's own.
+    // ITALIC IS STILL 400 AND 700 ONLY. A writer italicising a Light dek or
+    // a Black headline gets the browser's own slant, which is the one gap
+    // left in this family.
+    sansMaxWeight: BLACK,
     sansItalic: true,
 
     weights: {
@@ -80,13 +85,39 @@
     // a fifth line. 0.004 is the largest tracking at which the sheet's own
     // four-line break is reproduced in the box the card actually has.
     spacing: {
+      // RE-SOLVED against the real faces once the kit carried them. Each is
+      // the tracking that reproduces the reference sheet's own measured ink
+      // widths at the size AND WEIGHT the sheet names -- so a value is only
+      // trustworthy once the weight it belongs to is actually served, which
+      // is why these moved when Light, Extra Bold and Black arrived.
+      //
+      // Solved, with the fit in brackets:
+      //   head 65 Bold        0.0095  (919/919/1002/883 -> 918/917/1003/885)
+      //   head 90 Black      -0.0017  (684 -> 684)
+      //   quote both sizes    0.0015  (1030/839 at 60 Bold, 801/940/1002 at
+      //                                90 Extra Bold, worst miss 15px)
+      //   dek 50 Light       -0.0281  (756/755 -> 768/743)
+      //   eyebrow 38 Bold     0.0349  (299 -> 299)
+      //   source 38 Bold      0.0429  (209 -> 209)
+      //   caption 30 Bold     0.0490  (523 -> 523)
+      //
+      // HEAD KEEPS 0.004 rather than either of its own two answers, and that
+      // is the card's 1000px measure talking, not a compromise for its own
+      // sake: the sheet's widest 65pt line advances 999.0 at 0.004 and
+      // 1002.6 at 0.006, so 0.004 is the ceiling at which its four-line
+      // break survives in the box the card has. At 90 Black that is 0.0057em
+      // looser than solved -- 7.7px on a 684px line, 1.1% -- which is inside
+      // the slop of measuring a JPEG and not worth a second mechanism to
+      // make tracking travel with size the way weight does.
+      // textHead takes the Black answer outright, because it is Black at
+      // every size it sets and no box caps it.
       head: { tracking: 0.004, wordSpace: null },
-      textHead: { tracking: 0.004, wordSpace: null },
+      textHead: { tracking: -0.0017, wordSpace: null },
       eyebrow: { tracking: 0.0349, wordSpace: null },
-      dek: { tracking: -0.025, wordSpace: null },
-      quote: { tracking: 0.004, wordSpace: null },
-      source: { tracking: 0.0349, wordSpace: null },
-      caption: { tracking: 0.0349, wordSpace: null },
+      dek: { tracking: -0.0281, wordSpace: null },
+      quote: { tracking: 0.0015, wordSpace: null },
+      source: { tracking: 0.0429, wordSpace: null },
+      caption: { tracking: 0.049, wordSpace: null },
     },
 
     headWeightAt: (size) => (size >= 90 ? BLACK : BOLD),

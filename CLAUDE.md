@@ -1636,27 +1636,41 @@ so the whole team gets them, rather than in one person's browser.
   identical again at 100 through 500, two faces answering nine weights. So
   `faceServed()` reads the FontFace REGISTRY, which is the only thing that
   answers the question, and reports the misses on `window.__fontsMissing`.
-  As supplied the kit serves **400 and 700 with italics, plus a 100
-  hairline**. The reference sheet asks for Black 900, Extra Bold 800 and
-  Light 300, and NONE of those are in it; until they are added to the web
-  project the card draws them in the nearest face and says so.
+  The kit shipped serving only **400 and 700 with italics, plus a 100
+  hairline**, where the sheet asks for Black 900, Extra Bold 800 and Light
+  300 -- so for a day the card drew three of its weights in the nearest
+  face and said so. The web project was then republished with all three
+  added, and the suite asserts `__fontsMissing` is EMPTY and that all five
+  romans have DISTINCT advances (300:979.7 400:976.2 700:972.8 800:971.7
+  900:970.7, measured) -- declared is not the same as distinct, and five
+  declarations pointing at two files would collapse there.
+  ITALIC IS STILL 400 AND 700 ONLY, which is the one gap left: a writer
+  italicising a Light dek or a Black headline gets the browser's slant.
 - THE WEIGHT TRAVELS WITH THE SIZE, which the TODAY cards do not do. The
   sheet names one at each size -- Black at 90 for a standard headline, Bold
   at 65 for a long one, Extra Bold at 90 for a short quote, Bold at 60 for a
   long one -- so `weightAt` is read in `styleWeight()`, the single place the
   canvas picks a face, and with no `weightAt` the expression is `st.weight`.
   The quote's floor is **60** for this brand against the TODAY card's 65.
-- SPACING IS A PROPERTY OF THE FACE and the TRACKING carried over almost
-  exactly: solved against the sheet's own ink widths it wants 0.0095 on the
-  headline where this card uses 0.01, 0.0349 on the eyebrow against 0.04,
-  -0.025 on the dek against -0.02. What did NOT carry over is the WORD
-  SPACE: the 0.21em the TODAY blocks add to every space makes a Neulis Neue
-  headline about 9% too wide and costs a word a line, so a brand's
-  `wordSpace` is null -- the face's own advance. The headline ships at
-  **0.004** rather than its solved 0.0095 for one measured reason: the
-  sheet's widest line inks 1002 in a 1000 box, so its layout box is a few
-  pixels wider than the card's, and 0.004 is the largest tracking at which
-  the sheet's own four-line break is reproduced in the box the card has.
+- SPACING IS A PROPERTY OF THE FACE. The WORD SPACE is the big one: the
+  0.21em the TODAY blocks add to every space makes a Neulis Neue headline
+  about 9% too wide and costs a word a line, so a brand's `wordSpace` is
+  null -- the face's own advance.
+  A TRACKING IS ONLY TRUSTWORTHY ONCE ITS WEIGHT IS REALLY SERVED, which is
+  the lesson from re-solving all of them when the kit gained Light, Extra
+  Bold and Black: the values for those three had been fitted against the
+  faces that were standing in for them. Each is solved by fitting the
+  tracking that reproduces the sheet's own measured ink widths at the size
+  AND weight the sheet names -- head 65 Bold 0.0095, head 90 Black -0.0017,
+  quote 0.0015 across both its sizes, dek 50 Light -0.0281, eyebrow 0.0349,
+  source 0.0429, caption 0.049.
+  THE HEADLINE SHIPS AT 0.004, neither of its own two answers, and the
+  card's 1000px measure is why: the sheet's widest 65pt line advances 999.0
+  at 0.004 and 1002.6 at 0.006, so 0.004 is the ceiling at which the
+  sheet's four-line break survives in the box the card has. At 90 Black
+  that is 1.1% loose, which is inside the slop of measuring a JPEG and not
+  worth making tracking travel with size the way weight does. `textHead`
+  takes the Black answer outright, being Black at every size it sets.
 - THE RESERVED BOX AND THE PAINTED BOX ARE NOT THE SAME ONE, and this is the
   trap worth knowing. `logoRect()` is what the TYPE is composed against and
   it must not move for any brand -- measured, a bottom-placed Jenna &
@@ -1682,6 +1696,14 @@ so the whole team gets them, rather than in one person's browser.
   put a different colour on the card than the one that was picked.
   `gradSide()` is untouched, so text at the foot puts the scrim at the foot,
   text at the head mirrors it and centred text has none.
+- A BRAND WITH ONE FAMILY STARTS THE TEXT CARD ON ITS **'sans'** ENTRY.
+  `textHeadKey` defaults to 'serif', which is the display face this card was
+  built around -- but `TEXT_HEADS.serif` carries Libre Bodoni's own weight
+  and tracking, so a one-family brand drew its text headline at Bold 700
+  with a serif's tracking while its record asked for Black. Measured: the
+  block reported weight 700 against the 900 named. The font control is
+  hidden in that case, so nothing could ever have moved it off the wrong
+  entry; `SANS === SERIF` is the test.
 - ONE LOCKUP AND ONE FAMILY MEAN NO CONTROL FOR EITHER. The artwork is white
   only and the sheet uses white throughout, so the colour choice is hidden;
   everything is set in Neulis Neue, so the font choice is too. A control

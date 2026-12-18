@@ -76,6 +76,19 @@ const near = (a, b, tol) => a.every((v, i) => Math.abs(v - b[i]) <= tol);
   ok(boot.brand === 'jenna-sheinelle' && /neulis-neue/.test(boot.family),
      `the brand record reaches the canvas -> ${boot.brand}, ${boot.family}`);
 
+  // THE TEXT CARD TAKES THE BRAND'S OWN DISPLAY SPEC. It starts on the
+  // 'serif' entry, which carries Libre Bodoni's weight and tracking; a brand
+  // that sets everything in one family has no serif to choose and was
+  // drawing its text headline at Bold 700 against the Black its record
+  // names, with no control able to move it.
+  await load('text');
+  const th = await page.evaluate(() => {
+    const b = window.__card.layout().blocks.find((x) => x.name === 'textHead');
+    return { weight: b.st.weight, family: b.st.family };
+  });
+  ok(th.weight === 900 && /neulis-neue/.test(th.family),
+     `the text card's headline is the brand's Black -> ${th.weight}, ${th.family}`);
+
   for (const st of boot.styles) {
     await load(st);
     const r = await page.evaluate(() => ({
@@ -127,17 +140,27 @@ const near = (a, b, tol) => a.every((v, i) => Math.abs(v - b[i]) <= tol);
   // because CSS always finds a nearest face. The engine reads the registry.
   const faces = await page.evaluate(() => {
     const c = document.createElement('canvas').getContext('2d');
-    const w = (wt) => { c.font = `${wt} 100px 'neulis-neue'`; return +c.measureText('Handgloves').width.toFixed(2); };
-    return { missing: window.__card.fontsMissing(), w400: w(400), w700: w(700), w900: w(900) };
+    const w = (wt) => {
+      c.font = `${wt} 100px 'neulis-neue'`;
+      c.letterSpacing = '0px';
+      return +c.measureText('Standard Headlines').width.toFixed(1);
+    };
+    const adv = {};
+    [300, 400, 700, 800, 900].forEach((x) => { adv[x] = w(x); });
+    return { missing: window.__card.fontsMissing(), adv };
   });
-  ok(Array.isArray(faces.missing),
-     `the engine reports which weights the kit did not serve -> `
+  // The kit was republished with Light 300, Extra Bold 800 and Black 900
+  // added, so NOTHING may be missing now -- and this must stay an equality,
+  // because a kit silently republished without a weight is exactly the
+  // failure the registry read exists to catch.
+  ok(faces.missing.length === 0,
+     `every weight the design asks for is served -> `
      + `${faces.missing.length ? faces.missing.join(', ') : 'none missing'}`);
-  // Whatever the kit holds, a weight that IS served must differ from one
-  // that is not -- this is what would catch a kit published with the wrong
-  // faces, where the advance collapses onto a single face.
-  ok(faces.w400 !== faces.w700,
-     `and 400 and 700 really are two faces -> ${faces.w400} / ${faces.w700}`);
+  // Declared is not the same as DISTINCT: five declarations pointing at two
+  // files would collapse here, which is what the advances prove they do not.
+  ok(new Set(Object.values(faces.adv)).size === 5,
+     `and all five weights are their own face -> `
+     + Object.entries(faces.adv).map(([w, v]) => `${w}:${v}`).join(' '));
 
   /* ---- THE GRADIENT: the sheet's own ramp, in the sheet's own colours ---- */
 
