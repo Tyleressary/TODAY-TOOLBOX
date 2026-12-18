@@ -2322,20 +2322,41 @@ so the whole team gets them, rather than in one person's browser.
   workspace whose list does not contain the headline card at all would
   otherwise show the Commercial Break panel over a headline card, which is
   exactly what it did until this was found on screen.
-- The palette is the brief's four, and the ground is measured rather than
-  assumed: rgb(66,75,166) on BOTH examples, which is `#424ca7` exactly.
-  Coral `#ff7059`, yellow `#ffe477`, cream `#fff4dd`. Background and
-  Headline box are the two controls that choose among them; the type's own
-  colours are the layout's and are not offered, because every reference sets
-  a white eyebrow over a yellow title on coral and charcoal on the headline
-  box.
+- The palette is the brief's four, measured rather than assumed: the ground
+  is rgb(66,75,166) on BOTH examples, which is `#424ca7` exactly, with coral
+  `#ff7059`, yellow `#ffe477` and cream `#fff4dd`. THE COLOURS ARE THE
+  TEMPLATE'S AND NOT THE WRITER'S: a Background and a Headline box control
+  shipped here and came out by request, because three approved combinations
+  are to arrive as presets instead. So the card draws `CB_BG` and `CB_WHITE`
+  outright, there is no per-card colour to keep in step, and `CB_CREAM` is
+  kept for the presets. The type's own colours were never offered: every
+  reference sets a white eyebrow over a yellow title on coral, and charcoal
+  on the headline box.
 - Every number comes off the two supplied 1200x1500 examples, EX1 with an
-  eyebrow and EX2 without: the lockup inks x 98..408 y 82..146 (aspect 4.785
-  against the artwork's own 4.822, drawn 311 wide); the coral box is
-  x 65..925 from y190, 201 tall with an eyebrow and 130 without; the white
-  headline box is x 261..1169 with its foot on 1380; the title's cap
-  measures 58, which is 88px Black, and the eyebrow's ink 46, which is 50.
-  Those are the brief's own sizes, confirmed rather than taken on trust.
+  eyebrow and EX2 without, found by scanning each for runs of colour:
+
+  | | EX1 | EX2 |
+  |---|---|---|
+  | photograph | x **98..1101**, y **278..1344** | identical |
+  | coral box | x 65..925, y 190..**356** | x 65..925, y 190..**319** |
+  | headline box | x 261..1169, y 1057..1380 | identical |
+
+  The lockup inks x 98..408 y 82..146 (aspect 4.785 against the artwork's
+  own 4.822, drawn 311 wide); the title's cap measures 58, which is 88px
+  Black, and the eyebrow's ink 46, which is 50. Those are the brief's own
+  sizes, confirmed rather than taken on trust.
+- THE COMPOSITION IS LAYERED OVER A FIXED PHOTOGRAPH, and the table is what
+  says so: the picture's rect is IDENTICAL in both examples while the coral
+  box is not, so the box hangs over the picture's top by 78px with an
+  eyebrow and 41 without, and the headline box covers its foot and runs 36px
+  past it. `drawCommercialPlate()` therefore paints photograph, coral box,
+  headline box in that order and the frame is a constant.
+  It was built the other way first -- the picture starting under the coral
+  box and ending on 1380 -- which made the card read as three stacked bands
+  and slid the frame whenever the eyebrow was switched off. Only the TOP,
+  278, is a number of its own: the width is the card's existing 1000px
+  measure and the foot is the headline box's own foot less its padding
+  (1380 - 36).
 - THE TWO BOXES GROW IN OPPOSITE DIRECTIONS, and that is the shape of
   `layoutCommercial()` rather than a pair of special cases. The coral box
   grows DOWNWARD from a fixed top at 190, so dropping the eyebrow shortens
@@ -2343,10 +2364,20 @@ so the whole team gets them, rather than in one person's browser.
   against the example's 130. The headline box grows UPWARD from a fixed foot
   at 1380, so a one-line and a four-line headline sit on the same line.
   FOUR LINES IS THE CEILING, the brief's own number: past it the copy is cut
-  to four and `overflow` is flagged.
-- The photo well is what is BETWEEN them: the card's own 1000px measure,
-  from under the coral box to the headline box's foot, so it moves with the
-  eyebrow and needs no number of its own.
+  to four and `overflow` is flagged. Neither moves the photograph.
+- THE PICTURE IS CROPPED IN PLACE and the frame never moves: a drag on the
+  canvas inside it pans the photograph, the slider zooms, and Reset is the
+  undo for both. Nothing new does that work -- `panBy()` is the meme panel's
+  own call and clamps to the overflow of the bbox it is handed, so the
+  picture cannot leave its frame by construction rather than by a check that
+  could be forgotten. The one line of instruction in the toolbox sits under
+  the zoom, because a drag on the canvas is the only control the card does
+  not show.
+- AN EMPTY BLOCK RESERVES ITS PLACEHOLDER'S LINES, and this layout was the
+  one that did not. `placeEditable()` falls back to `H - 200` for a block
+  with no baselines, so clearing the eyebrow's copy sent its editable to the
+  FOOT of the card, where nothing could be typed back into it -- the rule
+  the text card already records, found here the hard way.
 - `CB_BOX_RIGHT_PAD` IS 20 AND THE MOCK'S 38 IS NOT A CONTRADICTION: padding
   here is on the ADVANCE and the mock measures INK. At 35 the title's own
   798.3 advance overflowed a 790 column and wrapped to two lines where the
@@ -2367,11 +2398,11 @@ so the whole team gets them, rather than in one person's browser.
   `&& !isCommercial()`: this card is left-set and carries no scrim, and
   guarding the readers rather than writing state means every other style
   evaluates the expression it always did.
-- The panel is the toolbox's OWN FURNITURE -- `.image-rows` for the picture,
-  `.toggle-row` for the pair of checkboxes, `.grad-swatches` for a colour --
-  and its four groups are PLACED in the 24-column grid like every other:
-  Show rides beside the shared Emphasis pair with a bare span, the photo
-  takes the width, and the two colour rows pair under it. A group with no
-  placement at all is auto-placed at order 0 in a single column and lands
-  UNDER Emphasis, where the pointer cannot reach it: measured, the Arrow
-  checkbox was unclickable until the rules were written.
+- The panel is the toolbox's OWN FURNITURE -- `.image-rows` for the picture
+  and `.toggle-row` for the pair of checkboxes -- and its groups are PLACED
+  in the 24-column grid like every other: Show rides beside the shared
+  Emphasis pair with a bare span and the photo takes the width under it. A
+  group with no placement at all is auto-placed at order 0 in a single
+  column and lands UNDER Emphasis, where the pointer cannot reach it:
+  measured, the Arrow checkbox was unclickable until the rules were
+  written.

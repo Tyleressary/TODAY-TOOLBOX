@@ -951,7 +951,7 @@
   const CB_BG = '#424ca7';       // measured rgb(66,75,166) on both examples
   const CB_CORAL = '#ff7059';
   const CB_YELLOW = '#ffe477';
-  const CB_CREAM = '#fff4dd';
+  const CB_CREAM = '#fff4dd';  // the brief's fourth; the presets will use it
   const CB_WHITE = '#ffffff';
 
   const shown = { eyebrow: true, dek: true, gradient: true,
@@ -973,8 +973,6 @@
   // byte-identical.
   let exporting = false;
   // Its two surfaces a writer may recolour, from the brand's own four.
-  let cbGround = CB_BG;
-  let cbHeadFill = CB_WHITE;
   let photo = null; // { img, scaleMultiplier, panX, panY }
   // Two bubble slots. Each is null or a record carrying the same four panel
   // fields as `photo`, so panelImageMetrics() and drawPanelImage() work on a
@@ -4262,13 +4260,25 @@
   const CB_PAD = 36;                        // symmetric, from the no-eyebrow example
   const CB_GAP = 21;                        // eyebrow ink bottom to title ink top
 
-  // The photo well: the card's own 1000px measure, running from under the
-  // coral box to the foot of the headline box, which the examples bottom-align
-  // to the pixel (both 1380).
-  const CB_WELL_X = BOX_LEFT;               // 100, the card's own margin
-  const CB_WELL_W = BOX_W;                  // 1000
-  const CB_WELL_TOP_GAP = 24;
+  // THE PHOTOGRAPH IS A FIXED RECT AND BOTH BOXES SIT IN FRONT OF IT. That
+  // is the composition the references draw and it is measured rather than
+  // inferred: scanning EX1 and EX2 for colour runs puts the picture at
+  // x 98..1101, y 278..1344 in BOTH -- identical with an eyebrow and
+  // without -- while the coral box runs to y356 / y319 and the white box
+  // from y1057. So the coral box hangs over the picture's top by 78px with
+  // an eyebrow and 41 without, and the white box covers its foot and runs
+  // 36px past it.
+  // It was built the other way first, starting under the coral box and
+  // ending on 1380, which made the card read as three stacked bands and
+  // moved the frame whenever the eyebrow was switched off.
+  // Only the TOP is a number of its own: the width is the card's existing
+  // 1000px measure and the foot is the white box's own foot less its
+  // padding (1380 - 36).
   const CB_FOOT = 1380;
+  const CB_PHOTO_X = BOX_LEFT;              // 100, the card's own margin
+  const CB_PHOTO_W = BOX_W;                 // 1000
+  const CB_PHOTO_Y = 278;                   // measured, identical in both
+  const CB_PHOTO_H = 1066;                  // to 1344 = CB_FOOT - CB_PAD
 
   // The white headline box, bottom-anchored. Measured x 261..1169 with the
   // ink 40 in from the left and 37 from the right, so one pad of 40.
@@ -4326,8 +4336,17 @@
     const titleFlags = emFlags(titleRich.flags);
     const headFlags = emFlags(headRich.flags);
 
-    const eyeLines = eyeText.trim()
-      ? wrap(eyeText, eyeSt, eyeSt.size, eyeSt.boxW, eyeFlags) : [];
+    // AN EMPTY BLOCK RESERVES ITS PLACEHOLDER'S LINES, which is the rule
+    // every other block in the engine follows and the one this layout was
+    // missing: with no lines at all a block has no baselines, and
+    // placeEditable() falls back to `H - 200`, so clearing the eyebrow's
+    // copy sent its editable to the FOOT of the card where nothing could be
+    // typed into it. The lines reserved here are blank -- the block below
+    // still draws nothing until there are words -- so only the geometry is
+    // kept, which is what the writer clicks.
+    const eyeLines = !shown.cbEyebrow ? []
+      : eyeText.trim() ? wrap(eyeText, eyeSt, eyeSt.size, eyeSt.boxW, eyeFlags)
+      : placeholderLines(EDIT.cbEyebrow, eyeSt, eyeSt.size);
     const titleLines = titleText.trim()
       ? wrap(titleText, titleSt, titleSt.size, titleSt.boxW, titleFlags)
       : placeholderLines(EDIT.cbTitle, titleSt, titleSt.size);
@@ -4388,11 +4407,14 @@
     }
 
     /* --- the photo well, between the two --- */
-    const wellTop = coralRect.y + coralRect.h + CB_WELL_TOP_GAP;
-    const well = { x: CB_WELL_X, y: wellTop, w: CB_WELL_W, h: CB_FOOT - wellTop };
+    // FIXED, and deliberately not derived from either box: the picture is
+    // what the composition is layered over, so it must not move when the
+    // eyebrow comes and goes.
+    const well = { x: CB_PHOTO_X, y: CB_PHOTO_Y, w: CB_PHOTO_W, h: CB_PHOTO_H };
 
     const blocks = [
-      { name: 'cbEyebrow', el: EDIT.cbEyebrow, lines: eyeLines, baselines: eyeBaselines,
+      { name: 'cbEyebrow', el: EDIT.cbEyebrow,
+        lines: eyeText.trim() ? eyeLines : [], baselines: eyeBaselines,
         st: eyeSt, size: eyeSt.size, ink: 'body', inkHex: CB_WHITE,
         visible: shown.cbEyebrow,
         flags: sliceFlags(eyeText, eyeFlags, eyeLines) },
@@ -4684,7 +4706,7 @@
     }
     ctx.fillStyle = CB_CORAL;
     ctx.fillRect(l.coralRect.x, l.coralRect.y, l.coralRect.w, l.coralRect.h);
-    ctx.fillStyle = cbHeadFill;
+    ctx.fillStyle = CB_WHITE;
     ctx.fillRect(l.headRect.x, l.headRect.y, l.headRect.w, l.headRect.h);
   }
 
@@ -4743,7 +4765,7 @@
     if (isCommercial()) {
       // The flat ground only. Everything else this card draws depends on
       // where the type landed, so it waits for the layout.
-      ctx.fillStyle = cbGround;
+      ctx.fillStyle = CB_BG;
       ctx.fillRect(0, 0, W, H);
     } else if (isMeme()) {
       drawMemePanels();
@@ -5356,21 +5378,12 @@
 
   /* ---------- Commercial Break controls ---------- */
 
-  // The card's four approved surfaces. Background takes all of them; the
-  // headline box takes only the two light ones, because the charcoal
-  // headline has to stay readable on it -- the same measured-contrast rule
-  // the meme caption boxes follow, applied once here rather than left to
-  // whoever picks a colour.
-  const CB_SURFACES = [
-    { key: 'blue', name: 'Blue', hex: CB_BG },
-    { key: 'coral', name: 'Coral', hex: CB_CORAL },
-    { key: 'yellow', name: 'Yellow', hex: CB_YELLOW },
-    { key: 'cream', name: 'Cream', hex: CB_CREAM },
-  ];
-  const CB_BOX_FILLS = [
-    { key: 'white', name: 'White', hex: CB_WHITE },
-    { key: 'cream', name: 'Cream', hex: CB_CREAM },
-  ];
+  // THE COLOURS ARE THE TEMPLATE'S, NOT THE WRITER'S. A Background and a
+  // Headline box control shipped here and were removed by request: the card
+  // is to be set in the reference's own colours until three approved
+  // combinations arrive as presets, which is a later phase. Nothing picks a
+  // surface now, so the card draws CB_BG and CB_WHITE outright and there is
+  // no per-card colour to keep in step.
 
   function setCbPhoto(img) {
     cbPhoto = img ? { img, scaleMultiplier: 1, panX: 0, panY: 0 } : null;
@@ -5386,15 +5399,6 @@
     if (lbl) lbl.textContent = has ? 'Replace' : 'Add photo';
     if (rm) rm.hidden = !has;
     if (zoomRow) zoomRow.hidden = !has;
-    const mark = (row, list, cur) => {
-      if (!row) return;
-      row.querySelectorAll('.grad-swatch').forEach((b) => {
-        b.classList.toggle('active', b.dataset.hex === cur);
-      });
-      void list;
-    };
-    mark(document.getElementById('cbGroundRow'), CB_SURFACES, cbGround);
-    mark(document.getElementById('cbBoxRow'), CB_BOX_FILLS, cbHeadFill);
     const eb = document.getElementById('cbEyebrowToggle');
     const ar = document.getElementById('cbArrowToggle');
     if (eb) eb.checked = shown.cbEyebrow;
@@ -5402,23 +5406,6 @@
   }
 
   (() => {
-    const swatches = (row, list, pick) => {
-      if (!row) return;
-      list.forEach((sw) => {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'grad-swatch';
-        b.dataset.hex = sw.hex;
-        b.style.background = sw.hex;
-        b.setAttribute('aria-label', sw.name);
-        b.title = sw.name;
-        b.addEventListener('click', () => { pick(sw.hex); syncCbControls(); render(); });
-        row.appendChild(b);
-      });
-    };
-    swatches(document.getElementById('cbGroundRow'), CB_SURFACES, (h) => { cbGround = h; });
-    swatches(document.getElementById('cbBoxRow'), CB_BOX_FILLS, (h) => { cbHeadFill = h; });
-
     const file = document.getElementById('cbPhotoFile');
     if (file) {
       file.addEventListener('change', () => {
@@ -5436,6 +5423,20 @@
       zoom.addEventListener('input', () => {
         if (!cbPhoto) return;
         cbPhoto.scaleMultiplier = +zoom.value;
+        render();
+      });
+    }
+    // Reset is the undo for a crop, which is the zoom plus the pan and the
+    // only thing on this card that can move a picture -- the same control
+    // the social comment and the meme panel carry.
+    const reset = document.getElementById('cbPhotoReset');
+    if (reset) {
+      reset.addEventListener('click', () => {
+        if (!cbPhoto) return;
+        cbPhoto.scaleMultiplier = 1;
+        cbPhoto.panX = 0;
+        cbPhoto.panY = 0;
+        if (zoom) zoom.value = '1';
         render();
       });
     }
@@ -6668,12 +6669,38 @@
       if (at >= 0) onMemePanelDown(at, e);
       return;
     }
+    // THE COMMERCIAL CARD'S PICTURE IS CROPPED IN PLACE. The frame is the
+    // card's composition and never moves; a drag inside it pans the
+    // photograph, which is the meme panel's rule and the Cover card's
+    // before it. `panBy()` clamps to the overflow of the bbox it is handed,
+    // so the picture cannot leave its frame by construction rather than by
+    // a check that could be forgotten.
+    if (isCommercial()) {
+      if (!cbPhoto || !cbPhoto.img) return;
+      const c = clientToCanvas(e.clientX, e.clientY);
+      const r = chooseLayout().well;
+      if (c.x < r.x || c.x > r.x + r.w || c.y < r.y || c.y > r.y + r.h) return;
+      dragState = { startX: c.x, startY: c.y,
+                    startPanX: cbPhoto.panX, startPanY: cbPhoto.panY,
+                    panel: cbPhoto,
+                    bbox: { minX: r.x, maxX: r.x + r.w, minY: r.y, maxY: r.y + r.h } };
+      canvas.setPointerCapture(e.pointerId);
+      return;
+    }
     if (!photo || !photo.img) return;
     const { x, y } = clientToCanvas(e.clientX, e.clientY);
     dragState = { startX: x, startY: y, startPanX: photo.panX, startPanY: photo.panY };
     canvas.setPointerCapture(e.pointerId);
   });
   canvas.addEventListener('pointermove', (e) => {
+    if (dragState && dragState.panel) {
+      const c = clientToCanvas(e.clientX, e.clientY);
+      panBy(dragState.panel, dragState.bbox,
+            c.x - dragState.startX, c.y - dragState.startY,
+            dragState.startPanX, dragState.startPanY);
+      render();
+      return;
+    }
     if (!dragState || !photo) return;
     const { x, y } = clientToCanvas(e.clientX, e.clientY);
     photo.panX = (dragState.startPanX * W + (x - dragState.startX)) / W;
@@ -7165,8 +7192,6 @@
       // it leaks from one card to the next -- the rule this engine has
       // already been caught by twice.
       cbPhoto: panelState(cbPhoto),
-      cbGround,
-      cbHeadFill,
       filename: filenameInput.value,
     };
   }
@@ -7187,8 +7212,6 @@
     EDIT.cbTitle.innerHTML = st.text.cbTitle || '';
     EDIT.cbHead.innerHTML = st.text.cbHead || '';
     cbPhoto = st.cbPhoto ? { ...st.cbPhoto } : null;
-    cbGround = st.cbGround || CB_BG;
-    cbHeadFill = st.cbHeadFill || CB_WHITE;
     // Whatever was stored, only emphasis and paragraphs come back out of it.
     Object.values(EDIT).forEach((el) => { if (el) sanitiseRich(el); });
     headPristine = !!st.headPristine;
@@ -7324,6 +7347,9 @@
               ink: MEME_INK, boxes: MEME_BOXES, logo: { x: MEME_LOGO_X, y: MEME_LOGO_Y } },
     },
     layout: chooseLayout, grad, gradientColour,
+    // The Commercial Break picture's crop -- the pan and the zoom -- so the
+    // suite can assert that a drag moves the PICTURE and not its frame.
+    cbPhoto: () => (cbPhoto ? { ...cbPhoto, img: !!cbPhoto.img } : null),
     // The brand this page is set in, and where its lockup is actually
     // painted -- the suite measures what the card draws rather than
     // re-deriving it beside the engine.

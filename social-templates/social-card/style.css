@@ -388,8 +388,15 @@
    it: measured, the Arrow checkbox was unclickable. */
 .card-tools .ctl-cb-show   { order: 8;  grid-column: span 12; }
 .card-tools .ctl-cb-photo  { order: 11; grid-column: 1 / -1; }
-.card-tools .ctl-cb-ground { order: 12; grid-column: 1 / span 12; }
-.card-tools .ctl-cb-box    { order: 13; grid-column: span 12; }
+
+/* The one line of instruction in the toolbox, and it earns its place: a
+   drag on the canvas is the crop, and nothing else on the card says so. */
+.image-hint {
+  margin: 2px 0 0;
+  font-size: 11px;
+  line-height: 1.3;
+  color: var(--gray-600);
+}
 
 .meme-photo-rows { display: flex; flex-direction: column; gap: 6px; width: 100%; }
 .meme-slots { display: flex; flex-wrap: wrap; gap: 6px; }

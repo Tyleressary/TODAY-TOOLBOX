@@ -129,8 +129,13 @@ const near = (a, b, tol) => a.every((v, i) => Math.abs(v - b[i]) <= tol);
   // so this is the example's own number rather than a tolerance invented here.
   ok(Math.abs(l2.coral.h - 130) <= 6,
      `and lands on the example's own height -> ${l2.coral.h} against 130`);
-  ok(l2.well.y < l1.well.y,
-     `the photo well follows it up -> ${l1.well.y} to ${l2.well.y}`);
+  // AND THE PICTURE'S FRAME DOES NOT MOVE WITH IT. The composition is
+  // layered over a fixed rect: the coral box hangs over the picture's top,
+  // so a frame that followed the box would slide whenever the eyebrow came
+  // and went. It did, until this was looked at.
+  ok(JSON.stringify(l2.well) === JSON.stringify(l1.well),
+     `while the picture's frame stays exactly where it was `
+     + `-> ${JSON.stringify(l1.well)} / ${JSON.stringify(l2.well)}`);
   await page.click('#cbEyebrowToggle');
   await page.waitForTimeout(300);
 
@@ -167,15 +172,30 @@ const near = (a, b, tol) => a.every((v, i) => Math.abs(v - b[i]) <= tol);
 
   /* ---- THE PHOTO WELL ---- */
 
-  const well = (await layout()).well;
+  // THE FRAME, measured off EX1 and EX2, which agree to the pixel: the
+  // picture inks x 98..1101 and y 278..1344 in BOTH, with an eyebrow and
+  // without. So it is the card's own 1000px measure, from 278 to the white
+  // box's own foot less its padding.
+  const l3 = await layout();
+  const well = l3.well;
   ok(well.x === 100 && well.w === 1000,
-     `the well is the card's own 1000px measure -> x${well.x} w${well.w}`);
-  ok(well.y + well.h === 1380, `and shares the headline box's foot -> ${well.y + well.h}`);
+     `the frame is the card's own 1000px measure -> x${well.x} w${well.w}`);
+  ok(well.y === 278 && well.y + well.h === 1344,
+     `and runs 278..1344, as both examples do -> ${well.y}..${well.y + well.h}`);
+
+  /* ---- AND BOTH BOXES SIT IN FRONT OF IT ---- */
+
+  ok(l3.coral.y + l3.coral.h > well.y,
+     `the coral box hangs over the picture's top -> box foot ${l3.coral.y + l3.coral.h} `
+     + `against frame top ${well.y}`);
+  ok(l3.head.y < well.y + well.h && l3.head.y + l3.head.h > well.y + well.h,
+     `and the headline box covers its foot and runs past it -> box ${l3.head.y}`
+     + `..${l3.head.y + l3.head.h} against frame foot ${well.y + well.h}`);
 
   // EDITING CHROME NEVER REACHES THE FILE. An empty well is drawn with a
   // dashed edge so it reads as a place a photograph goes; the export renders
   // once without it. Sampled inside the well, above the headline box.
-  const onScreen = await px(105, well.y + 40);
+  const onScreen = await px(150, 600);
   const inFile = await page.evaluate(async () => {
     const url = window.__card.exportURL();
     const img = new Image();
@@ -183,8 +203,7 @@ const near = (a, b, tol) => a.every((v, i) => Math.abs(v - b[i]) <= tol);
     const c = document.createElement('canvas');
     c.width = 1200; c.height = 1500;
     c.getContext('2d').drawImage(img, 0, 0);
-    const y = window.__card.layout().well.y + 40;
-    const d = c.getContext('2d').getImageData(105, y, 1, 1).data;
+    const d = c.getContext('2d').getImageData(150, 600, 1, 1).data;
     return [d[0], d[1], d[2]];
   });
   ok(!near(onScreen, BLUE, 4) && near(inFile, BLUE, 6),
@@ -202,8 +221,7 @@ const near = (a, b, tol) => a.every((v, i) => Math.abs(v - b[i]) <= tol);
   await page.setInputFiles('#cbPhotoFile',
     { name: 'shot.png', mimeType: 'image/png', buffer: png });
   await page.waitForTimeout(700);
-  const w2 = (await layout()).well;
-  const filled = await px(w2.x + 8, w2.y + 8);
+  const filled = await px(150, 600);
   ok(!near(filled, BLUE, 6),
      `the well takes the file and is drawn -> rgb(${filled.join(',')})`);
   const opts = await page.evaluate(() => ({
@@ -217,6 +235,72 @@ const near = (a, b, tol) => a.every((v, i) => Math.abs(v - b[i]) <= tol);
   await page.waitForTimeout(400);
   ok(await page.evaluate(() => document.getElementById('cbPhotoOpts').hidden),
      'Remove puts them away again');
+  await page.setInputFiles('#cbPhotoFile',
+    { name: 'shot.png', mimeType: 'image/png', buffer: png });
+  await page.waitForTimeout(600);
+
+  /* ---- THE CROP: THE PICTURE MOVES, THE FRAME NEVER DOES ---- */
+
+  // A drag on the canvas inside the frame pans the photograph, which is the
+  // meme panel's rule and the Cover card's before it. panBy() clamps to the
+  // frame it is handed, so the picture cannot leave it.
+  const box = await page.$eval('#canvas', (el) => {
+    const r = el.getBoundingClientRect();
+    return { x: r.x, y: r.y, w: r.width, h: r.height };
+  });
+  const crop = () => page.evaluate(() => window.__card.cbPhoto());
+  const before = await crop();
+  await page.mouse.move(box.x + box.w * 0.5, box.y + box.h * 0.5);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.w * 0.5 - 70, box.y + box.h * 0.5 - 45, { steps: 8 });
+  await page.mouse.up();
+  await page.waitForTimeout(350);
+  const after = await crop();
+  ok(after.panX !== before.panX && after.panY !== before.panY,
+     `a drag on the card pans the picture -> ${after.panX.toFixed(3)}, ${after.panY.toFixed(3)}`);
+  ok(JSON.stringify((await layout()).well) === JSON.stringify(well),
+     'and the frame it is cropped inside has not moved');
+
+  await page.$eval('#cbPhotoZoom', (el) => {
+    el.value = '2';
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await page.waitForTimeout(300);
+  ok((await crop()).scaleMultiplier === 2, 'the zoom slider zooms in');
+  await page.click('#cbPhotoReset');
+  await page.waitForTimeout(300);
+  const reset = await crop();
+  ok(reset.scaleMultiplier === 1 && reset.panX === 0 && reset.panY === 0,
+     `and Reset is the undo for the whole crop -> ${JSON.stringify(reset)}`);
+
+  /* ---- AN EMPTY EYEBROW KEEPS ITS PLACE ---- */
+
+  // placeEditable() falls back to `H - 200` for a block with no baselines,
+  // and this layout was the one that gave an empty block no lines -- so
+  // clearing the eyebrow sent its editable to the FOOT of the card, where
+  // nothing could be typed back into it.
+  await page.evaluate(() => {
+    const el = document.getElementById('edCbEyebrow');
+    el.innerHTML = '';
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await page.waitForTimeout(450);
+  const eye = await page.evaluate(() => {
+    const l = window.__card.layout();
+    return { top: parseFloat(getComputedStyle(document.getElementById('edCbEyebrow')).top),
+             y0: l.coralRect.y, y1: l.coralRect.y + l.coralRect.h };
+  });
+  ok(eye.top > eye.y0 && eye.top < eye.y1,
+     `an emptied eyebrow stays inside the coral box -> ${eye.top} in ${eye.y0}..${eye.y1}`);
+
+  /* ---- AND THE COLOURS ARE THE TEMPLATE'S ---- */
+
+  const colours = await page.evaluate(() => ({
+    ground: !!document.getElementById('cbGroundRow'),
+    box: !!document.getElementById('cbBoxRow'),
+  }));
+  ok(!colours.ground && !colours.box,
+     `no colour control is offered -> ${JSON.stringify(colours)}`);
 
   /* ---- AND THE OTHER WORKSPACES CANNOT SEE IT ---- */
 

@@ -56,10 +56,10 @@
       st.memeLayout,
       st.memePanels.map(panel),
       st.memeCaps,
-      // Commercial Break, or a photograph dropped in its well -- or either
-      // of its two colours -- would not commit a provisional card, and the
+      // Commercial Break: without this a photograph dropped in its frame,
+      // or cropped in place, would not commit a provisional card and the
       // next selection would drop the lot.
-      panel(st.cbPhoto), st.cbGround, st.cbHeadFill,
+      panel(st.cbPhoto),
     ]);
   }
 

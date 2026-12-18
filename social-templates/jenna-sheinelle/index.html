@@ -18,7 +18,7 @@
   <link rel="stylesheet" href="../../assets/carousel.css?v=4">
   <!-- The workspace's own layout, SHARED with the Carousel Builder: this
        is the same application with a brand record on it, not a copy. -->
-  <link rel="stylesheet" href="../social-card/style.css?v=56">
+  <link rel="stylesheet" href="../social-card/style.css?v=57">
 </head>
 <body class="artkit">
   <!-- THE ARTKIT HEADER. One bar on every editing page: the lockup, a way
@@ -407,15 +407,15 @@
                    aria-labelledby="memeCapLabel"></div>
             </div>
           </div>
-          <!-- COMMERCIAL BREAK. Its own panel, in the order the card reads:
-               the photograph that goes in the well, what is shown, and the
-               two surfaces a writer may recolour from the brand's four. -->
-          <!-- COMMERCIAL BREAK. Show rides beside the shared Emphasis pair on
-               one row; the photo well takes the width; the two colour rows
-               pair under it. Built on the controls the toolbox already has
-               -- .image-rows for a picture, .toggle-row for a pair of
-               checkboxes, .grad-swatches for a colour -- so the panel is the
-               Builder's own furniture rather than a second set. -->
+          <!-- COMMERCIAL BREAK'S OWN PANEL. Show rides beside the shared
+               Emphasis pair on one row and the photo takes the width under
+               it. Built on the controls the toolbox already has --
+               .image-rows for a picture, .toggle-row for a pair of
+               checkboxes -- so the panel is the Builder's own furniture
+               rather than a second set.
+               THE COLOURS ARE THE TEMPLATE'S: a Background and a Headline
+               box control were here and came out by request, until three
+               approved combinations arrive as presets. -->
           <div class="tool-panel layout-panel" id="panelCommercial" data-style="commercial" hidden>
             <div class="control-group ctl-cb-show">
               <span class="control-label">Show</span>
@@ -437,19 +437,12 @@
                   <div class="image-row">
                     <label class="slider-label" for="cbPhotoZoom">Zoom</label>
                     <input type="range" id="cbPhotoZoom" min="1" max="3" step="0.01" value="1">
+                    <button type="button" class="btn-mini" id="cbPhotoReset"
+                            title="Back to the whole photograph, uncropped">Reset</button>
                   </div>
+                  <p class="image-hint">Drag the photo on the card to reposition it.</p>
                 </div>
               </div>
-            </div>
-            <div class="control-group ctl-cb-ground">
-              <span class="control-label" id="cbGroundLabel">Background</span>
-              <div class="grad-swatches" id="cbGroundRow" role="group"
-                   aria-labelledby="cbGroundLabel"></div>
-            </div>
-            <div class="control-group ctl-cb-box">
-              <span class="control-label" id="cbBoxLabel">Headline box</span>
-              <div class="grad-swatches" id="cbBoxRow" role="group"
-                   aria-labelledby="cbBoxLabel"></div>
             </div>
           </div>
           <div class="tool-panel is-stub" id="panelStub" data-style="stub" hidden>
@@ -497,9 +490,9 @@
   <!-- The brand record must load BEFORE the engine, which reads it at
        boot, exactly as the export dialog must sit above these tags. -->
   <script src="brand.js?v=2"></script>
-  <script src="../social-card/app.js?v=65"></script>
+  <script src="../social-card/app.js?v=67"></script>
   <script src="../../assets/carousel.js?v=4"></script>
-  <script src="../social-card/carousel.js?v=13"></script>
+  <script src="../social-card/carousel.js?v=14"></script>
 
 </body>
 </html>
