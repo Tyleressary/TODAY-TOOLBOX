@@ -102,10 +102,30 @@ const near = (a, b, tol) => a.every((v, i) => Math.abs(v - b[i]) <= tol);
      `the ground is the brand blue, corner to corner -> rgb(${(await px(20, 20)).join(',')})`);
   ok(l1.coral.x === 65 && l1.coral.w === 860 && l1.coral.y === 190,
      `the coral box is where the examples put it -> x${l1.coral.x} w${l1.coral.w} y${l1.coral.y}`);
+  // 860 is its CEILING, and the reference's own title reaches it. A shorter
+  // title gets a narrower box, by the same rule the headline box follows.
+  const shortTitle = await page.evaluate(async () => {
+    const el = document.getElementById('edCbTitle');
+    const was = el.innerHTML;
+    el.innerHTML = 'ZOE';
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    await new Promise((r) => setTimeout(r, 350));
+    const w = window.__card.layout().coralRect.w;
+    el.innerHTML = was;
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    await new Promise((r) => setTimeout(r, 350));
+    return w;
+  });
+  ok(shortTitle < 860,
+     `and it follows a shorter title rather than holding 860 -> ${shortTitle}`);
   ok(near(await px(80, 300), CORAL, 3),
      'and it is drawn in the brand coral');
-  ok(l1.head.x === 261 && l1.head.w === 908 && l1.head.y + l1.head.h === 1380,
-     `the headline box is bottom-anchored on 1380 -> y${l1.head.y} h${l1.head.h}`);
+  // Its WIDTH follows the longest line -- checked below -- so what is
+  // asserted here is where it is anchored: the reference's own left edge,
+  // and a foot on 1380 that never moves.
+  ok(l1.head.x === 261 && l1.head.y + l1.head.h === 1380,
+     `the headline box is bottom-anchored on 1380 -> x${l1.head.x} y${l1.head.y} `
+     + `h${l1.head.h} w${l1.head.w}`);
 
   // The type: the eyebrow at 50 and both display blocks at 88, which is what
   // the brief specifies and what the examples' 58px cap confirms.
@@ -134,9 +154,13 @@ const near = (a, b, tol) => a.every((v, i) => Math.abs(v - b[i]) <= tol);
                                 (c) => c.charCodeAt(0));
     return { canvas: await h(px), file: await h(bin) };
   });
-  ok(hashes.canvas === '62de9472d21943e4',
+  // Re-recorded once, deliberately, when both boxes were made to fit their
+  // own longest line: the reference copy's headline box came to 901 against
+  // the fixed 908 it had been drawn at. `62de9472d21943e4` /
+  // `d8cabae38f37a502` were the fixed-width pair.
+  ok(hashes.canvas === 'fdfdd09a7aca083e',
      `the default card's canvas pixels -> ${hashes.canvas}`);
-  ok(hashes.file === 'd8cabae38f37a502',
+  ok(hashes.file === 'd78d2ab596d9bf73',
      `and its exported bytes -> ${hashes.file}`);
   const refHead = await page.evaluate(() => {
     const b = window.__card.layout().blocks.find((x) => x.name === 'cbHead');
@@ -193,13 +217,13 @@ const near = (a, b, tol) => a.every((v, i) => Math.abs(v - b[i]) <= tol);
   ok(n === 4 && long.overflow,
      `four lines is the ceiling, and copy past it is flagged -> ${n} lines, overflow ${long.overflow}`);
 
-  /* ---- THE HEADLINE FILLS ITS BOX ---- */
+  /* ---- BOTH BOXES FIT THEIR LONGEST LINE ---- */
 
-  // Greedy wrapping packs each line and strands the rest, which in a box of
-  // a fixed 908 shows as a ragged right edge. The headline is balanced
-  // instead and may take a smaller size, so every line comes close to its
-  // own measure. `fill` is the SHORTEST line against its own limit -- the
-  // measure, less the arrow's room on the last line.
+  // Measured on the references: EX1's headline box runs x 261..1169 and its
+  // last line inks to 1132, so 37px of padding each side, and its coral box
+  // 65..925 with the title inking to 888. So a short line is answered by a
+  // NARROWER BOX rather than by bigger type, and the old fixed widths are
+  // ceilings. Read off the LAYOUT and then confirmed on the canvas.
   const headFit = async (text) => {
     await page.evaluate((t) => {
       const el = document.getElementById('edCbHead');
@@ -211,50 +235,58 @@ const near = (a, b, tol) => a.every((v, i) => Math.abs(v - b[i]) <= tol);
       const l = window.__card.layout();
       const b = l.blocks.find((x) => x.name === 'cbHead');
       const arrow = l.arrow ? b.size * 0.86 : 0;
-      let worst = 1;
-      b.lines.forEach((line, i) => {
-        const lim = b.st.boxW - (i === b.lines.length - 1 ? arrow : 0);
-        worst = Math.min(worst, window.__card.meme.measure(line, b.st, b.size) / lim);
-      });
-      return { size: b.size, lines: b.lines, fill: worst, over: l.overflow,
+      const w = b.lines.map((line, i) => window.__card.meme.measure(line, b.st, b.size)
+        + (i === b.lines.length - 1 ? arrow : 0));
+      return { size: b.size, lines: b.lines, box: l.headRect.w,
+               widest: Math.max(...w), even: Math.min(...w) / Math.max(...w),
+               over: l.overflow,
                note: document.getElementById('sizeNote').textContent.trim() };
     });
   };
 
-  // A headline greedy wrapping leaves ragged: three lines at 88 with the
-  // last at 61% of the measure. The ladder sets it in two full ones.
-  const ragged = await headFit('Who would you cast as the lead in a remake');
-  ok(ragged.size < 88 && ragged.fill >= 0.82,
-     `ragged copy steps down to fill the box -> ${ragged.size}px, `
-     + `${ragged.lines.length} lines, shortest ${(ragged.fill * 100).toFixed(0)}% of its measure`);
+  const fitted = await headFit('Who inspired you most');
+  ok(Math.abs(fitted.box - (fitted.widest + 80)) <= 2,
+     `the headline box is its longest line plus 40 each side -> box ${fitted.box} `
+     + `against ${Math.round(fitted.widest)} + 80`);
+  ok(fitted.box < 908,
+     `so short copy gets a NARROWER box rather than bigger type -> ${fitted.box}`);
+  ok(fitted.size === 88,
+     `and the type keeps the brief's 88px -> ${fitted.size}px`);
 
-  // An orphan is exactly what this is for: at 88 this sets "Who inspired" /
-  // "you most", the second line 48% of the measure.
-  const orphan = await headFit('Who inspired you most');
-  ok(orphan.lines.length === 1 && orphan.fill >= 0.82,
-     `and an orphan word is pulled up onto one full line -> ${orphan.size}px, `
-     + `${orphan.lines.join(' / ')}`);
+  // The ceiling still holds: copy that fills the measure gets the old width.
+  const wide = await headFit('What is your favourite thing about working on this show');
+  ok(wide.box <= 908, `and the old fixed width is now the ceiling -> ${wide.box}`);
 
-  // AND NOTHING SHRINKS FOR NOTHING. Short copy cannot be filled at any
-  // size -- every step down makes it narrower, not fuller -- so it keeps the
-  // template's own 88.
-  const brief = await headFit('Why?');
-  ok(brief.size === 88,
-     `copy that no size can fill keeps the brief's 88px -> ${brief.size}px`);
+  /* ---- THE LADDER IS BOUNDED, AND SPENDS A STEP ONLY ON A GAIN ---- */
 
-  // Past the floor the card warns rather than shrinking further, which is
-  // the rule every other template here follows.
-  const huge = await headFit('What is the single most unexpected thing that has ever '
+  // Ten points is the most the type may lose, so 78 is the floor.
+  const deep = await headFit('What is the single most unexpected thing that has ever '
     + 'happened to you on a live broadcast in all your years on the show');
-  ok(huge.over && /Shorten headline/i.test(huge.note),
-     `copy that fits at no size warns instead -> over=${huge.over}, note "${huge.note}"`);
+  ok(deep.size >= 78, `no size below 78 is ever set -> ${deep.size}px`);
+  ok(deep.over && /Shorten headline/i.test(deep.note),
+     `copy that fits at no size warns instead -> over=${deep.over}, "${deep.note}"`);
+
+  // Measured: this sets three ragged lines at 88 (evenness 0.65) and two
+  // nearly equal ones further down the ladder. A step is spent because it
+  // REDUCES A LINE, which is the only reason the card spends one.
+  const evened = await headFit('What was the hardest scene to shoot and why do you think that was');
+  ok(evened.size < 88 && evened.even > 0.85,
+     `a ragged setting is evened out by one step -> ${evened.size}px, `
+     + `evenness ${evened.even.toFixed(2)}, ${evened.lines.length} lines`);
+
+  // And a setting that no size improves keeps 88 rather than shrinking for
+  // nothing -- the card is not asked to fill every inch of its box.
+  const kept = await headFit('Which co-star would you most want to be stranded '
+    + 'on a desert island with');
+  ok(kept.size === 88,
+     `copy no size sets more evenly keeps 88 -> ${kept.size}px, `
+     + `evenness ${kept.even.toFixed(2)}`);
 
   // THE CARET STAYS ON THE GLYPHS, which is the invariant every wrapping
   // change in this repository has to answer: the overlay is given the
   // canvas's own breaks, so a hit-test on each line's first character must
   // land on that character.
-  const rewrapped = await headFit('Which co-star would you most want to be stranded '
-    + 'on a desert island with');
+  await headFit('Which co-star would you most want to be stranded on a desert island with');
   const caret = await page.evaluate(() => {
     const l = window.__card.layout();
     const b = l.blocks.find((x) => x.name === 'cbHead');
@@ -273,7 +305,6 @@ const near = (a, b, tol) => a.every((v, i) => Math.abs(v - b[i]) <= tol);
   ok(caret.every((c) => Math.abs(c.got - c.want) <= 1),
      `and the caret lands within a character of each line's start -> `
      + caret.map((c) => `${c.got}/${c.want}`).join(' '));
-  void rewrapped;
 
   await page.evaluate(() => {
     const el = document.getElementById('edCbHead');
@@ -413,6 +444,63 @@ const near = (a, b, tol) => a.every((v, i) => Math.abs(v - b[i]) <= tol);
   });
   ok(eye.top > eye.y0 && eye.top < eye.y1,
      `an emptied eyebrow stays inside the coral box -> ${eye.top} in ${eye.y0}..${eye.y1}`);
+  // Put its copy back: the checks below click into it, and an empty block
+  // has one caret offset wherever it is clicked.
+  await page.evaluate(() => {
+    const el = document.getElementById('edCbEyebrow');
+    el.innerHTML = 'Our 1 Question for';
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await page.waitForTimeout(400);
+
+  /* ---- THE EDITING STATE CAN BE SEEN ---- */
+
+  // The card leaves `ink` at White, so until syncInkVars() covered these
+  // three blocks the headline -- charcoal on a WHITE box -- had a white
+  // caret, a white placeholder, a white selection and white rings, and
+  // there was nothing at all to show where the writer was typing. Each
+  // block's caret must be the colour the CANVAS fills it with.
+  const editing = await page.evaluate(() => {
+    const names = { edCbEyebrow: 'cbEyebrow', edCbTitle: 'cbTitle', edCbHead: 'cbHead' };
+    const l = window.__card.layout();
+    return Object.keys(names).map((id) => {
+      const b = l.blocks.find((x) => x.name === names[id]);
+      const cs = getComputedStyle(document.getElementById(id));
+      return { id, ink: b.inkHex, caret: cs.caretColor };
+    });
+  });
+  const asRGB = (hex) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;
+  ok(editing.every((e) => e.caret === asRGB(e.ink)),
+     'every block\'s caret is the ink the canvas fills it with -> '
+     + editing.map((e) => `${e.id.replace('edCb', '')} ${e.caret}`).join(', '));
+
+  // And a click on the words activates that block and puts the caret under
+  // the pointer, which is the whole of editing on the card itself.
+  const clickable = [];
+  for (const id of ['edCbEyebrow', 'edCbTitle', 'edCbHead']) {
+    const where = await page.evaluate((blockId) => {
+      const names = { edCbEyebrow: 'cbEyebrow', edCbTitle: 'cbTitle', edCbHead: 'cbHead' };
+      const b = window.__card.layout().blocks.find((x) => x.name === names[blockId]);
+      const r = document.getElementById('canvas').getBoundingClientRect();
+      const sx = r.width / 1200, sy = r.height / 1500;
+      const at = (dx) => ({ x: r.left + (b.st.boxLeft + dx) * sx,
+                            y: r.top + (b.baselines[0] - b.size * 0.3) * sy });
+      const off = (p) => {
+        const rng = document.caretRangeFromPoint(p.x, p.y);
+        return rng ? rng.startOffset : -1;
+      };
+      const near = at(8), far = at(150);
+      return { near, top: (document.elementFromPoint(near.x, near.y) || {}).id,
+               offNear: off(near), offFar: off(far) };
+    }, id);
+    await page.mouse.click(where.near.x, where.near.y);
+    const active = await page.evaluate(() => (document.activeElement || {}).id);
+    clickable.push({ id, active, top: where.top, moved: where.offFar !== where.offNear });
+  }
+  ok(clickable.every((c) => c.active === c.id && c.top === c.id && c.moved),
+     'and a click on the words activates that block and moves the caret -> '
+     + clickable.map((c) => `${c.id.replace('edCb', '')}: active ${c.active}, `
+       + `top ${c.top}, caret moved ${c.moved}`).join(' | '));
 
   /* ---- AND THE COLOURS ARE THE TEMPLATE'S ---- */
 

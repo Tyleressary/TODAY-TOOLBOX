@@ -143,9 +143,17 @@
    and the focus ring are all the charcoal the type is set in instead. The
    caret and the placeholder come from --card-ink, which app.js overrides
    on these five blocks for the same reason. */
-.edit-text.meme-cap::selection { background: rgba(54, 59, 67, 0.30); }
-.edit-text.meme-cap:hover { box-shadow: inset 0 0 0 2px rgba(54, 59, 67, 0.35); }
-.edit-text.meme-cap:focus { box-shadow: inset 0 0 0 2px rgba(54, 59, 67, 0.75); }
+.edit-text.meme-cap::selection,
+.edit-text.on-light::selection { background: rgba(54, 59, 67, 0.30); }
+.edit-text.meme-cap:hover,
+.edit-text.on-light:hover { box-shadow: inset 0 0 0 2px rgba(54, 59, 67, 0.35); }
+.edit-text.meme-cap:focus,
+.edit-text.on-light:focus { box-shadow: inset 0 0 0 2px rgba(54, 59, 67, 0.75); }
+
+/* `.on-light` is the same fact under a name any block can take: this one is
+   the Commercial Break's headline, charcoal on its white box, where every
+   white cue above is invisible. The caret and the placeholder come from
+   --card-ink, which app.js sets per block for the same reason. */
 
 /* Empty blocks keep a visible target, so there is always somewhere to click. */
 .edit-text:empty::before,

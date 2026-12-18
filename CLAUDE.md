@@ -2365,10 +2365,30 @@ so the whole team gets them, rather than in one person's browser.
   at 1380, so a one-line and a four-line headline sit on the same line.
   FOUR LINES IS THE CEILING, the brief's own number: past it the copy is cut
   to four and `overflow` is flagged. Neither moves the photograph.
-- THE HEADLINE IS BALANCED, NOT MERELY WRAPPED, and it may STEP DOWN A SIZE
-  to fill its box. Greedy wrapping packs each line to the measure and
-  strands what is left, which on a card whose white box is a FIXED 908 wide
-  shows as a ragged right edge and, at worst, a last line carrying one word.
+- BOTH BOXES FIT THEIR OWN LONGEST LINE, and the fixed widths above are
+  CEILINGS rather than widths. That is measured rather than chosen: scanning
+  each reference box for the ink inside it, EX1's headline box runs
+  x 261..1169 and its LAST line inks to 1132 -- 37px of padding on the left
+  and 37 on the right -- and its coral box runs 65..925 with the title
+  inking to 888, 34 and 37. The shorter lines simply sit inside (87 and 63
+  on the headline's first two lines, 417 on the eyebrow).
+  So THE DESIGN'S ANSWER TO A SHORT LINE IS A NARROWER BOX, never bigger
+  type. The card shipped with both boxes fixed, which left a gap on the
+  right of every headline but the reference's own and made equal padding
+  impossible on more than three sides. `cbWidest()` is the one measure and
+  the wrapping MEASURE is untouched, so the box follows the type rather than
+  the type following the box.
+  The coral box takes the SAME pad on each side, the pen inset it already
+  has (`CB_PEN - CB_BOX_X` = 35), and NOT `CB_BOX_RIGHT_PAD`: that 20
+  governs the wrapping column rather than the box's edge, and measured,
+  reusing it here put the title's ink 23 from the right against the
+  reference's 37, where 35 lands it on 38. Measured on the rendered card
+  afterwards: the headline's last line 45 and 35 against the reference's
+  37/37, the title 41 and 30 against 34/37, and the reference's own coral
+  box comes out at exactly its 860.
+- THE HEADLINE IS BALANCED, NOT MERELY WRAPPED. Greedy wrapping packs each
+  line to the measure and strands what is left, which reads as a ragged
+  setting and, at worst, a last line carrying one word.
   `cbBalance()` is the COVER CARD'S rule ported with its reasoning: a small
   DP over the engine's own break opportunities choosing, among the ways to
   set the copy in the number of lines greedy already needs, the one that
@@ -2393,28 +2413,39 @@ so the whole team gets them, rather than in one person's browser.
   the song and the / ...". Where geometry disagrees, geometry wins -- "Meet
   the cast of the / brand new season" keeps its `the`, because the
   alternative does not fit.
-- THE LADDER IS 88, 84, 80, 76, 72, and the rule is take the LARGEST size
-  whose balanced layout fills the box, where `cbFill()` is the SHORTEST line
-  against its own limit and `CB_HEAD_FILL` is 0.82. If no size reaches it,
-  the best fill wins and the largest size breaks a tie -- so copy that no
-  size can fill keeps the brief's own 88 rather than shrinking for nothing
-  ("Why?" stays at 88), and copy that fits at no size warns instead.
-  Measured, the ladder is the whole of the gain: "Who would you cast as the
-  lead in a remake" goes from three lines at 88 with the last 61% of the
-  measure to two at 80 with the shortest at 95%; "Who inspired you most"
-  from an orphaned "you most" at 48% to one full line at 72; and "What is
-  your favourite thing about working on this show every single day" from
-  FIVE lines -- over the ceiling, clipped and warned about -- to four at 84.
-  72 is the floor, 82% of the brief's size where the TODAY headline card's
-  own floor is 72% of its 90.
-  THE DEFAULT CARD DOES NOT MOVE: it fills at 88 and keeps the reference's
-  own three lines, and its canvas hashes `62de9472d21943e4` and its export
-  `d8cabae38f37a502` before and after the change. `tests/franchises.js`
-  asserts both, so this card now has the regression invariant the Social
-  Card and the Food card have.
-  It costs 0.2 to 2.7ms a layout across that corpus against a ~37ms
-  keystroke budget, and the caret still lands on each line's first character
-  -- hit-tested, because the overlay is given the canvas's own breaks.
+- THE LADDER IS BOUNDED AND DOES NOT CHASE FILL: **88, 86, 84, 82, 80, 78**,
+  ten points at the most, which is what the type may lose. It shipped as a
+  fill ladder down to 72 and was reined in by request -- "don't shrink the
+  font just to fit a particular line", "avoid forcing the headline to fill
+  every inch of the box" -- and once the box fits its own longest line
+  filling is not a goal anyway: a short line makes a NARROWER BOX, not white
+  space.
+  So `cbEven()` replaced `cbFill()`: the shortest line against the LONGEST,
+  not against the measure, which is the repository's own `TYPESET.evenFloor`
+  idea as a number rather than a gate. Two things justify a step and nothing
+  else does -- a FIFTH LINE, which the card cannot show, and a ragged
+  setting a smaller size measurably evens out. `CB_HEAD_EVEN` 0.90 only
+  decides whether to LOOK; `CB_HEAD_EVEN_GAIN` 0.08 is what does the work,
+  so a step is never spent on a rounding difference.
+  Measured over the ten-headline corpus, the best evenness any size can
+  reach EQUALS 88's on eight of them, so eight stay at 88 whatever the
+  threshold is. The two that can be improved are improved by REDUCING A
+  LINE, which is the only honest reason to spend size: "Who would you cast
+  as the lead in a remake" 0.88 -> 0.98 at 82 (three lines to two) and "What
+  was the hardest scene to shoot and why do you think that was" 0.65 -> 0.92
+  at 78 (four to three). Copy that overruns four lines at 88 steps down only
+  as far as it must ("What is your favourite thing about working on this
+  show every single day" to 86), and copy that fits at no size keeps 88 and
+  warns.
+  THE DEFAULT CARD IS 0.96 AT 88 and keeps the reference's own three lines.
+  Its canvas hashes `fdfdd09a7aca083e` and its export `d78d2ab596d9bf73`,
+  RE-RECORDED once when the boxes were fitted -- the reference copy's
+  headline box came to 901 against the fixed 908 it had been drawn at, which
+  is the deliberate design change that moved it. `62de9472d21943e4` /
+  `d8cabae38f37a502` were the fixed-width pair.
+  It costs 0.2 to 1.3ms a layout against a ~37ms keystroke budget, and the
+  caret still lands on each line's first character -- hit-tested, because
+  the overlay is given the canvas's own breaks.
 - THE PICTURE IS CROPPED IN PLACE and the frame never moves: a drag on the
   canvas inside it pans the photograph, the slider zooms, and Reset is the
   undo for both. Nothing new does that work -- `panBy()` is the meme panel's
@@ -2423,6 +2454,20 @@ so the whole team gets them, rather than in one person's browser.
   could be forgotten. The one line of instruction in the toolbox sits under
   the zoom, because a drag on the canvas is the only control the card does
   not show.
+- THE EDITING STATE HAS TO BE VISIBLE, and on this card none of it was.
+  `syncInkVars()` covered the stage, the headline card's eyebrow and the
+  five meme captions and NOT these three blocks -- and a commercial card
+  leaves `ink` at White, so the headline, charcoal on its WHITE box, had a
+  white caret, a white placeholder, a white selection and white hover and
+  focus rings. There was nothing at all to show where the writer was typing.
+  It is the meme caption's recorded bug, on a card that was not covered.
+  Each block now takes the colour the canvas ACTUALLY fills it with, from
+  `CB_INKS` -- white eyebrow, yellow title, charcoal headline -- and the
+  headline editable carries `.on-light`, which is `.meme-cap`'s charcoal
+  selection and rings under a name any block on a light ground can take.
+  Measured: the caret computes to rgb(54,59,67) where it was
+  rgb(255,255,255), a click on the words activates that block, and the caret
+  follows the pointer along the line.
 - AN EMPTY BLOCK RESERVES ITS PLACEHOLDER'S LINES, and this layout was the
   one that did not. `placeEditable()` falls back to `H - 200` for a block
   with no baselines, so clearing the eyebrow's copy sent its editable to the

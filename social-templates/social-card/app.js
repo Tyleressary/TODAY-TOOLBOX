@@ -953,6 +953,13 @@
   const CB_YELLOW = '#ffe477';
   const CB_CREAM = '#fff4dd';  // the brief's fourth; the presets will use it
   const CB_WHITE = '#ffffff';
+  // The three blocks and the ink the canvas fills each of them with: a white
+  // eyebrow and a yellow title on the coral box, charcoal on the white one.
+  // Read by syncInkVars() so the caret, the placeholder and the selection
+  // can never disagree with the type beside them.
+  const CB_INKS = { cbEyebrow: CB_WHITE, cbTitle: CB_YELLOW, cbHead: MEME_INK };
+  const CB_EDIT = Object.keys(CB_INKS)
+    .map((k) => ({ el: EDIT[k], hex: CB_INKS[k] }));
 
   const shown = { eyebrow: true, dek: true, gradient: true,
                   quote: true, source: true, caption: true,
@@ -4403,51 +4410,106 @@
     return sliceLines(text, breaks);
   }
 
-  // How evenly a set of lines fills the box: the SHORTEST line against its
-  // own limit, which is the measure for every line but the last and the
-  // measure less the arrow for that one. One number, and it is the one the
-  // complaint names -- a line far under the measure is the white space.
-  function cbFill(lines, st, size, maxW, lastW, flags) {
+  // BOTH BOXES FIT THEIR LONGEST LINE, and that is measured off the
+  // references rather than chosen. Scanning each box for the ink inside it:
+  // EX1's headline box runs x 261..1169 and its last line inks to 1132, so
+  // 37px of padding on the left and 37 on the right; its coral box runs
+  // 65..925 and its title inks to 888, 34 and 37. The SHORTER lines simply
+  // sit inside -- 87 and 63 on the headline's first two lines, 417 on the
+  // eyebrow. So the design's answer to a short line is a NARROWER BOX, not
+  // bigger type, and the fixed widths become CEILINGS.
+  // The wrapping MEASURE is untouched, so the box follows the type rather
+  // than the type following the box.
+  function cbWidest(lines, st, size, flags, extraLast) {
     setStyle(st, size);
-    let worst = 1;
+    let wide = 0;
     let at = 0;
     for (let i = 0; i < lines.length; i++) {
-      const lim = i === lines.length - 1 ? lastW : maxW;
-      const w = measureFlagged(lines[i], flags ? flags.slice(at, at + lines[i].length) : null,
-                               st, size);
+      const w = measureFlagged(lines[i],
+                               flags ? flags.slice(at, at + lines[i].length) : null, st, size)
+        + (i === lines.length - 1 ? (extraLast || 0) : 0);
       at += lines[i].length + 1;
-      worst = Math.min(worst, w / lim);
+      wide = Math.max(wide, w);
     }
-    return worst;
+    return wide;
   }
 
-  // The ladder. 88 is the brief's size and is kept wherever it sets well;
-  // stepping down is what turns four ragged lines into three full ones, and
-  // it is the WHOLE of the answer for copy that will not fit in four at 88
-  // at all. 72 is the floor -- 82% of the brief's size, where the TODAY
-  // headline card's own floor is 72% of its 90 -- and a size is taken only
-  // when it is BETTER, so a headline that cannot be filled at any size stays
-  // at 88 rather than shrinking for nothing.
-  const CB_HEAD_SIZES = [88, 84, 80, 76, 72];
-  const CB_HEAD_FILL = 0.82;
+  // HOW EVEN THE LINES ARE: the shortest against the LONGEST, not against
+  // the measure. That is the right question once the box fits its own
+  // longest line, because a line short of the MEASURE costs nothing any
+  // more -- the box simply ends sooner -- while a line short of its
+  // NEIGHBOURS is the ragged setting the eye reads. It is the repository's
+  // own `TYPESET.evenFloor` idea, applied here as a number rather than a
+  // gate. The last line carries the arrow, which is part of its length.
+  function cbEven(lines, st, size, flags, extraLast) {
+    setStyle(st, size);
+    let lo = Infinity;
+    let hi = 0;
+    let at = 0;
+    for (let i = 0; i < lines.length; i++) {
+      const w = measureFlagged(lines[i],
+                               flags ? flags.slice(at, at + lines[i].length) : null, st, size)
+        + (i === lines.length - 1 ? (extraLast || 0) : 0);
+      at += lines[i].length + 1;
+      lo = Math.min(lo, w);
+      hi = Math.max(hi, w);
+    }
+    return hi > 0 ? lo / hi : 1;
+  }
+
+  // THE LADDER IS BOUNDED AND DOES NOT CHASE FILL. 88 is the brief's size
+  // and is what a headline is set in unless there is a fault to answer, and
+  // the floor is **78** -- ten points, which is the most the type may lose.
+  // Two things justify a step down and nothing else does:
+  //   a FIFTH LINE, which the card cannot show at all, and
+  //   a RAGGED SETTING that a smaller size measurably evens out.
+  // Filling the measure is NOT one of them: with the box fitted to its own
+  // longest line, a short line makes a narrower box rather than white space,
+  // so shrinking the type to lengthen a line would be the "stretching to
+  // eliminate every bit of white space" this card is asked not to do.
+  const CB_HEAD_SIZES = [88, 86, 84, 82, 80, 78];
+  // A setting is even enough to leave alone at or above CB_HEAD_EVEN;
+  // below it a smaller size is taken ONLY if it is better by
+  // CB_HEAD_EVEN_GAIN, and the GAIN is what does the real work -- the
+  // threshold only decides whether to look. Measured over the ten-headline
+  // corpus, the best evenness any size can reach equals 88's on eight of
+  // them, so eight stay at 88 whatever the threshold is; the two that can
+  // be improved are improved by REDUCING A LINE, which is the only honest
+  // reason to spend type size: "Who would you cast as the lead in a remake"
+  // 0.88 -> 0.98 at 80 (three lines to two) and "What was the hardest scene
+  // to shoot and why do you think that was" 0.65 -> 0.92 at 78 (four to
+  // three). The reference card is 0.96 at 88 and never moves.
+  const CB_HEAD_EVEN = 0.90;
+  const CB_HEAD_EVEN_GAIN = 0.08;
 
   function cbHeadLines(text, flags, st) {
     const arrow = shown.cbArrow && !!text.trim();
-    let bestAny = null;
+    const cands = [];
     for (const size of CB_HEAD_SIZES) {
       const sized = { ...st, size };
-      const lastW = st.boxW - (arrow ? cbArrowW(size) + cbArrowGap(size) : 0);
+      const extra = arrow ? cbArrowW(size) + cbArrowGap(size) : 0;
+      const lastW = st.boxW - extra;
       let lines = cbBalance(text, sized, size, st.boxW, lastW, flags);
       // The DP can only fail back to greedy, which knows nothing of the
       // arrow; push the last word down for it, as the card always did.
       if (arrow) lines = cbArrowRoom(lines, sized, size, lastW);
       const over = lines.length > CB_HEAD_MAX_LINES;
-      const fill = over ? 0 : cbFill(lines, sized, size, st.boxW, lastW, flags);
-      const cand = { size, lines, over, fill };
-      if (!over && fill >= CB_HEAD_FILL) return cand;
-      if (!bestAny || (cand.fill > bestAny.fill)) bestAny = cand;
+      cands.push({ size, lines, over,
+                   even: over ? 0 : cbEven(lines, sized, size, flags, extra) });
     }
-    return bestAny;
+    const fits = cands.filter((c) => !c.over);
+    // Nothing fits in four lines at any size: keep the brief's own, warn,
+    // and do not shrink for an improvement that is not there.
+    if (!fits.length) return cands[0];
+    // The largest that fits. Taken outright when it is even enough, which
+    // is the ordinary case and what keeps the reference card at 88.
+    const top = fits[0];
+    if (top.even >= CB_HEAD_EVEN) return top;
+    // Otherwise the evenest, and the largest of those -- but only if it is
+    // better by a margin, or 88 stands.
+    let best = top;
+    for (const c of fits) if (c.even > best.even + CB_HEAD_EVEN_GAIN) best = c;
+    return best;
   }
 
   // THE ARROW RESERVES ROOM ON THE LAST LINE ONLY, which is where it is
@@ -4525,14 +4587,29 @@
     const titleBaselines = [];
     for (let i = 0; i < titleLines.length; i++) titleBaselines[i] = y + titleBand.asc + i * titlePitch;
     const boxBottom = titleBaselines[titleBaselines.length - 1] + titleBand.desc + CB_PAD;
+    // The SAME pad on each side, the pen inset the box already has
+    // (CB_PEN - CB_BOX_X = 35). Not CB_BOX_RIGHT_PAD: that is 20 and it
+    // governs the wrapping COLUMN rather than the box's edge -- measured,
+    // reusing it here put the title's ink 23 from the right against the
+    // reference's 37, where 35 lands it on 38.
+    const coralInk = Math.max(
+      cbWidest(eyeLines, eyeSt, eyeSt.size, eyeText.trim() ? eyeFlags : null),
+      cbWidest(titleLines, titleSt, titleSt.size, titleText.trim() ? titleFlags : null));
+    const coralW = Math.min(CB_BOX_W,
+      Math.round(coralInk + (CB_PEN - CB_BOX_X) * 2));
     const coralRect = { x: CB_BOX_X, y: CB_BOX_TOP,
-                        w: CB_BOX_W, h: boxBottom - CB_BOX_TOP };
+                        w: coralW, h: boxBottom - CB_BOX_TOP };
 
     /* --- the headline box, which GROWS UPWARD from a fixed foot --- */
     const headBand = inkBand(headLines, headSt, headSt.size);
     const headPitch = headSt.size * headSt.leading;
     const inkH = headBand.asc + headBand.desc + (headLines.length - 1) * headPitch;
-    const headRect = { x: CB_HEAD_X, w: CB_HEAD_W,
+    const arrowRoom = (shown.cbArrow && headText.trim())
+      ? cbArrowW(headSt.size) + cbArrowGap(headSt.size) : 0;
+    const headInk = cbWidest(headLines, headSt, headSt.size,
+                             headText.trim() ? headFlags : null, arrowRoom);
+    const headW = Math.min(CB_HEAD_W, Math.round(headInk + CB_HEAD_PAD * 2));
+    const headRect = { x: CB_HEAD_X, w: headW,
                        h: inkH + CB_HEAD_PAD * 2 };
     headRect.y = CB_FOOT - headRect.h;
     const headBaselines = [];
@@ -6199,6 +6276,18 @@
       if (!el) return;
       // Per block, because the strips may now differ from one another.
       const hex = memeBoxInk(memeBoxOf(memeCaps[i] || {}).hex);
+      el.style.setProperty('--card-ink', hex);
+      el.style.setProperty('--card-ink-dim', dim(hex));
+    });
+    // AND THE SAME FOR THE COMMERCIAL BREAK'S THREE BLOCKS, which this was
+    // missing: that card leaves `ink` at White, so its headline -- charcoal
+    // on a WHITE box -- had a white caret, a white placeholder, a white
+    // selection and white rings, and the writer had nothing at all to show
+    // where they were typing or what they had selected. Each block takes
+    // the colour the canvas ACTUALLY fills, read off the layout's own
+    // `inkHex` so there is one source rather than a second list.
+    CB_EDIT.forEach(({ el, hex }) => {
+      if (!el) return;
       el.style.setProperty('--card-ink', hex);
       el.style.setProperty('--card-ink-dim', dim(hex));
     });
