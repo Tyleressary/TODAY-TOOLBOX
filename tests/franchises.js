@@ -116,6 +116,38 @@ const near = (a, b, tol) => a.every((v, i) => Math.abs(v - b[i]) <= tol);
   ok(inks.cbEyebrow === '#ffffff' && inks.cbTitle === '#ffe477',
      `white eyebrow over a yellow title -> ${inks.cbEyebrow} / ${inks.cbTitle}`);
 
+  /* ---- THE DEFAULT CARD IS A REGRESSION INVARIANT ---- */
+
+  // The reference design, as the card draws it and as it exports. Changes
+  // meant to preserve it must leave both byte-identical -- the headline's
+  // balancing and its size ladder did, which is what says the template's own
+  // card was not moved to fix somebody else's copy.
+  const hashes = await page.evaluate(async () => {
+    const h = async (buf) => {
+      const b = await crypto.subtle.digest('SHA-256', buf);
+      return Array.from(new Uint8Array(b)).map((x) => x.toString(16).padStart(2, '0'))
+        .join('').slice(0, 16);
+    };
+    const px = document.getElementById('canvas').getContext('2d')
+      .getImageData(0, 0, 1200, 1500).data;
+    const bin = Uint8Array.from(atob(window.__card.exportURL().split(',')[1]),
+                                (c) => c.charCodeAt(0));
+    return { canvas: await h(px), file: await h(bin) };
+  });
+  ok(hashes.canvas === '62de9472d21943e4',
+     `the default card's canvas pixels -> ${hashes.canvas}`);
+  ok(hashes.file === 'd8cabae38f37a502',
+     `and its exported bytes -> ${hashes.file}`);
+  const refHead = await page.evaluate(() => {
+    const b = window.__card.layout().blocks.find((x) => x.name === 'cbHead');
+    return { size: b.size, lines: b.lines };
+  });
+  ok(refHead.size === 88
+     && refHead.lines.join(' | ')
+        === 'Which Sarah J. Mass | Character would you | play? TKTKTKTKTK',
+     `set at the brief's 88px in the reference's own three lines -> ${refHead.size}px, `
+     + `${refHead.lines.join(' / ')}`);
+
   /* ---- THE EYEBROW IS OPTIONAL, AND THE BOX FOLLOWS IT ---- */
 
   const withEye = l1.coral.h;
@@ -160,6 +192,95 @@ const near = (a, b, tol) => a.every((v, i) => Math.abs(v - b[i]) <= tol);
   const n = long.blocks.find((b) => b.name === 'cbHead').n;
   ok(n === 4 && long.overflow,
      `four lines is the ceiling, and copy past it is flagged -> ${n} lines, overflow ${long.overflow}`);
+
+  /* ---- THE HEADLINE FILLS ITS BOX ---- */
+
+  // Greedy wrapping packs each line and strands the rest, which in a box of
+  // a fixed 908 shows as a ragged right edge. The headline is balanced
+  // instead and may take a smaller size, so every line comes close to its
+  // own measure. `fill` is the SHORTEST line against its own limit -- the
+  // measure, less the arrow's room on the last line.
+  const headFit = async (text) => {
+    await page.evaluate((t) => {
+      const el = document.getElementById('edCbHead');
+      el.innerHTML = t;
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    }, text);
+    await page.waitForTimeout(400);
+    return page.evaluate(() => {
+      const l = window.__card.layout();
+      const b = l.blocks.find((x) => x.name === 'cbHead');
+      const arrow = l.arrow ? b.size * 0.86 : 0;
+      let worst = 1;
+      b.lines.forEach((line, i) => {
+        const lim = b.st.boxW - (i === b.lines.length - 1 ? arrow : 0);
+        worst = Math.min(worst, window.__card.meme.measure(line, b.st, b.size) / lim);
+      });
+      return { size: b.size, lines: b.lines, fill: worst, over: l.overflow,
+               note: document.getElementById('sizeNote').textContent.trim() };
+    });
+  };
+
+  // A headline greedy wrapping leaves ragged: three lines at 88 with the
+  // last at 61% of the measure. The ladder sets it in two full ones.
+  const ragged = await headFit('Who would you cast as the lead in a remake');
+  ok(ragged.size < 88 && ragged.fill >= 0.82,
+     `ragged copy steps down to fill the box -> ${ragged.size}px, `
+     + `${ragged.lines.length} lines, shortest ${(ragged.fill * 100).toFixed(0)}% of its measure`);
+
+  // An orphan is exactly what this is for: at 88 this sets "Who inspired" /
+  // "you most", the second line 48% of the measure.
+  const orphan = await headFit('Who inspired you most');
+  ok(orphan.lines.length === 1 && orphan.fill >= 0.82,
+     `and an orphan word is pulled up onto one full line -> ${orphan.size}px, `
+     + `${orphan.lines.join(' / ')}`);
+
+  // AND NOTHING SHRINKS FOR NOTHING. Short copy cannot be filled at any
+  // size -- every step down makes it narrower, not fuller -- so it keeps the
+  // template's own 88.
+  const brief = await headFit('Why?');
+  ok(brief.size === 88,
+     `copy that no size can fill keeps the brief's 88px -> ${brief.size}px`);
+
+  // Past the floor the card warns rather than shrinking further, which is
+  // the rule every other template here follows.
+  const huge = await headFit('What is the single most unexpected thing that has ever '
+    + 'happened to you on a live broadcast in all your years on the show');
+  ok(huge.over && /Shorten headline/i.test(huge.note),
+     `copy that fits at no size warns instead -> over=${huge.over}, note "${huge.note}"`);
+
+  // THE CARET STAYS ON THE GLYPHS, which is the invariant every wrapping
+  // change in this repository has to answer: the overlay is given the
+  // canvas's own breaks, so a hit-test on each line's first character must
+  // land on that character.
+  const rewrapped = await headFit('Which co-star would you most want to be stranded '
+    + 'on a desert island with');
+  const caret = await page.evaluate(() => {
+    const l = window.__card.layout();
+    const b = l.blocks.find((x) => x.name === 'cbHead');
+    const r = document.getElementById('canvas').getBoundingClientRect();
+    const sx = r.width / 1200, sy = r.height / 1500;
+    const out = [];
+    let at = 0;
+    for (let i = 0; i < b.lines.length; i++) {
+      const rng = document.caretRangeFromPoint(
+        r.left + (b.st.boxLeft + 12) * sx, r.top + (b.baselines[i] - b.size * 0.3) * sy);
+      out.push({ want: at, got: rng ? rng.startOffset : -1 });
+      at += b.lines[i].length + 1;
+    }
+    return out;
+  });
+  ok(caret.every((c) => Math.abs(c.got - c.want) <= 1),
+     `and the caret lands within a character of each line's start -> `
+     + caret.map((c) => `${c.got}/${c.want}`).join(' '));
+  void rewrapped;
+
+  await page.evaluate(() => {
+    const el = document.getElementById('edCbHead');
+    el.innerHTML = 'Which Sarah J. Mass Character would you play? TKTKTKTKTK';
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await page.waitForTimeout(400);
 
   /* ---- THE ARROW ---- */
 

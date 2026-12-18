@@ -4321,6 +4321,154 @@
   function cbArrowW(size) { return size * 0.62; }
   function cbArrowGap(size) { return size * 0.24; }
 
+  // THE HEADLINE IS BALANCED, NOT MERELY WRAPPED, and it may step down a
+  // size to fill its box. Greedy wrapping packs each line to the measure and
+  // strands whatever is left, which on a card whose white box is a FIXED
+  // 908 wide shows as a ragged right edge and, at worst, a last line
+  // carrying one word -- the complaint this answers.
+  //
+  // It is the COVER CARD'S rule, ported with its reasoning: a small DP over
+  // the break opportunities choosing, among the ways to set the copy in the
+  // number of lines greedy already needs, the one that minimises the sum of
+  // the squared slack. That is legal HERE and was rejected on the TODAY
+  // headline card for a reason worth keeping straight: that card is centred
+  // display type over a photograph, where a descending rag is the design and
+  // minimising variance measured as a zigzag. This one is set left inside a
+  // box of its own, where a short line is simply white space.
+  //
+  // Two things are folded into the cost that the Cover card has no need of:
+  // the ARROW's room comes off the LAST line's measure rather than being
+  // pushed for afterwards, so the break that makes room for it is chosen
+  // with the rest; and a line that ends on a function word is charged for
+  // it, using the PHRASE_WORDS list the editorial pass already keeps,
+  // because "no awkward breaks" is an editorial fault and not a geometric
+  // one.
+  const CB_PHRASE_FRAC = 0.18;      // a bad break costs a line 18% short
+
+  function cbBalance(text, st, size, maxW, lastW, flags) {
+    setStyle(st, size);
+    const greedy = wrap(text, st, size, maxW, flags);
+    const ops = breakOps(text);
+    const n = ops.length;
+    const k = greedy.length;
+    if (k < 2 || !n) return greedy;
+    // Start positions: 0, then one past each break opportunity.
+    const pos = [0];
+    for (const b of ops) pos.push(b + 1);
+    const endAt = (j) => (j === n ? text.length : ops[j]);
+    const cache = new Map();
+    const width = (i, j) => {
+      const key = i * (n + 2) + j;
+      let v = cache.get(key);
+      if (v === undefined) {
+        v = measureFlagged(text.slice(pos[i], endAt(j)),
+                           flags ? flags.slice(pos[i], endAt(j)) : null, st, size);
+        cache.set(key, v);
+      }
+      return v;
+    };
+    const badBreak = (j) => {
+      if (j >= n) return false;                   // the last line ends nothing
+      const before = text.slice(0, ops[j]).split(/\s+/).pop();
+      return endsPhrase(before);
+    };
+    const phraseCost = Math.pow(maxW * CB_PHRASE_FRAC, 2);
+    const INF = Infinity;
+    // best[l][i]: the cost of setting from start i in exactly l lines.
+    const best = Array.from({ length: k + 1 }, () => new Array(n + 2).fill(INF));
+    const cut = Array.from({ length: k + 1 }, () => new Array(n + 2).fill(-1));
+    best[0][n + 1] = 0;
+    for (let l = 1; l <= k; l++) {
+      for (let i = n; i >= 0; i--) {
+        for (let j = i; j <= n; j++) {
+          const lim = l === 1 ? lastW : maxW;
+          const w = width(i, j);
+          if (w > lim && j > i) break;
+          const rest = best[l - 1][j + 1];
+          if (rest === INF) continue;
+          const slack = Math.max(0, lim - w);
+          const cost = rest + slack * slack + (badBreak(j) ? phraseCost : 0);
+          if (cost < best[l][i]) { best[l][i] = cost; cut[l][i] = j; }
+        }
+      }
+    }
+    if (best[k][0] === INF) return greedy;
+    const breaks = [];
+    let i = 0;
+    for (let l = k; l >= 1; l--) {
+      const j = cut[l][i];
+      if (j < n) breaks.push(ops[j]);
+      i = j + 1;
+    }
+    return sliceLines(text, breaks);
+  }
+
+  // How evenly a set of lines fills the box: the SHORTEST line against its
+  // own limit, which is the measure for every line but the last and the
+  // measure less the arrow for that one. One number, and it is the one the
+  // complaint names -- a line far under the measure is the white space.
+  function cbFill(lines, st, size, maxW, lastW, flags) {
+    setStyle(st, size);
+    let worst = 1;
+    let at = 0;
+    for (let i = 0; i < lines.length; i++) {
+      const lim = i === lines.length - 1 ? lastW : maxW;
+      const w = measureFlagged(lines[i], flags ? flags.slice(at, at + lines[i].length) : null,
+                               st, size);
+      at += lines[i].length + 1;
+      worst = Math.min(worst, w / lim);
+    }
+    return worst;
+  }
+
+  // The ladder. 88 is the brief's size and is kept wherever it sets well;
+  // stepping down is what turns four ragged lines into three full ones, and
+  // it is the WHOLE of the answer for copy that will not fit in four at 88
+  // at all. 72 is the floor -- 82% of the brief's size, where the TODAY
+  // headline card's own floor is 72% of its 90 -- and a size is taken only
+  // when it is BETTER, so a headline that cannot be filled at any size stays
+  // at 88 rather than shrinking for nothing.
+  const CB_HEAD_SIZES = [88, 84, 80, 76, 72];
+  const CB_HEAD_FILL = 0.82;
+
+  function cbHeadLines(text, flags, st) {
+    const arrow = shown.cbArrow && !!text.trim();
+    let bestAny = null;
+    for (const size of CB_HEAD_SIZES) {
+      const sized = { ...st, size };
+      const lastW = st.boxW - (arrow ? cbArrowW(size) + cbArrowGap(size) : 0);
+      let lines = cbBalance(text, sized, size, st.boxW, lastW, flags);
+      // The DP can only fail back to greedy, which knows nothing of the
+      // arrow; push the last word down for it, as the card always did.
+      if (arrow) lines = cbArrowRoom(lines, sized, size, lastW);
+      const over = lines.length > CB_HEAD_MAX_LINES;
+      const fill = over ? 0 : cbFill(lines, sized, size, st.boxW, lastW, flags);
+      const cand = { size, lines, over, fill };
+      if (!over && fill >= CB_HEAD_FILL) return cand;
+      if (!bestAny || (cand.fill > bestAny.fill)) bestAny = cand;
+    }
+    return bestAny;
+  }
+
+  // THE ARROW RESERVES ROOM ON THE LAST LINE ONLY, which is where it is
+  // drawn. Taking the reserve off every line would cost the whole block
+  // width for a mark that touches one line, and would re-break copy that had
+  // nothing to do with it.
+  function cbArrowRoom(lines, st, size, room) {
+    let out = lines;
+    let guard = 0;
+    while (guard++ < CB_HEAD_MAX_LINES) {
+      const last = out[out.length - 1] || '';
+      setStyle(st, size);
+      if (measureFlagged(last, null, st, size) <= room) break;
+      if (out.length >= CB_HEAD_MAX_LINES) break;
+      const cutAt = last.lastIndexOf(' ');
+      if (cutAt < 0) break;
+      out = out.slice(0, -1).concat([last.slice(0, cutAt)], [last.slice(cutAt + 1)]);
+    }
+    return out;
+  }
+
   function layoutCommercial() {
     const eyeSt = cbEyebrowBox();
     const titleSt = cbTextBox();
@@ -4351,28 +4499,14 @@
       ? wrap(titleText, titleSt, titleSt.size, titleSt.boxW, titleFlags)
       : placeholderLines(EDIT.cbTitle, titleSt, titleSt.size);
 
-    // THE HEADLINE RESERVES ROOM FOR THE ARROW ON ITS LAST LINE ONLY, which
-    // is where the arrow is drawn. Taking the reserve off every line instead
-    // would cost the whole block width for a mark that touches one line, and
-    // would re-break copy that had nothing to do with it.
-    let headLines = headText.trim()
-      ? wrap(headText, headSt, headSt.size, headSt.boxW, headFlags)
+    // The headline is balanced and may take a smaller size to fill its box;
+    // everything about that is in cbHeadLines(). An EMPTY headline reserves
+    // its placeholder at the brief's own size, unswept, because there is
+    // nothing yet to fit.
+    const headPick = headText.trim() ? cbHeadLines(headText, headFlags, headSt) : null;
+    if (headPick) headSt.size = headPick.size;
+    let headLines = headPick ? headPick.lines
       : placeholderLines(EDIT.cbHead, headSt, headSt.size);
-    if (shown.cbArrow && headText.trim()) {
-      const room = headSt.boxW - cbArrowW(headSt.size) - cbArrowGap(headSt.size);
-      let guard = 0;
-      while (guard++ < CB_HEAD_MAX_LINES) {
-        const last = headLines[headLines.length - 1] || '';
-        setStyle(headSt, headSt.size);
-        if (measureFlagged(last, null, headSt, headSt.size) <= room) break;
-        if (headLines.length >= CB_HEAD_MAX_LINES) break;
-        // Push the last word down a line and let the arrow have the room.
-        const cutAt = last.lastIndexOf(' ');
-        if (cutAt < 0) break;
-        headLines = headLines.slice(0, -1)
-          .concat([last.slice(0, cutAt)], [last.slice(cutAt + 1)]);
-      }
-    }
     const over = headLines.length > CB_HEAD_MAX_LINES;
     if (over) headLines = headLines.slice(0, CB_HEAD_MAX_LINES);
 
@@ -5301,6 +5435,15 @@
         `The copy fills the card down to the lockup's clearance, with the `
         + `headline at ${textHeadStyle().min}px and the body at ${BODY.min}px — the smallest `
         + 'this card sets them. Shorten it, or split it across two cards.');
+    } else if (l.overflow && isCommercial()) {
+      // The ladder has already been walked: it did not fit in four lines at
+      // any size this card sets, so shortening the copy is the only
+      // instruction worth giving.
+      warnNote('Shorten headline.',
+        `The headline runs past ${CB_HEAD_MAX_LINES} lines even at `
+        + `${CB_HEAD_SIZES[CB_HEAD_SIZES.length - 1]}px, the smallest this card sets `
+        + `(the template's own size is ${CB_HEAD_SIZES[0]}px). Shorten it, or split it `
+        + 'across two cards.');
     } else if (l.overflow && isQuote()) {
       sizeNote.className = 'size-note is-warning';
       sizeNote.textContent = `Quote is too long — it will not fit on the card even at `

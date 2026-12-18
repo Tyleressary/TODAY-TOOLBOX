@@ -2365,6 +2365,56 @@ so the whole team gets them, rather than in one person's browser.
   at 1380, so a one-line and a four-line headline sit on the same line.
   FOUR LINES IS THE CEILING, the brief's own number: past it the copy is cut
   to four and `overflow` is flagged. Neither moves the photograph.
+- THE HEADLINE IS BALANCED, NOT MERELY WRAPPED, and it may STEP DOWN A SIZE
+  to fill its box. Greedy wrapping packs each line to the measure and
+  strands what is left, which on a card whose white box is a FIXED 908 wide
+  shows as a ragged right edge and, at worst, a last line carrying one word.
+  `cbBalance()` is the COVER CARD'S rule ported with its reasoning: a small
+  DP over the engine's own break opportunities choosing, among the ways to
+  set the copy in the number of lines greedy already needs, the one that
+  minimises the sum of the squared slack.
+  THAT IS LEGAL HERE AND WAS REJECTED ON THE TODAY HEADLINE CARD, and the
+  difference is worth keeping straight rather than reading as a reversal:
+  that card is centred display type over a photograph, where a descending
+  rag IS the design and minimising variance measured as a zigzag. This one
+  is set left inside a box of its own, where a short line is simply white
+  space. The TODAY card's gated `polishLines()` is untouched.
+  Two things are folded into the cost that the Cover card has no need of.
+  The ARROW's room comes off the LAST line's measure inside the DP, so the
+  break that makes room for it is chosen with the rest rather than pushed
+  for afterwards; `cbArrowRoom()` survives only as the fallback for a greedy
+  result the DP could not improve. And a line ending on a function word is
+  charged `CB_PHRASE_FRAC` 0.18 of the measure, squared, using the
+  `PHRASE_WORDS` list the editorial pass already keeps -- "no awkward
+  breaks" is an editorial fault, not a geometric one. It is a TIEBREAKER and
+  measurably so: across a ten-headline corpus it changes no decision at
+  0.18, 0.26 or 0.34, and the one case it does answer is "Here is the story
+  of / the song and the / band behind it" becoming "Here is the story / of
+  the song and the / ...". Where geometry disagrees, geometry wins -- "Meet
+  the cast of the / brand new season" keeps its `the`, because the
+  alternative does not fit.
+- THE LADDER IS 88, 84, 80, 76, 72, and the rule is take the LARGEST size
+  whose balanced layout fills the box, where `cbFill()` is the SHORTEST line
+  against its own limit and `CB_HEAD_FILL` is 0.82. If no size reaches it,
+  the best fill wins and the largest size breaks a tie -- so copy that no
+  size can fill keeps the brief's own 88 rather than shrinking for nothing
+  ("Why?" stays at 88), and copy that fits at no size warns instead.
+  Measured, the ladder is the whole of the gain: "Who would you cast as the
+  lead in a remake" goes from three lines at 88 with the last 61% of the
+  measure to two at 80 with the shortest at 95%; "Who inspired you most"
+  from an orphaned "you most" at 48% to one full line at 72; and "What is
+  your favourite thing about working on this show every single day" from
+  FIVE lines -- over the ceiling, clipped and warned about -- to four at 84.
+  72 is the floor, 82% of the brief's size where the TODAY headline card's
+  own floor is 72% of its 90.
+  THE DEFAULT CARD DOES NOT MOVE: it fills at 88 and keeps the reference's
+  own three lines, and its canvas hashes `62de9472d21943e4` and its export
+  `d8cabae38f37a502` before and after the change. `tests/franchises.js`
+  asserts both, so this card now has the regression invariant the Social
+  Card and the Food card have.
+  It costs 0.2 to 2.7ms a layout across that corpus against a ~37ms
+  keystroke budget, and the caret still lands on each line's first character
+  -- hit-tested, because the overlay is given the canvas's own breaks.
 - THE PICTURE IS CROPPED IN PLACE and the frame never moves: a drag on the
   canvas inside it pans the photograph, the slider zooms, and Reset is the
   undo for both. Nothing new does that work -- `panBy()` is the meme panel's
