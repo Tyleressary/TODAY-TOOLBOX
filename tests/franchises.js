@@ -154,13 +154,16 @@ const near = (a, b, tol) => a.every((v, i) => Math.abs(v - b[i]) <= tol);
                                 (c) => c.charCodeAt(0));
     return { canvas: await h(px), file: await h(bin) };
   });
-  // Re-recorded once, deliberately, when both boxes were made to fit their
-  // own longest line: the reference copy's headline box came to 901 against
-  // the fixed 908 it had been drawn at. `62de9472d21943e4` /
-  // `d8cabae38f37a502` were the fixed-width pair.
-  ok(hashes.canvas === 'fdfdd09a7aca083e',
+  // Re-recorded twice, both times deliberately: once when both boxes were
+  // made to fit their own longest line (the reference copy's headline box
+  // came to 901 against the fixed 908 it had been drawn at), and again when
+  // the type was aligned by its INK rather than its pen, which moves each
+  // line by its own first glyph's bearing, 0 to 6px. `62de9472d21943e4` /
+  // `d8cabae38f37a502` were the fixed-width pair and `fdfdd09a7aca083e` /
+  // `d78d2ab596d9bf73` the pen-aligned one.
+  ok(hashes.canvas === 'ef17d37029fa3c40',
      `the default card's canvas pixels -> ${hashes.canvas}`);
-  ok(hashes.file === 'd78d2ab596d9bf73',
+  ok(hashes.file === '78b6084204a6116b',
      `and its exported bytes -> ${hashes.file}`);
   const refHead = await page.evaluate(() => {
     const b = window.__card.layout().blocks.find((x) => x.name === 'cbHead');
@@ -216,6 +219,46 @@ const near = (a, b, tol) => a.every((v, i) => Math.abs(v - b[i]) <= tol);
   const n = long.blocks.find((b) => b.name === 'cbHead').n;
   ok(n === 4 && long.overflow,
      `four lines is the ceiling, and copy past it is flagged -> ${n} lines, overflow ${long.overflow}`);
+
+  /* ---- EVERY LINE INKS ON ONE EDGE ---- */
+
+  // DISPLAY TYPE IS ALIGNED BY ITS INK, which is the Recipe card's rule.
+  // On a pen the ink lands wherever each line's first glyph carries its left
+  // side bearing -- measured here `W` 0, `C` 3, `p` 5, `O` 2, `D` 6 -- so
+  // one headline set its three lines at three different x and the coral
+  // box's two blocks at two more, beside a lockup that is artwork and inks
+  // at its own edge. Scanned off the CANVAS, not off the layout.
+  const inked = await page.evaluate(() => {
+    const c = document.getElementById('canvas').getContext('2d');
+    const d = c.getImageData(0, 0, 1200, 1500).data;
+    const at = (x, y) => { const i = (y * 1200 + x) * 4; return [d[i], d[i + 1], d[i + 2]]; };
+    const near = (p, t, tol) => p.every((v, i) => Math.abs(v - t[i]) <= tol);
+    const left = (y0, y1, isBg, x0, x1) => {
+      for (let x = x0; x < x1; x++) {
+        for (let y = y0; y <= y1; y++) if (!isBg(at(x, y))) return x;
+      }
+      return null;
+    };
+    const l = window.__card.layout();
+    const blk = (n) => l.blocks.find((x) => x.name === n);
+    const band = (b, i) => [Math.round(b.baselines[i] - b.size * 0.78),
+                            Math.round(b.baselines[i] + b.size * 0.08)];
+    const onBlue = (p) => near(p, [66, 75, 166], 8);
+    const onCoral = (p) => near(p, [255, 112, 89], 10);
+    const onWhite = (p) => p.every((v) => v > 225);
+    const head = blk('cbHead');
+    return {
+      logo: left(60, 170, onBlue, 60, 500),
+      eyebrow: left(...band(blk('cbEyebrow'), 0), onCoral, 66, 900),
+      title: left(...band(blk('cbTitle'), 0), onCoral, 66, 900),
+      head: head.lines.map((_, i) => left(...band(head, i), onWhite, 262, 1160)),
+    };
+  });
+  ok(Math.abs(inked.eyebrow - inked.logo) <= 1 && Math.abs(inked.title - inked.logo) <= 1,
+     `the lockup, the eyebrow and the title ink on one edge -> `
+     + `${inked.logo} / ${inked.eyebrow} / ${inked.title}`);
+  ok(Math.max(...inked.head) - Math.min(...inked.head) <= 1,
+     `and every line of the headline inks on its own -> ${inked.head.join(', ')}`);
 
   /* ---- BOTH BOXES FIT THEIR LONGEST LINE ---- */
 

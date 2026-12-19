@@ -1607,7 +1607,15 @@
       // it -- exactly the ratio between the two canvas shifts, so the one
       // value lands the caret on the glyphs either way. No character is added
       // or removed, so the caret offsets are untouched.
-      textIndent: lines.length ? `${-leadHang(lines[0], st, size)}px` : '0px',
+      // ...and the optical correction with it, for the block that takes one.
+      // CSS indents the FIRST line only, so the lines below it drift by the
+      // spread of the bearings -- measured 5px at 88px type, where a
+      // character is about 40 wide, which is inside the "within a
+      // character" standard and is hit-tested rather than assumed.
+      textIndent: lines.length
+        ? `${-leadHang(lines[0], st, size)
+             - (st.inkLeft ? opticalLeft(lines[0], st, size) : 0)}px`
+        : '0px',
       left: `${boxLeft(st)}px`,
       width: `${boxW(st)}px`,
       top: `${top}px`,
@@ -2894,11 +2902,39 @@
   // the first letter lands on it and the mark sits in the margin. Centred,
   // the edge is the centre axis: half comes off, which puts the body's
   // optical centre on the card's centre. Same rule, two references.
+  // DISPLAY TYPE IS ALIGNED BY ITS INK AND BODY COPY BY ITS PEN, which is
+  // the Recipe card's rule and `optical()` is its implementation. A pen on
+  // the box edge puts each line's INK wherever that line's first glyph
+  // happens to carry its left side bearing -- measured on the Commercial
+  // Break card, `W` 0, `C` 3, `p` 5, `O` 2, `D` 6 -- so three lines of one
+  // headline started at three different x, and the two blocks in the coral
+  // box started at two more, where the lockup beside them is ARTWORK and
+  // starts at its ink. Taking the bearing off puts every line's ink on the
+  // one edge.
+  function opticalLeft(text, st, size) {
+    if (!text) return 0;
+    setStyle(st, size);
+    return -ctx.measureText(text).actualBoundingBoxLeft;
+  }
+
+  // Where the hang puts the line, which depends on what the block's edge IS.
+  // Left-aligned, the edge is the box's left: the whole advance comes off, so
+  // the first letter lands on it and the mark sits in the margin. Centred,
+  // the edge is the centre axis: half comes off, which puts the body's
+  // optical centre on the card's centre. Same rule, two references.
+  //
+  // It is also the ONE PLACE a line's x is decided -- `drawLine()`, the
+  // proofreader's `textBoxes()` and the meme strips all read it -- so the
+  // optical correction belongs here rather than becoming a second
+  // mechanism those three would have to be kept in step with. It is gated
+  // on `st.inkLeft`, which only the Commercial Break's three style boxes
+  // set, so for every other style the expression is the one it replaced.
   function hangShift(text, st, size, left, flags) {
     const face = flags && flags.length ? variants(st)[flags[0] || 0] : st;
     const hang = leadHang(text, face, size);
-    if (!hang) return 0;
-    return left ? -hang : -hang / 2;
+    const ink = (st.inkLeft && left) ? opticalLeft(text, face, size) : 0;
+    if (!hang) return -ink;
+    return (left ? -hang : -hang / 2) - ink;
   }
 
   // Draws one line, anchored either on the centre axis or on the left safe
@@ -4311,15 +4347,15 @@
   // The three boxes a Commercial Break card is built from, each derived
   // rather than placed: change the type and every edge follows.
   function cbTextBox() {
-    return { ...CB_TITLE, boxLeft: CB_PEN,
+    return { ...CB_TITLE, inkLeft: true, boxLeft: CB_PEN,
              boxW: CB_BOX_X + CB_BOX_W - CB_BOX_RIGHT_PAD - CB_PEN };
   }
   function cbEyebrowBox() {
-    return { ...CB_EYEBROW, boxLeft: CB_PEN,
+    return { ...CB_EYEBROW, inkLeft: true, boxLeft: CB_PEN,
              boxW: CB_BOX_X + CB_BOX_W - CB_BOX_RIGHT_PAD - CB_PEN };
   }
   function cbHeadBox() {
-    return { ...CB_HEAD, boxLeft: CB_HEAD_X + CB_HEAD_PAD,
+    return { ...CB_HEAD, inkLeft: true, boxLeft: CB_HEAD_X + CB_HEAD_PAD,
              boxW: CB_HEAD_W - CB_HEAD_PAD * 2 };
   }
 
@@ -4425,8 +4461,13 @@
     let wide = 0;
     let at = 0;
     for (let i = 0; i < lines.length; i++) {
-      const w = measureFlagged(lines[i],
-                               flags ? flags.slice(at, at + lines[i].length) : null, st, size)
+      const f = flags ? flags.slice(at, at + lines[i].length) : null;
+      // A line is drawn its own BEARING further left, so what it occupies
+      // from the box's edge is the advance less that -- measured the other
+      // way the right pad would grow by up to 6px and the equal padding
+      // would go again.
+      const w = measureFlagged(lines[i], f, st, size)
+        - (st.inkLeft ? opticalLeft(lines[i], st, size) : 0)
         + (i === lines.length - 1 ? (extraLast || 0) : 0);
       at += lines[i].length + 1;
       wide = Math.max(wide, w);

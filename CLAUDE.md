@@ -2386,6 +2386,31 @@ so the whole team gets them, rather than in one person's browser.
   afterwards: the headline's last line 45 and 35 against the reference's
   37/37, the title 41 and 30 against 34/37, and the reference's own coral
   box comes out at exactly its 860.
+- THE TYPE IS ALIGNED BY ITS INK, NOT BY ITS PEN, which is the Recipe
+  card's own rule applied to a card that was never given it -- *display type
+  is aligned by its INK and body copy by its PEN*. A pen on the box edge
+  puts each line's ink wherever that line's FIRST GLYPH carries its left
+  side bearing, and those differ: measured here `W` 0, `C` 3, `p` 5, `O` 2,
+  `D` 6. So one headline set its three lines at 301, 304 and 306, and the
+  coral box's eyebrow and title at 102 and 106 beside a lockup that is
+  ARTWORK and inks at 100. Three edges where there should be one, which is
+  what two crops with guide lines on them showed.
+  The correction folds into `hangShift()` rather than becoming a second
+  mechanism, because that is already THE ONE PLACE a line's x is decided --
+  `drawLine()`, the proofreader's `textBoxes()` and the meme strips all read
+  it, and all three must agree. `opticalLeft()` is `recipe.js`'s `optical()`
+  and the gate is `st.inkLeft`, which only the three Commercial Break style
+  boxes set, so for every other style the expression is the one it replaced
+  and the recorded hashes are untouched.
+  `cbWidest()` measures the occupied span, `advance - bearing`, or the right
+  pad would grow by up to 6px and the equal padding would go again; and the
+  overlay's `text-indent` carries the same shift. CSS indents the FIRST line
+  only, so the lines under it drift by the SPREAD of the bearings --
+  measured 0, 3 and 5px at 88px type, where a character is about 40 wide,
+  which is inside the "within a character" standard and smaller than the
+  12px vertical drift the Food card already accepts. Hit-tested, not
+  assumed. Measured off the rendered canvas afterwards: lockup, eyebrow and
+  title all ink at 100, and the headline's lines at 302, 301, 301.
 - THE HEADLINE IS BALANCED, NOT MERELY WRAPPED. Greedy wrapping packs each
   line to the measure and strands what is left, which reads as a ragged
   setting and, at worst, a last line carrying one word.
@@ -2438,11 +2463,13 @@ so the whole team gets them, rather than in one person's browser.
   show every single day" to 86), and copy that fits at no size keeps 88 and
   warns.
   THE DEFAULT CARD IS 0.96 AT 88 and keeps the reference's own three lines.
-  Its canvas hashes `fdfdd09a7aca083e` and its export `d78d2ab596d9bf73`,
-  RE-RECORDED once when the boxes were fitted -- the reference copy's
-  headline box came to 901 against the fixed 908 it had been drawn at, which
-  is the deliberate design change that moved it. `62de9472d21943e4` /
-  `d8cabae38f37a502` were the fixed-width pair.
+  Its canvas hashes `ef17d37029fa3c40` and its export `78b6084204a6116b`,
+  RE-RECORDED TWICE and both times deliberately: once when the boxes were
+  fitted -- the reference copy's headline box came to 901 against the fixed
+  908 it had been drawn at -- and again when the type was aligned by its
+  ink, which moves each line by its own first glyph's bearing.
+  `62de9472d21943e4` / `d8cabae38f37a502` were the fixed-width pair and
+  `fdfdd09a7aca083e` / `d78d2ab596d9bf73` the pen-aligned one.
   It costs 0.2 to 1.3ms a layout against a ~37ms keystroke budget, and the
   caret still lands on each line's first character -- hit-tested, because
   the overlay is given the canvas's own breaks.
