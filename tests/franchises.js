@@ -84,7 +84,12 @@ const near = (a, b, tol) => a.every((v, i) => Math.abs(v - b[i]) <= tol);
   // where the pointer finds Emphasis instead: measured, the Arrow checkbox
   // was unclickable. Hit-test each one rather than trust the layout.
   const buried = await page.evaluate(() => {
-    const ids = ['cbEyebrowToggle', 'cbArrowToggle', 'cbPhotoPick'];
+    const ids = ['cbEyebrowToggle', 'cbArrowToggle', 'cbPhotoPick', 'cbColourRow'];
+    // The colour pills themselves, not just the group that holds them.
+    [...document.querySelectorAll('#cbColourRow button')].forEach((b, i) => {
+      b.id = b.id || `cbColourPill${i}`;
+      ids.push(b.id);
+    });
     return ids.filter((id) => {
       const el = document.getElementById(id);
       const r = el.getBoundingClientRect();
@@ -697,14 +702,179 @@ const near = (a, b, tol) => a.every((v, i) => Math.abs(v - b[i]) <= tol);
      `a card LOADED past the limit keeps every character, clips to `
      + `${loaded.lines} lines and warns -> "${loaded.note}"`);
 
-  /* ---- AND THE COLOURS ARE THE TEMPLATE'S ---- */
+  /* ---- AND THE COLOURS ARE THE TEMPLATE'S: THREE PRESETS, NOT A PICKER ---- */
 
   const colours = await page.evaluate(() => ({
     ground: !!document.getElementById('cbGroundRow'),
     box: !!document.getElementById('cbBoxRow'),
+    presets: [...document.querySelectorAll('#cbColourRow button')].map((b) => b.dataset.v),
+    labels: [...document.querySelectorAll('#cbColourRow button')].map((b) => b.textContent.trim()),
   }));
   ok(!colours.ground && !colours.box,
-     `no colour control is offered -> ${JSON.stringify(colours)}`);
+     `no free colour control is offered -> ${JSON.stringify({ ground: colours.ground, box: colours.box })}`);
+  ok(colours.presets.join() === 'blue,yellow,coral'
+     && colours.labels.join() === 'Blue,Yellow,Coral',
+     `three approved combinations, named by the ground -> ${colours.labels.join(', ')}`);
+
+  // EVERY PRESET IS THE SAME CARD. Measured off the CANVAS, at the points
+  // the two supplied references were measured at: the ground, the coloured
+  // box, the eyebrow's and the title's ink and the headline box. The
+  // references are the SAME four swatches rearranged -- scanning them gives
+  // #ffe577 / #fe7058 / #424ba6, i.e. these after JPEG rounding -- so what
+  // is asserted here is the committed value and the reference agrees with
+  // it to one level per channel.
+  const WANT = {
+    blue:   { ground: '#424ca7', box: '#ff7059', eyebrow: '#ffffff', title: '#ffe477' },
+    yellow: { ground: '#ffe477', box: '#424ca7', eyebrow: '#ffffff', title: '#ff7059' },
+    coral:  { ground: '#ff7059', box: '#ffe477', eyebrow: '#ff7059', title: '#424ca7' },
+  };
+  const readPreset = (key) => page.evaluate(async (k) => {
+    document.querySelector(`#cbColourRow button[data-v="${k}"]`).click();
+    await new Promise((x) => setTimeout(x, 380));
+    const d = document.getElementById('canvas').getContext('2d')
+      .getImageData(0, 0, 1200, 1500).data;
+    const at = (x, y) => { const i = (y * 1200 + x) * 4; return [d[i], d[i + 1], d[i + 2]]; };
+    const hex = (p2) => '#' + p2.map((v) => v.toString(16).padStart(2, '0')).join('');
+    const l = window.__card.layout();
+    // A block's own ink: the commonest colour in the band above its first
+    // baseline that is NOT the box it sits on -- most of that band is box.
+    const box = hex(at(600, 200));
+    const inkOf = (name) => {
+      const b = l.blocks.find((x) => x.name === name);
+      const seen = new Map();
+      for (let y = Math.round(b.baselines[0] - b.size * 0.6);
+           y <= Math.round(b.baselines[0] - b.size * 0.2); y++) {
+        for (let x = 100; x < 900; x++) {
+          const c = hex(at(x, y));
+          if (c !== box) seen.set(c, (seen.get(c) || 0) + 1);
+        }
+      }
+      return [...seen.entries()].sort((a, b2) => b2[1] - a[1]).map((e) => e[0]);
+    };
+    const logo = new Map();
+    for (let y = 85; y < 145; y++) for (let x = 100; x < 405; x++) {
+      const c = hex(at(x, y)); logo.set(c, (logo.get(c) || 0) + 1);
+    }
+    return {
+      live: window.__card.getState().cbColour,
+      ground: hex(at(30, 1450)), box: hex(at(600, 200)), headbox: hex(at(600, 1370)),
+      eyebrow: inkOf('cbEyebrow'), title: inkOf('cbTitle'),
+      logo: [...logo.entries()].sort((a, b2) => b2[1] - a[1]).slice(0, 5).map((e) => e[0]),
+      active: [...document.querySelectorAll('#cbColourRow button.active')].map((b) => b.dataset.v),
+      geom: [l.coralRect.x, l.coralRect.w, Math.round(l.coralRect.y),
+             l.well.x, l.well.y, l.well.w, l.well.h,
+             l.headRect.x, Math.round(l.headRect.y)].join(),
+    };
+  }, key);
+
+  let geom0 = null;
+  for (const key of ['blue', 'yellow', 'coral']) {
+    const r = await readPreset(key);
+    const w = WANT[key];
+    ok(r.live === key && r.active.join() === key,
+       `choosing ${key} selects it and nothing else -> ${r.live}, active ${r.active.join()}`);
+    ok(r.ground === w.ground && r.box === w.box && r.headbox === '#ffffff',
+       `${key}: ground ${r.ground}, box ${r.box}, headline box ${r.headbox}`);
+    // The ink is the block's own, and NOT the box it sits on -- which is
+    // what catches a preset that changed the fill and forgot the type.
+    ok(r.eyebrow[0] === w.eyebrow && r.title[0] === w.title,
+       `${key}: eyebrow ${r.eyebrow[0]}, title ${r.title[0]}`);
+    // The lockup is artwork and cannot be recoloured in code, so there is a
+    // file per preset. On the two new ones it is ONE flat ink; on the first
+    // it is the original multi-colour mark.
+    const flat = key === 'blue'
+      ? r.logo.includes('#ffffff') && r.logo.includes('#ff7059') && r.logo.includes('#ffe477')
+      : r.logo[0] === (key === 'yellow' ? '#424ca7' : '#ffffff');
+    ok(flat, `${key}: its own lockup is drawn -> ${r.logo.join(' ')}`);
+    // NOT ONE EDGE MOVES. The ask was "just the colors that change".
+    if (geom0 === null) geom0 = r.geom;
+    ok(r.geom === geom0, `${key}: every edge is where it was -> ${r.geom}`);
+  }
+
+  // The preset is the CARD's, so it survives a round trip through state.
+  const trip = await page.evaluate(async () => {
+    const st = window.__card.getState();
+    const saved = st.cbColour;
+    document.querySelector('#cbColourRow button[data-v="blue"]').click();
+    await new Promise((x) => setTimeout(x, 250));
+    window.__card.setState(st);
+    await new Promise((x) => setTimeout(x, 350));
+    return { saved, back: window.__card.getState().cbColour,
+             pill: document.querySelector('#cbColourRow button.active').dataset.v,
+             // A record saved before the presets existed carries none.
+             legacy: (() => { const old = { ...st }; delete old.cbColour;
+                              window.__card.setState(old);
+                              return window.__card.getState().cbColour; })() };
+  });
+  ok(trip.back === trip.saved && trip.pill === trip.saved,
+     `the colour rides in the card's own state -> ${trip.saved} back as ${trip.back}, pill ${trip.pill}`);
+  ok(trip.legacy === 'blue',
+     `and a record from before the presets falls back to the one the card was drawn in -> ${trip.legacy}`);
+
+  // A SERIES IS ONE COLOUR: a new card opens in the live one, while every
+  // other field still starts from the template.
+  const carried = await page.evaluate(async () => {
+    document.querySelector('#cbColourRow button[data-v="coral"]').click();
+    await new Promise((x) => setTimeout(x, 250));
+    const fresh = window.__card.blankDoc('commercial');
+    return { colour: fresh.cbColour, photo: fresh.cbPhoto, name: fresh.filename };
+  });
+  ok(carried.colour === 'coral' && !carried.photo && carried.name === '',
+     `a new card opens in the colour you are working in -> ${carried.colour}, `
+     + `photo ${JSON.stringify(carried.photo)}`);
+
+  // THE EDITING CHROME FOLLOWS THE GROUND and still never reaches the file.
+  // White at 0.08 and 0.45 is invisible on the Yellow preset, so the empty
+  // well would read as nothing at all; memeBoxInk()'s answer is used, so a
+  // preset added later is covered without a list.
+  const wellChrome = await page.evaluate(async () => {
+    const out = {};
+    const px = () => {
+      const l = window.__card.layout();
+      const d = document.getElementById('canvas').getContext('2d')
+        .getImageData(0, 0, 1200, 1500).data;
+      // a point ON the dashed edge, a little in from the well's top-left
+      const i = ((l.well.y + 2) * 1200 + (l.well.x + 20)) * 4;
+      const g = ((l.well.y + 200) * 1200 + 30) * 4;        // the bare ground
+      return { edge: [d[i], d[i + 1], d[i + 2]], ground: [d[g], d[g + 1], d[g + 2]] };
+    };
+    for (const k of ['blue', 'yellow', 'coral']) {
+      document.querySelector(`#cbColourRow button[data-v="${k}"]`).click();
+      await new Promise((x) => setTimeout(x, 350));
+      const p2 = px();
+      out[k] = Math.max(...p2.edge.map((v, j) => Math.abs(v - p2.ground[j])));
+    }
+    return out;
+  });
+  ok(Object.values(wellChrome).every((v) => v > 24),
+     `the empty well is visible on every ground -> `
+     + Object.entries(wellChrome).map(([k, v]) => `${k} ${v}`).join(', '));
+
+  // The hover and focus RINGS are CSS and are white; on a light box they
+  // vanish, which is the meme caption's recorded bug. The two blocks on the
+  // coloured box take `.on-light` when the box is light, derived with the
+  // same memeBoxInk().
+  const rings = await page.evaluate(async () => {
+    const out = {};
+    for (const k of ['blue', 'yellow', 'coral']) {
+      document.querySelector(`#cbColourRow button[data-v="${k}"]`).click();
+      await new Promise((x) => setTimeout(x, 300));
+      out[k] = ['edCbEyebrow', 'edCbTitle', 'edCbHead']
+        .map((id) => document.getElementById(id).classList.contains('on-light'));
+    }
+    return out;
+  });
+  // Measured, white against each box: 2.72 on Blue's coral, 7.44 on
+  // Yellow's blue, 1.26 on Coral's yellow -- against charcoal's 4.14, 1.52
+  // and 8.92. So Yellow keeps the white set and the other two take the dark
+  // one. Blue's rings DO change, and that is a fix rather than drift: 2.72
+  // is under the 3:1 minimum for non-text contrast, so the default card's
+  // own rings were already too faint. None of this reaches a file.
+  ok(rings.blue.join() === 'true,true,true'
+     && rings.yellow.join() === 'false,false,true'
+     && rings.coral.join() === 'true,true,true',
+     `the rings take whichever set reads on the box -> `
+     + Object.entries(rings).map(([k, v]) => `${k} [${v.join(',')}]`).join(' '));
 
   /* ---- AND THE OTHER WORKSPACES CANNOT SEE IT ---- */
 

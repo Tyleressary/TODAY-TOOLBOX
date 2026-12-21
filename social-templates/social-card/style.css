@@ -395,6 +395,9 @@
    single column and lands UNDER Emphasis, where the pointer cannot reach
    it: measured, the Arrow checkbox was unclickable. */
 .card-tools .ctl-cb-show   { order: 8;  grid-column: span 12; }
+/* Colour starts the next row: Emphasis takes 7 of the 24 columns and Show
+   12, so only 5 are left beside them and three pills do not fit in that. */
+.card-tools .ctl-cb-colour { order: 9;  grid-column: 1 / span 12; }
 .card-tools .ctl-cb-photo  { order: 11; grid-column: 1 / -1; }
 
 /* The one line of instruction in the toolbox, and it earns its place: a

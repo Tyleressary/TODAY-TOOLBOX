@@ -60,6 +60,9 @@
       // or cropped in place, would not commit a provisional card and the
       // next selection would drop the lot.
       panel(st.cbPhoto),
+      // And its colour, or choosing a preset on a provisional card would
+      // not commit it and the next selection would throw the card away.
+      st.cbColour,
     ]);
   }
 

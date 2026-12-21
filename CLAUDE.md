@@ -2327,9 +2327,10 @@ so the whole team gets them, rather than in one person's browser.
   `#ff7059`, yellow `#ffe477` and cream `#fff4dd`. THE COLOURS ARE THE
   TEMPLATE'S AND NOT THE WRITER'S: a Background and a Headline box control
   shipped here and came out by request, because three approved combinations
-  are to arrive as presets instead. So the card draws `CB_BG` and `CB_WHITE`
-  outright, there is no per-card colour to keep in step, and `CB_CREAM` is
-  kept for the presets. The type's own colours were never offered: every
+  were to arrive as presets instead. THEY HAVE -- see the preset table
+  below. There is still no free colour on this card: the headline box is
+  `CB_WHITE` under every preset, the type's own colours were never offered,
+  and `CB_CREAM` is still unused, kept for a fourth. The type's own colours were never offered: every
   reference sets a white eyebrow over a yellow title on coral, and charcoal
   on the headline box.
 - Every number comes off the two supplied 1200x1500 examples, EX1 with an
@@ -2345,6 +2346,66 @@ so the whole team gets them, rather than in one person's browser.
   own 4.822, drawn 311 wide); the title's cap measures 58, which is 88px
   Black, and the eyebrow's ink 46, which is 50. Those are the brief's own
   sizes, confirmed rather than taken on trust.
+- THREE APPROVED COMBINATIONS, and they are the SAME FOUR SWATCHES
+  REARRANGED. Measured off the two supplied references -- scanning each for
+  runs of colour gives `#ffe577`, `#fe7058` and `#424ba6`, which are the
+  committed `#ffe477`, `#ff7059` and `#424ca7` after JPEG rounding -- and
+  their geometry is identical to the pixel: the coloured box runs y190..356
+  and the photograph starts at 278, exactly as the first reference does. So
+  a preset is five colours and a lockup, and NEVER a layout.
+
+  | preset | ground | box | eyebrow | title | lockup |
+  |---|---|---|---|---|---|
+  | **Blue** (the card as it was) | `#424ca7` | coral | white | yellow | the multi-colour mark |
+  | **Yellow** | `#ffe477` | blue | white | coral | solid blue |
+  | **Coral** | `#ff7059` | yellow | coral | blue | solid white |
+
+  The headline box is white with charcoal type under every one. `CB_PRESETS`
+  holds the records and `cbPreset()` is read by the five places a colour is
+  read -- the ground fill, the box fill, the two `inkHex` values and
+  `cbInks()` -- so there is no sixth place to keep in step. BLUE'S VALUES
+  ARE THE LITERALS THE FILE ALREADY HELD and Blue is the default, which is
+  what leaves `ef17d37029fa3c40` / `78b6084204a6116b` byte-identical.
+  They are a SELECTOR and never a picker: the free Background and Headline
+  box controls that shipped here came out by request, and these are what
+  replaced them. Named by the GROUND, which is what the thumbnail shows.
+- THE LOCKUP IS THE ONE PART THAT CANNOT BE RECOLOURED IN CODE, because it
+  is artwork -- so there is a FILE PER PRESET and `build-logo.py` writes all
+  three from `source/`. The references show it flat (entirely blue on the
+  yellow card, entirely white on the coral one) and the two files supplied
+  for them are exactly that, one ink each: `#424ca7` and `#ffffff`, printed
+  by the script so a resupplied asset can be rechecked. All three crop and
+  resize to **622x129**, the same box, so `CB_LOGO_W` and `CB_LOGO_X/Y` are
+  untouched. All three are fetched at boot -- swapping an `src` on a click
+  would leave the mark missing for a frame on the first use of each colour,
+  the same reason `logoImgs` holds both TODAY marks.
+- A SERIES IS ONE COLOUR, so `blankDoc()` carries `cbColour` over from the
+  live card. That is the ONE named exception to its rule of returning the
+  start-up snapshot, and it is named here rather than left to be found:
+  everything else about a new card still starts from the template.
+  `cbColour` rides in `getState()` like any other field and had to join
+  `signature()` in the workspace adapter, or choosing a preset on a
+  provisional card would not commit it. A record saved before the presets
+  existed carries none and falls back to Blue.
+- TWO PIECES OF EDITING CHROME FOLLOW THE GROUND, both DERIVED with
+  `memeBoxInk()` -- the existing "whichever of charcoal and white reads
+  better on the fill the canvas actually paints" -- so a preset added later
+  is answered without a list that can go stale. Neither reaches a file.
+  The EMPTY WELL is a wash and a dashed edge at 0.08 and 0.45 alpha, and in
+  white those are invisible on the Yellow preset: the well would read as
+  nothing at all rather than as a place a photograph goes.
+  The HOVER AND FOCUS RINGS are CSS and are the white set. Measured against
+  each box, white reads 2.72 on Blue's coral, 7.44 on Yellow's blue and 1.26
+  on Coral's yellow, against charcoal's 4.14, 1.52 and 8.92 -- so Yellow
+  keeps white and the other two take `.on-light`, the charcoal set
+  `#edCbHead` already carries on its white box. BLUE'S RINGS DO CHANGE, and
+  that is a fix rather than drift: 2.72 is under the 3:1 minimum for
+  non-text contrast, so the default card's own rings were already too faint.
+  The caret, the placeholder and the selection were already covered, by
+  `cbInks()`.
+- `setState()` NEVER CAUGHT THE COMMERCIAL PANEL UP, which the presets would
+  have inherited: its two checkboxes were left showing the PREVIOUS card's
+  `shown`. One `syncCbControls()` call beside the meme card's own.
 - THE COMPOSITION IS LAYERED OVER A FIXED PHOTOGRAPH, and the table is what
   says so: the picture's rect is IDENTICAL in both examples while the coral
   box is not, so the box hangs over the picture's top by 78px with an

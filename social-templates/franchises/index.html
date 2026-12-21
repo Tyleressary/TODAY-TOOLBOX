@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="../../assets/carousel.css?v=4">
   <!-- The workspace's own layout, SHARED with the Carousel Builder: this
        is the same application with a brand record on it, not a copy. -->
-  <link rel="stylesheet" href="../social-card/style.css?v=58">
+  <link rel="stylesheet" href="../social-card/style.css?v=59">
 </head>
 <body class="artkit">
   <!-- THE ARTKIT HEADER. One bar on every editing page: the lockup, a way
@@ -407,6 +407,22 @@
                box control were here and came out by request, until three
                approved combinations arrive as presets. -->
           <div class="tool-panel layout-panel" id="panelCommercial" data-style="commercial" hidden>
+            <!-- THREE APPROVED COMBINATIONS, so this is a selector and never
+                 a colour picker: the free Background and Headline box
+                 controls that shipped here came out by request, and these
+                 are what replaced them. Named by the GROUND, which is the
+                 thing that changes most and what the thumbnail shows.
+                 `--select` says which one you are on, per the design
+                 system's one rule for that. -->
+            <div class="control-group ctl-cb-colour">
+              <span class="control-label" id="cbColourLabel">Colour</span>
+              <div class="segmented" id="cbColourRow" role="group"
+                   aria-labelledby="cbColourLabel">
+                <button type="button" data-v="blue" class="active">Blue</button>
+                <button type="button" data-v="yellow">Yellow</button>
+                <button type="button" data-v="coral">Coral</button>
+              </div>
+            </div>
             <div class="control-group ctl-cb-show">
               <span class="control-label">Show</span>
               <div class="toggle-row">
@@ -480,9 +496,9 @@
   <!-- The brand record must load BEFORE the engine, which reads it at
        boot, exactly as the export dialog must sit above these tags. -->
   <script src="brand.js?v=1"></script>
-  <script src="../social-card/app.js?v=71"></script>
+  <script src="../social-card/app.js?v=72"></script>
   <script src="../../assets/carousel.js?v=4"></script>
-  <script src="../social-card/carousel.js?v=14"></script>
+  <script src="../social-card/carousel.js?v=15"></script>
 
 </body>
 </html>

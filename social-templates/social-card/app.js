@@ -951,15 +951,47 @@
   const CB_BG = '#424ca7';       // measured rgb(66,75,166) on both examples
   const CB_CORAL = '#ff7059';
   const CB_YELLOW = '#ffe477';
-  const CB_CREAM = '#fff4dd';  // the brief's fourth; the presets will use it
+  const CB_CREAM = '#fff4dd';  // the brief's fourth, kept for a fourth preset
   const CB_WHITE = '#ffffff';
-  // The three blocks and the ink the canvas fills each of them with: a white
-  // eyebrow and a yellow title on the coral box, charcoal on the white one.
-  // Read by syncInkVars() so the caret, the placeholder and the selection
-  // can never disagree with the type beside them.
-  const CB_INKS = { cbEyebrow: CB_WHITE, cbTitle: CB_YELLOW, cbHead: MEME_INK };
-  const CB_EDIT = Object.keys(CB_INKS)
-    .map((k) => ({ el: EDIT[k], hex: CB_INKS[k] }));
+
+  // THREE APPROVED COMBINATIONS AND NOTHING ELSE, which is what the colour
+  // controls that shipped here and came out were waiting for. Measured off
+  // the two supplied references, which are the SAME four swatches
+  // rearranged -- scanning them for runs of colour gives #ffe577, #fe7058
+  // and #424ba6, i.e. these constants after JPEG rounding -- and whose
+  // geometry is identical to the pixel: the coloured box runs y190..356 and
+  // the photograph starts at 278, exactly as the first reference does.
+  // So a preset is five colours and a lockup, and NOT a layout.
+  //
+  // Blue's values are the literals this file held before the presets
+  // existed, and Blue is the default, which is what leaves
+  // `ef17d37029fa3c40` / `78b6084204a6116b` byte-identical.
+  //
+  // The LOCKUP is the one part that cannot be recoloured in code, because
+  // it is artwork: the references show it flat, entirely blue on the yellow
+  // card and entirely white on the coral one, and the files supplied for
+  // them are exactly that. assets/franchises/build-logo.py writes all three
+  // from source/ at one size.
+  const CB_PRESETS = [
+    { key: 'blue', name: 'Blue', bg: CB_BG, box: CB_CORAL,
+      eyebrow: CB_WHITE, title: CB_YELLOW, logo: 'logo-commercial.png' },
+    { key: 'yellow', name: 'Yellow', bg: CB_YELLOW, box: CB_BG,
+      eyebrow: CB_WHITE, title: CB_CORAL, logo: 'logo-commercial-blue.png' },
+    { key: 'coral', name: 'Coral', bg: CB_CORAL, box: CB_YELLOW,
+      eyebrow: CB_CORAL, title: CB_BG, logo: 'logo-commercial-white.png' },
+  ];
+  let cbColour = CB_PRESETS[0].key;
+  function cbPreset() {
+    return CB_PRESETS.find((p) => p.key === cbColour) || CB_PRESETS[0];
+  }
+  // The three blocks and the ink the canvas fills each of them with. Two of
+  // them travel with the preset; the headline is charcoal on its white box
+  // under every one. Read by syncInkVars() so the caret, the placeholder
+  // and the selection can never disagree with the type beside them.
+  function cbInks() {
+    const p = cbPreset();
+    return { cbEyebrow: p.eyebrow, cbTitle: p.title, cbHead: MEME_INK };
+  }
 
   const shown = { eyebrow: true, dek: true, gradient: true,
                   quote: true, source: true, caption: true,
@@ -1036,12 +1068,23 @@
     img.src = `../../assets/${l.file}`;
     logoImgs[l.key] = img;
   });
-  // The COMMERCIAL BREAK lockup, pre-sized by assets/franchises/build-logo.py
-  // from the supplied artwork. It is this card's own mark and never the TODAY
-  // one, so it is loaded separately and drawn only by that layout.
-  const cbLogoImg = new Image();
-  cbLogoImg.onload = () => render();
-  cbLogoImg.src = '../../assets/franchises/logo-commercial.png?v=1';
+  // The COMMERCIAL BREAK lockups, pre-sized by
+  // assets/franchises/build-logo.py from the supplied artwork. They are this
+  // card's own mark and never the TODAY one, so they are loaded separately
+  // and drawn only by that layout.
+  // ONE PER PRESET, all three fetched at boot: the lockup is artwork and
+  // cannot be recoloured in code, and swapping an `src` on a click would
+  // leave the mark missing for a frame on the first use of each colour --
+  // the same reason `logoImgs` holds both TODAY marks rather than one.
+  // Measured, the three files are 24 to 41KB and all come out 622x129, so
+  // the card's own geometry is identical whichever one is drawn.
+  const cbLogoImgs = {};
+  CB_PRESETS.forEach((p) => {
+    const img = new Image();
+    img.onload = () => render();
+    img.src = `../../assets/franchises/${p.logo}?v=1`;
+    cbLogoImgs[p.key] = img;
+  });
 
   let logoKey = 'white';
   let logoImg = logoImgs.white;
@@ -4724,12 +4767,12 @@
     const blocks = [
       { name: 'cbEyebrow', el: EDIT.cbEyebrow,
         lines: eyeText.trim() ? eyeLines : [], baselines: eyeBaselines,
-        st: eyeSt, size: eyeSt.size, ink: 'body', inkHex: CB_WHITE,
+        st: eyeSt, size: eyeSt.size, ink: 'body', inkHex: cbPreset().eyebrow,
         visible: shown.cbEyebrow,
         flags: sliceFlags(eyeText, eyeFlags, eyeLines) },
       { name: 'cbTitle', el: EDIT.cbTitle, lines: titleText.trim() ? titleLines : [],
         baselines: titleBaselines, st: titleSt, size: titleSt.size,
-        ink: 'body', inkHex: CB_YELLOW, visible: true,
+        ink: 'body', inkHex: cbPreset().title, visible: true,
         flags: sliceFlags(titleText, titleFlags, titleLines) },
       { name: 'cbHead', el: EDIT.cbHead, lines: headText.trim() ? headLines : [],
         baselines: headBaselines, st: headSt, size: headSt.size,
@@ -5002,18 +5045,28 @@
       // hole in the card: the ground a shade down, with a dashed edge, which
       // is the Cover card's own answer for an empty tile. It is editing
       // chrome and never reaches an export -- see the guard below.
+      // IT FOLLOWS THE GROUND, derived rather than listed: white at these
+      // alphas is invisible on the Yellow preset, so the well would read as
+      // nothing at all rather than as a place a photograph goes.
+      // memeBoxInk() is the existing "whichever of charcoal and white reads
+      // better on the fill the canvas actually paints", so a preset added
+      // later is answered without touching this.
       if (!exporting) {
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+        const chrome = memeBoxInk(cbPreset().bg) === MEME_INK ? '54, 59, 67' : '255, 255, 255';
+        ctx.fillStyle = `rgba(${chrome}, 0.08)`;
         ctx.fillRect(l.well.x, l.well.y, l.well.w, l.well.h);
         ctx.save();
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+        ctx.strokeStyle = `rgba(${chrome}, 0.45)`;
         ctx.lineWidth = 3;
         ctx.setLineDash([14, 12]);
         ctx.strokeRect(l.well.x + 1.5, l.well.y + 1.5, l.well.w - 3, l.well.h - 3);
         ctx.restore();
       }
     }
-    ctx.fillStyle = CB_CORAL;
+    // The coloured box. Coral under the default preset, blue or yellow
+    // under the other two -- the fill is the only thing that changes, never
+    // the rect, which is why the identifier still says coral.
+    ctx.fillStyle = cbPreset().box;
     ctx.fillRect(l.coralRect.x, l.coralRect.y, l.coralRect.w, l.coralRect.h);
     ctx.fillStyle = CB_WHITE;
     ctx.fillRect(l.headRect.x, l.headRect.y, l.headRect.w, l.headRect.h);
@@ -5074,7 +5127,7 @@
     if (isCommercial()) {
       // The flat ground only. Everything else this card draws depends on
       // where the type landed, so it waits for the layout.
-      ctx.fillStyle = CB_BG;
+      ctx.fillStyle = cbPreset().bg;
       ctx.fillRect(0, 0, W, H);
     } else if (isMeme()) {
       drawMemePanels();
@@ -5156,9 +5209,10 @@
     if (isCommercial()) {
       // ITS OWN MARK, top-left on the card's margin, and painted LAST so a
       // box can never be drawn over it.
-      if (cbLogoImg.complete && cbLogoImg.naturalWidth) {
-        const h = Math.round(CB_LOGO_W * cbLogoImg.height / cbLogoImg.width);
-        ctx.drawImage(cbLogoImg, CB_LOGO_X, CB_LOGO_Y, CB_LOGO_W, h);
+      const mark = cbLogoImgs[cbPreset().key];
+      if (mark && mark.complete && mark.naturalWidth) {
+        const h = Math.round(CB_LOGO_W * mark.height / mark.width);
+        ctx.drawImage(mark, CB_LOGO_X, CB_LOGO_Y, CB_LOGO_W, h);
       }
     } else if (logoImg.complete && logoImg.naturalWidth) {
       // WHERE THE MARK IS PAINTED, which is not where the type was composed
@@ -5737,6 +5791,24 @@
     const ar = document.getElementById('cbArrowToggle');
     if (eb) eb.checked = shown.cbEyebrow;
     if (ar) ar.checked = shown.cbArrow;
+    const row = document.getElementById('cbColourRow');
+    if (row) {
+      row.querySelectorAll('button').forEach((b) => {
+        b.classList.toggle('active', b.dataset.v === cbColour);
+      });
+    }
+  }
+
+  // THREE APPROVED COMBINATIONS, so this is a selector and never a colour
+  // picker: the card draws whichever record was chosen and nothing else can
+  // be put on it. syncInkVars() is called for the caret, the placeholder
+  // and the rings, which travel with the preset as the type does.
+  function setCbColour(key) {
+    if (!CB_PRESETS.some((x) => x.key === key) || key === cbColour) return;
+    cbColour = key;
+    syncCbControls();
+    syncInkVars();
+    render();
   }
 
   (() => {
@@ -5789,6 +5861,13 @@
       shown.cbArrow = ar.checked;
       render();
     });
+    const row = document.getElementById('cbColourRow');
+    if (row) {
+      row.addEventListener('click', (e) => {
+        const b = e.target.closest('button');
+        if (b) setCbColour(b.dataset.v);
+      });
+    }
     syncCbControls();
   })();
 
@@ -6411,10 +6490,24 @@
     // where they were typing or what they had selected. Each block takes
     // the colour the canvas ACTUALLY fills, read off the layout's own
     // `inkHex` so there is one source rather than a second list.
-    CB_EDIT.forEach(({ el, hex }) => {
+    // AND THE RINGS FOLLOW THE BOX. `--card-ink` covers the caret, the
+    // placeholder and the selection; the hover and focus rings come from
+    // CSS and are the white ones, which vanish on the Coral preset's YELLOW
+    // box. `.on-light` is the charcoal set `#edCbHead` already carries on
+    // its white box, and which of the two a block takes is DERIVED with
+    // memeBoxInk() -- the same "whichever reads better on the fill the
+    // canvas actually paints" the meme caption uses -- so no list of
+    // presets can go stale here.
+    const inks = cbInks();
+    const onLight = memeBoxInk(cbPreset().box) === MEME_INK;
+    Object.keys(inks).forEach((k) => {
+      const el = EDIT[k];
       if (!el) return;
-      el.style.setProperty('--card-ink', hex);
-      el.style.setProperty('--card-ink-dim', dim(hex));
+      el.style.setProperty('--card-ink', inks[k]);
+      el.style.setProperty('--card-ink-dim', dim(inks[k]));
+      // The headline's own box is white under every preset, so it keeps the
+      // class it was given and only the two blocks on the coloured box move.
+      if (k !== 'cbHead') el.classList.toggle('on-light', onLight);
     });
   }
 
@@ -7443,6 +7536,12 @@
       memeLayout: 'single', memePristine: true,
       memePanels: [null, null, null, null],
       memeCaps: memeDefaultCaps('single'),
+      // THE ONE FIELD CARRIED OVER FROM THE LIVE CARD, and the exception is
+      // named rather than left to be discovered: a Commercial Break series
+      // is one colour, so a new card opens in whichever the writer is
+      // working in. Everything else about it still starts from the
+      // template, which is what the snapshot above is for.
+      cbColour,
     };
     if (kind === 'meme') {
       // The references' own copy, which is what a new Meme card starts from.
@@ -7555,6 +7654,7 @@
       // it leaks from one card to the next -- the rule this engine has
       // already been caught by twice.
       cbPhoto: panelState(cbPhoto),
+      cbColour,
       filename: filenameInput.value,
     };
   }
@@ -7575,6 +7675,11 @@
     EDIT.cbTitle.innerHTML = st.text.cbTitle || '';
     EDIT.cbHead.innerHTML = st.text.cbHead || '';
     cbPhoto = st.cbPhoto ? { ...st.cbPhoto } : null;
+    // Validated against the list rather than trusted: a record saved before
+    // the presets existed carries none, and falls back to the one the card
+    // was always drawn in.
+    cbColour = CB_PRESETS.some((x) => x.key === st.cbColour)
+      ? st.cbColour : CB_PRESETS[0].key;
     // Whatever was stored, only emphasis and paragraphs come back out of it.
     Object.values(EDIT).forEach((el) => { if (el) sanitiseRich(el); });
     headPristine = !!st.headPristine;
@@ -7675,6 +7780,11 @@
     buildUploadSlot();
     buildBubbleControls();
     syncMemeControls();
+    // The Commercial Break panel, which setState() never caught up with:
+    // its two checkboxes were left showing the PREVIOUS card's `shown` and
+    // the colour pills would have gone the same way. One call, beside the
+    // meme card's own.
+    syncCbControls();
     syncGradientEnabled();
     render();
   }
