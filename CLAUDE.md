@@ -2365,7 +2365,7 @@ so the whole team gets them, rather than in one person's browser.
   read -- the ground fill, the box fill, the two `inkHex` values and
   `cbInks()` -- so there is no sixth place to keep in step. BLUE'S VALUES
   ARE THE LITERALS THE FILE ALREADY HELD and Blue is the default, which is
-  what leaves `ef17d37029fa3c40` / `78b6084204a6116b` byte-identical.
+  what left the default card byte-identical when they arrived.
   They are a SELECTOR and never a picker: the free Background and Headline
   box controls that shipped here came out by request, and these are what
   replaced them. Named by the GROUND, which is what the thumbnail shows.
@@ -2524,13 +2524,16 @@ so the whole team gets them, rather than in one person's browser.
   show every single day" to 86), and copy that fits at no size keeps 88 and
   warns.
   THE DEFAULT CARD IS 0.96 AT 88 and keeps the reference's own three lines.
-  Its canvas hashes `ef17d37029fa3c40` and its export `78b6084204a6116b`,
-  RE-RECORDED TWICE and both times deliberately: once when the boxes were
-  fitted -- the reference copy's headline box came to 901 against the fixed
-  908 it had been drawn at -- and again when the type was aligned by its
-  ink, which moves each line by its own first glyph's bearing.
-  `62de9472d21943e4` / `d8cabae38f37a502` were the fixed-width pair and
-  `fdfdd09a7aca083e` / `d78d2ab596d9bf73` the pen-aligned one.
+  Its canvas hashes `7f75c34a58f92c43` and its export `491847ed0895f064`,
+  RE-RECORDED THREE TIMES and every one of them deliberate: when the boxes
+  were fitted -- the reference copy's headline box came to 901 against the
+  fixed 908 it had been drawn at; when the type was aligned by its ink,
+  which moves each line by its own first glyph's bearing; and when the
+  template's leftover test copy was replaced with the brief's own
+  descriptive strings, which is what this pair is.
+  `62de9472d21943e4` / `d8cabae38f37a502` were the fixed-width pair,
+  `fdfdd09a7aca083e` / `d78d2ab596d9bf73` the pen-aligned one and
+  `ef17d37029fa3c40` / `78b6084204a6116b` the one before the copy changed.
   It costs 0.2 to 1.3ms a layout against a ~37ms keystroke budget, and the
   caret still lands on each line's first character -- hit-tested, because
   the overlay is given the canvas's own breaks. The hard floor below left
@@ -2596,6 +2599,83 @@ so the whole team gets them, rather than in one person's browser.
   three. There is no reference for a tighter limit on the coral box and
   inventing one would refuse copy the design allows, so the structural
   collision is the limit, the same shape as the text card's `logoGuard()`.
+- THE TEMPLATE'S COPY IS THE BRIEF'S, verbatim: `Eyebrow text goes here`,
+  `First and Last Name`, `Your headline goes here and can extend up to four
+  lines`. What it replaced was leftover test copy -- a misspelled name and a
+  run of TKs -- which is why `ef17d37029fa3c40` / `78b6084204a6116b` were
+  RE-RECORDED a third time. The DESIGN did not move with them, and the suite
+  is what says so: it now LOADS the examples' own copy before asserting the
+  examples' own numbers (the three lines at 88, the coral box's 860) rather
+  than assuming the template still carries them.
+- ENTER IS A MANUAL LINE BREAK, and the whole of it is one attribute plus
+  one line. The three blocks declare `data-breaks`, and `inlineParas()`
+  keeps the newline instead of its `replace(/\n/g, ' ')` -- with no
+  attribute every other block evaluates the expression it always did.
+  EVERYTHING ELSE IS THE TODAY CARDS' OWN MACHINERY, which is what the
+  brief asked for: `insertBreak()` already writes a literal `\n` TEXT NODE
+  (not `execCommand`, which writes two at a paragraph's end), and
+  `sanitiseRich()` skips text nodes outright, so the character survives
+  every keystroke.
+  NO "CLEAN TEXT" MODEL IS NEEDED HERE, and the reason is worth keeping:
+  `syncEditableBreaks()` is a LENGTH-PRESERVING whitespace swap, rewriting
+  only where the overlay and the canvas differ by space-against-newline at
+  the same index. Once the canvas also breaks at the writer's newline that
+  index MATCHES and is left alone. The Food engine needs its `clean` string
+  only because its `plaintext-only` overlay cannot hold a newline at all.
+  `cbBalanceHard()` / `cbWrapHard()` split on the break FIRST and wrap each
+  piece on its own, which is `wrapBalanced()`'s shape in the Food engine's
+  `card-core.js` ported with its reasoning: a hard break is never moved, and
+  splitting first is also what keeps the newline out of `breakOps()`, whose
+  `/\s/` matches it and would otherwise treat the writer's break as an
+  ordinary opportunity. The arrow's shortened measure belongs to the LAST
+  line of the LAST piece and nowhere else.
+- ENTER ABSORBS THE SPACE AND BACKSPACE PUTS IT BACK, so the two are exact
+  inverses -- the Food card's rule, for its measured reason: the white box
+  is sized to the line's ADVANCE, so a trailing space would draw a box wider
+  than the ink in it. Without the second half, deleting a break ran the two
+  words together (`goeshere`), because in this engine the overlay IS the
+  model and the newline is the only character between them; ONE rule covers
+  the writer's own break and one the canvas chose, which is what makes them
+  inverses. `eatSpaceBack()` is the primitive both use.
+  The guard in front of Enter is the text card's: nothing to break at the
+  start of the block or beside a break already there, which keeps an empty
+  line off the card however hard the key is hit.
+  ONE TRAILING BREAK IS DROPPED by the layout, because under `pre-wrap` a
+  break at the very END of a block renders no line at all -- measured in
+  this repository already, `"a\n"` is one line box and `"a\n\n"` is two,
+  and `insertBreak()` writes the second deliberately so the caret has a line
+  to sit on. The overlay is therefore a character longer than the lines, so
+  the blocks hand `syncEditableBreaks()` a `want` string with the break put
+  back; without it the length test would refuse every rewrap from then on
+  and the caret would drift.
+  Measured after: the caret lands on each line's first character across a
+  manual break (`0/0 19/19 24/24 39/39`), and the break survives the next
+  edit rather than being rebalanced away.
+- THE NAME SHRINKS BEFORE IT WRAPS, on the HEADLINE'S OWN bounded ladder --
+  88 down to 78, ten points, the approved limit -- taking the largest size
+  that sets it on ONE line. Measured: `Savannah Guthrie Jr` advances 811
+  against the 805 measure at 88 and 793 at 86, so it steps once;
+  `Christopher Montgomery` is 881 even at 78, so it keeps 88 and wraps,
+  which is what the brief asks for. The name can never be set smaller than
+  the headline's own floor, so the hierarchy holds, and the coral box stays
+  near the depth the references measure for an ordinary name.
+- THE CARD WAS NEVER PROOFREAD, and that is not a small omission:
+  `headlineCard()` was `!isQuote() && !isText() && !isMeme()`, which a
+  commercial card answers TRUE, so the proofreader attached to the HIDDEN
+  TODAY eyebrow, headline and dek and never once to the three blocks on
+  screen. `&& !isCommercial()` is the same fix the meme card already made.
+  All three join the list as DISPLAY copy -- an eyebrow in title case, a
+  name that is two proper nouns and a headline that is a question fragment
+  would all be nagged at by the sentence-level rules.
+- WHAT WAS ALREADY TRUE and was NOT rebuilt, because the brief asked for the
+  TODAY functionality rather than a second copy of it: the face's own
+  kerning, `tracking: 0` and a null `wordSpace` (the TODAY headline's 0.21em
+  word space is THAT card's design and must not be copied here), the
+  balanced breaks, the bounded ladder, the box fitting and its equal
+  padding, the hard floor and its warning, and the smart-punctuation pass on
+  blur. WIDOWS likewise: `cbEven()` already drives them out, measured over
+  the ten-headline corpus and the brief's own one-to-four-line set, so no
+  second mechanism was invented.
 - THE PICTURE IS CROPPED IN PLACE and the frame never moves: a drag on the
   canvas inside it pans the photograph, the slider zooms, and Reset is the
   undo for both. Nothing new does that work -- `panBy()` is the meme panel's

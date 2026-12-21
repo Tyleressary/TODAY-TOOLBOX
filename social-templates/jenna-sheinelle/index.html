@@ -132,15 +132,15 @@
                block because the engine binds IDS and never a layout -- which
                workspace can START a commercial card is its carousel's
                business, and the Carousel Builder does not list it. -->
-          <div class="edit-text" id="edCbEyebrow" contenteditable="true" data-rich="1"
+          <div class="edit-text" id="edCbEyebrow" contenteditable="true" data-rich="1" data-breaks="1"
                role="textbox" aria-label="Commercial Break eyebrow"
-               data-placeholder="Eyebrow" hidden>Our 1 Question for</div>
-          <div class="edit-text" id="edCbTitle" contenteditable="true" data-rich="1"
+               data-placeholder="Eyebrow" hidden>Eyebrow text goes here</div>
+          <div class="edit-text" id="edCbTitle" contenteditable="true" data-rich="1" data-breaks="1"
                role="textbox" aria-label="Commercial Break title"
-               data-placeholder="Click to add a title" hidden>DAISY EDGAR JONES</div>
-          <div class="edit-text on-light" id="edCbHead" contenteditable="true" data-rich="1"
+               data-placeholder="Click to add a name" hidden>First and Last Name</div>
+          <div class="edit-text on-light" id="edCbHead" contenteditable="true" data-rich="1" data-breaks="1"
                role="textbox" aria-label="Commercial Break headline"
-               data-placeholder="Click to add a headline" hidden>Which Sarah J. Mass Character would you play? TKTKTKTKTK</div>
+               data-placeholder="Click to add a headline" hidden>Your headline goes here and can extend up to four lines</div>
         </div>
         <!-- Bubble chrome and hit targets. Deliberately an SVG over the canvas
              rather than canvas drawing: selection rings and guides can then
@@ -506,7 +506,7 @@
   <!-- The brand record must load BEFORE the engine, which reads it at
        boot, exactly as the export dialog must sit above these tags. -->
   <script src="brand.js?v=2"></script>
-  <script src="../social-card/app.js?v=72"></script>
+  <script src="../social-card/app.js?v=73"></script>
   <script src="../../assets/carousel.js?v=4"></script>
   <script src="../social-card/carousel.js?v=15"></script>
 

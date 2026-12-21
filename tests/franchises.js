@@ -105,8 +105,26 @@ const near = (a, b, tol) => a.every((v, i) => Math.abs(v - b[i]) <= tol);
   const l1 = await layout();
   ok(near(await px(20, 20), BLUE, 3) && near(await px(1180, 1480), BLUE, 3),
      `the ground is the brand blue, corner to corner -> rgb(${(await px(20, 20)).join(',')})`);
-  ok(l1.coral.x === 65 && l1.coral.w === 860 && l1.coral.y === 190,
+  // Its ANCHOR is the examples'; its WIDTH follows the longest line it
+  // holds, so 860 belongs to the reference's own copy and is asserted in
+  // the reference section below rather than against whatever the template
+  // happens to say.
+  ok(l1.coral.x === 65 && l1.coral.y === 190 && l1.coral.w <= 860,
      `the coral box is where the examples put it -> x${l1.coral.x} w${l1.coral.w} y${l1.coral.y}`);
+
+  // THE TEMPLATE'S OWN COPY, which was leftover test copy -- a misspelled
+  // name and a run of TKs -- until the brief replaced it with the three
+  // descriptive strings below, verbatim.
+  const template = await page.evaluate(() => {
+    const t = window.__card.blankDoc('commercial').text;
+    return { eyebrow: t.cbEyebrow, title: t.cbTitle, head: t.cbHead };
+  });
+  ok(template.eyebrow === 'Eyebrow text goes here'
+     && template.title === 'First and Last Name'
+     && template.head === 'Your headline goes here and can extend up to four lines',
+     `a new card starts from the brief's own copy -> ${JSON.stringify(template)}`);
+  ok(!/TK{2,}/.test(Object.values(template).join(' ')),
+     'and carries no leftover testing copy');
   // 860 is its CEILING, and the reference's own title reaches it. A shorter
   // title gets a narrower box, by the same rule the headline box follows.
   const shortTitle = await page.evaluate(async () => {
@@ -159,17 +177,39 @@ const near = (a, b, tol) => a.every((v, i) => Math.abs(v - b[i]) <= tol);
                                 (c) => c.charCodeAt(0));
     return { canvas: await h(px), file: await h(bin) };
   });
-  // Re-recorded twice, both times deliberately: once when both boxes were
-  // made to fit their own longest line (the reference copy's headline box
-  // came to 901 against the fixed 908 it had been drawn at), and again when
-  // the type was aligned by its INK rather than its pen, which moves each
-  // line by its own first glyph's bearing, 0 to 6px. `62de9472d21943e4` /
-  // `d8cabae38f37a502` were the fixed-width pair and `fdfdd09a7aca083e` /
-  // `d78d2ab596d9bf73` the pen-aligned one.
-  ok(hashes.canvas === 'ef17d37029fa3c40',
+  // Re-recorded three times, every one of them deliberate: when both boxes
+  // were made to fit their own longest line (the reference copy's headline
+  // box came to 901 against the fixed 908 it had been drawn at); when the
+  // type was aligned by its INK rather than its pen, which moves each line
+  // by its own first glyph's bearing, 0 to 6px; and when the template's
+  // leftover test copy was replaced with the brief's own descriptive
+  // strings, which is what this pair is. `62de9472d21943e4` /
+  // `d8cabae38f37a502` were the fixed-width pair, `fdfdd09a7aca083e` /
+  // `d78d2ab596d9bf73` the pen-aligned one and `ef17d37029fa3c40` /
+  // `78b6084204a6116b` the one before the copy changed. The DESIGN did not
+  // move: the reference card above still sets the example's own three
+  // lines at 88 in the example's own 860 box.
+  ok(hashes.canvas === '7f75c34a58f92c43',
      `the default card's canvas pixels -> ${hashes.canvas}`);
-  ok(hashes.file === '78b6084204a6116b',
+  ok(hashes.file === '491847ed0895f064',
      `and its exported bytes -> ${hashes.file}`);
+  /* ---- THE REFERENCE CARD, SET FROM THE REFERENCE'S OWN COPY ---- */
+
+  // The examples' numbers belong to the examples' copy, so it is LOADED
+  // here rather than assumed to be the template's. (The TK run is the
+  // example's own; it is what makes that headline three lines at 88, and
+  // it is no longer what a new card starts from.)
+  const REF_COPY = { cbEyebrow: 'Our 1 Question for', cbTitle: 'DAISY EDGAR JONES',
+                     cbHead: 'Which Sarah J. Mass Character would you play? TKTKTKTKTK' };
+  const setCopy = async (text) => page.evaluate(async (t) => {
+    const st = window.__card.getState();
+    st.text = { ...st.text, ...t };
+    window.__card.setState(st);
+    await new Promise((r) => setTimeout(r, 400));
+  }, text);
+  await setCopy(REF_COPY);
+
+  const refCard = await layout();
   const refHead = await page.evaluate(() => {
     const b = window.__card.layout().blocks.find((x) => x.name === 'cbHead');
     return { size: b.size, lines: b.lines };
@@ -179,10 +219,12 @@ const near = (a, b, tol) => a.every((v, i) => Math.abs(v - b[i]) <= tol);
         === 'Which Sarah J. Mass | Character would you | play? TKTKTKTKTK',
      `set at the brief's 88px in the reference's own three lines -> ${refHead.size}px, `
      + `${refHead.lines.join(' / ')}`);
+  ok(refCard.coral.w === 860,
+     `and the reference's title fills the coral box's own 860 -> ${refCard.coral.w}`);
 
   /* ---- THE EYEBROW IS OPTIONAL, AND THE BOX FOLLOWS IT ---- */
 
-  const withEye = l1.coral.h;
+  const withEye = refCard.coral.h;
   await page.click('#cbEyebrowToggle');
   await page.waitForTimeout(400);
   const l2 = await layout();
@@ -701,6 +743,214 @@ const near = (a, b, tol) => a.every((v, i) => Math.abs(v - b[i]) <= tol);
      && /Shorten headline/.test(loaded.note),
      `a card LOADED past the limit keeps every character, clips to `
      + `${loaded.lines} lines and warns -> "${loaded.note}"`);
+
+  /* ---- ENTER IS A MANUAL LINE BREAK ---- */
+
+  // The three blocks declare `data-breaks`, which is the one line in
+  // inlineParas() that stops a newline becoming a space. Everything else is
+  // the TODAY cards' own machinery: insertBreak() writes a literal \n text
+  // node, sanitiseRich() skips text nodes so it survives every keystroke,
+  // and syncEditableBreaks() is a LENGTH-PRESERVING whitespace swap, so
+  // once the canvas also breaks at that index it is left alone -- which is
+  // why no separate "clean text" model is needed here.
+  const setHead = (t) => page.evaluate(async (x) => {
+    const st = window.__card.getState();
+    st.text = { ...st.text, cbHead: x };
+    window.__card.setState(st);
+    await new Promise((r) => setTimeout(r, 380));
+  }, t);
+  const enterBefore = (word) => page.evaluate(async (w) => {
+    const el = document.getElementById('edCbHead');
+    el.focus();
+    const at = el.textContent.indexOf(w);
+    const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    let n, seen = 0, node = null, off = 0;
+    while ((n = walk.nextNode())) {
+      if (seen + n.data.length >= at) { node = n; off = at - seen; break; }
+      seen += n.data.length;
+    }
+    const r = document.createRange(); r.setStart(node, off); r.collapse(true);
+    const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+    el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    await new Promise((x2) => setTimeout(x2, 420));
+    const l = window.__card.layout();
+    return { lines: l.blocks.find((b) => b.name === 'cbHead').lines,
+             text: el.textContent };
+  }, word);
+
+  await setHead('Your headline goes here and can extend up to four lines');
+  const broke = await enterBefore('and can');
+  ok(broke.lines.join(' | ') === 'Your headline goes | here | and can extend | up to four lines',
+     `Enter puts the word that follows the caret on the next line -> `
+     + broke.lines.join(' / '));
+  // ENTER ABSORBS THE SPACE IT STANDS IN FOR, which is the Food engine's own
+  // rule and here is the same measured reason: the white box is sized to the
+  // line's ADVANCE, so a trailing space would draw a box wider than its ink.
+  ok(!/ \n/.test(broke.text) && broke.lines[1] === 'here',
+     `and absorbs the space it stands in for -> ${JSON.stringify(broke.lines[1])}`);
+
+  // THE BREAK SURVIVES. The balancer splits on it before it wraps anything,
+  // so it is never moved back -- the brief's "if the user deliberately
+  // places a word on its own line, do not automatically move it back".
+  const heldBreak = await page.evaluate(async () => {
+    const el = document.getElementById('edCbHead');
+    el.focus();
+    const r = document.createRange(); r.selectNodeContents(el); r.collapse(false);
+    const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+    document.execCommand('insertText', false, ' now');
+    await new Promise((x) => setTimeout(x, 420));
+    return window.__card.layout().blocks.find((b) => b.name === 'cbHead').lines;
+  });
+  ok(heldBreak[1] === 'here' && heldBreak.length === 4,
+     `and survives the next edit rather than being rebalanced away -> `
+     + heldBreak.join(' / '));
+
+  // AND BACKSPACE PUTS THE SPACE BACK, so the two are exact inverses and
+  // deleting a break never runs the words together.
+  const rejoined = await page.evaluate(async () => {
+    const el = document.getElementById('edCbHead');
+    el.focus();
+    const at = el.textContent.indexOf('\n') + 1;
+    const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    let n, seen = 0, node = null, off = 0;
+    while ((n = walk.nextNode())) {
+      if (seen + n.data.length >= at) { node = n; off = at - seen; break; }
+      seen += n.data.length;
+    }
+    const r = document.createRange(); r.setStart(node, off); r.collapse(true);
+    const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+    el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true, cancelable: true }));
+    await new Promise((x) => setTimeout(x, 420));
+    return el.textContent;
+  });
+  ok(/goes here/.test(rejoined),
+     `deleting a break rejoins the words with their space -> `
+     + `${JSON.stringify(rejoined.slice(0, 30))}`);
+
+  // THE CARET STAYS ON THE GLYPHS ACROSS A MANUAL BREAK, which is the
+  // invariant every wrapping change in this repository answers.
+  await setHead('Your headline goes here and can extend up to four lines');
+  await enterBefore('and can');
+  const brokeCaret = await page.evaluate(() => {
+    const el = document.getElementById('edCbHead');
+    const l = window.__card.layout();
+    const b = l.blocks.find((x) => x.name === 'cbHead');
+    const cv = document.getElementById('canvas').getBoundingClientRect();
+    const sx = cv.width / 1200, sy = cv.height / 1500;
+    const text = el.textContent;
+    const out = [];
+    let idx = 0;
+    b.lines.forEach((ln, i) => {
+      const want = text.indexOf(ln, idx);
+      idx = want + ln.length;
+      const rg = document.caretRangeFromPoint(cv.left + (b.st.boxLeft + 6) * sx,
+                                              cv.top + (b.baselines[i] - b.size * 0.3) * sy);
+      if (!rg) { out.push({ want, got: -1 }); return; }
+      const probe = document.createRange();
+      probe.selectNodeContents(el); probe.setEnd(rg.startContainer, rg.startOffset);
+      out.push({ want, got: probe.toString().length });
+    });
+    return out;
+  });
+  ok(brokeCaret.every((c) => Math.abs(c.got - c.want) <= 1),
+     `and the caret lands on each line's first character -> `
+     + brokeCaret.map((c) => `${c.got}/${c.want}`).join(' '));
+
+  /* ---- THE NAME SHRINKS BEFORE IT WRAPS ---- */
+
+  // The headline's own bounded ladder, 88 down to 78 -- ten points, the
+  // approved limit -- for the largest size that sets the name on ONE line.
+  // Measured: "Savannah Guthrie Jr" advances 811 against the 805 measure at
+  // 88 and 793 at 86, so it steps once; "Christopher Montgomery" is 881
+  // even at 78, so it keeps 88 and wraps, which is what the brief asks for.
+  const nameAt = (n) => page.evaluate(async (x) => {
+    const st = window.__card.getState();
+    st.text = { ...st.text, cbTitle: x };
+    window.__card.setState(st);
+    await new Promise((r) => setTimeout(r, 340));
+    const b = window.__card.layout().blocks.find((y) => y.name === 'cbTitle');
+    return { size: b.size, lines: b.lines.length };
+  }, n);
+  const shortName = await nameAt('First and Last Name');
+  ok(shortName.size === 88 && shortName.lines === 1,
+     `an ordinary name keeps the reference's 88 on one line -> ${shortName.size}px`);
+  const stepped = await nameAt('Savannah Guthrie Jr');
+  ok(stepped.size < 88 && stepped.size >= 78 && stepped.lines === 1,
+     `one that overruns steps down inside the ten points -> ${stepped.size}px, `
+     + `${stepped.lines} line`);
+  const wrapped = await nameAt('Christopher Montgomery');
+  ok(wrapped.size === 88 && wrapped.lines === 2,
+     `and one no size can hold keeps 88 and wraps -> ${wrapped.size}px, `
+     + `${wrapped.lines} lines`);
+  await nameAt('First and Last Name');
+  await setHead('Your headline goes here and can extend up to four lines');
+
+  /* ---- THE CARD IS PROOFREAD, AND THE HIDDEN TODAY BLOCKS ARE NOT ---- */
+
+  // `headlineCard()` answered TRUE on a commercial card, so the proofreader
+  // attached to the hidden TODAY eyebrow, headline and dek and never once
+  // to the three blocks on screen -- the fault the meme card already fixed.
+  // Asserted by BEHAVIOUR rather than by a field list: a misspelling typed
+  // into the headline has to come back tagged with that block's own name.
+  // The dictionary is fetched on the first focus of a field, never at page
+  // load, so the block is focused and the check waits for it.
+  const proof = await page.evaluate(async () => {
+    const el = document.getElementById('edCbHead');
+    el.focus();
+    el.innerHTML = 'Teh hardest scene to shoot';
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    for (let i = 0; i < 40; i++) {
+      await new Promise((r) => setTimeout(r, 250));
+      const all = window.proofreadUI.issues();
+      if (all.length) return all.map((x) => `${x.field}:${x.text}`);
+    }
+    return [];
+  });
+  ok(proof.some((x) => x.startsWith('cbHead:')),
+     `the headline on screen is proofread -> ${proof.join(', ') || 'nothing found'}`);
+  ok(!proof.some((x) => /^(eyebrow|headline|dek):/.test(x)),
+     `and the hidden TODAY blocks are not -> ${proof.join(', ')}`);
+  await setHead('Your headline goes here and can extend up to four lines');
+
+  /* ---- AND THE EXPORT IS THE PREVIEW ---- */
+
+  const same = await page.evaluate(async () => {
+    const url = window.__card.exportURL();
+    const img = new Image();
+    await new Promise((r) => { img.onload = r; img.src = url; });
+    const c = document.createElement('canvas');
+    c.width = 1200; c.height = 1500;
+    c.getContext('2d').drawImage(img, 0, 0);
+    const count = (buf) => { let n = 0;
+      for (let y = 1050; y < 1380; y += 3) for (let x = 262; x < 1168; x += 3) {
+        const i = (y * 1200 + x) * 4;
+        if (buf[i] > 240 && buf[i + 1] > 240 && buf[i + 2] > 240) n++;
+      } return n; };
+    return { file: count(c.getContext('2d').getImageData(0, 0, 1200, 1500).data),
+             live: count(document.getElementById('canvas').getContext('2d')
+               .getImageData(0, 0, 1200, 1500).data) };
+  });
+  ok(Math.abs(same.live - same.file) <= 40,
+     `the white headline box is the same in the file as on screen -> `
+     + `${same.live} against ${same.file}`);
+
+  // THE GRID CUT LINE. A 4:5 card is drawn at 3:4 in the profile grid, so
+  // 37.5px comes off each side: measured, the headline box's own right edge
+  // at 1169 is 6.5 past it, but its TYPE pens at 301 and ends 40 inside the
+  // box, so no letter is ever cut. Asserted rather than assumed.
+  const grid = await page.evaluate(() => {
+    const l = window.__card.layout();
+    const b = l.blocks.find((x) => x.name === 'cbHead');
+    const cut = window.SafeAreas
+      ? window.SafeAreas.visible('ig-grid', 1200, 1500)
+      : { x0: 37.5, x1: 1162.5 };
+    const widest = Math.max(...b.lines.map((ln) =>
+      window.__card.meme.measure(ln, b.st, b.size)));
+    return { cut, inkRight: b.st.boxLeft + widest, boxRight: l.headRect.x + l.headRect.w };
+  });
+  ok(grid.inkRight <= grid.cut.x1,
+     `no headline letter is cut by the Instagram grid -> type ends at `
+     + `${Math.round(grid.inkRight)}, the cut line is ${grid.cut.x1}`);
 
   /* ---- AND THE COLOURS ARE THE TEMPLATE'S: THREE PRESETS, NOT A PICKER ---- */
 

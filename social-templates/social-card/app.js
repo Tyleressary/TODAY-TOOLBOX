@@ -1390,9 +1390,14 @@
   // Swapping a space for a newline keeps the text the same length, so the
   // caret offset is unaffected -- and readEditable collapses whitespace, so
   // the user's text is unchanged.
-  function syncEditableBreaks(el, lines) {
+  function syncEditableBreaks(el, lines, want) {
     if (!lines.length) return;
-    const wanted = lines.join('\n');
+    // `want` is handed over where the lines alone are not the whole string:
+    // a block that takes the writer's own breaks can end with one, which
+    // CSS renders as no line at all and the canvas therefore drops -- so
+    // the lines are a character short of the overlay, and without this the
+    // length test below would refuse every rewrap from then on.
+    const wanted = want == null ? lines.join('\n') : want;
     const cur = el.textContent;
     if (cur === wanted) return;
     // Swap whitespace for whitespace at the same positions, and nothing else.
@@ -1437,7 +1442,12 @@
     if (!sel || !sel.rangeCount || !el.contains(sel.anchorNode)) return null;
     const r = sel.getRangeAt(0);
     if (!r.collapsed) return null;
-    const para = topLevel(el, r.startContainer, r.startOffset);
+    // A block with no paragraphs has no `para` to measure within -- and
+    // with emphasis in it the caret's own top-level node is only part of
+    // the line, so measuring there would report '' in front of a <b> and
+    // refuse a break the writer can see room for. The BLOCK is the scope.
+    const para = (el.dataset && el.dataset.paras)
+      ? topLevel(el, r.startContainer, r.startOffset) : el;
     if (!para) return null;
     const probe = document.createRange();
     probe.selectNodeContents(para);
@@ -1483,7 +1493,11 @@
     const node = document.createTextNode('\n');
     r.insertNode(node);
     const rest = document.createRange();
-    rest.selectNodeContents(para);
+    // The same scope question. Inserting into a bare text node SPLITS it,
+    // so the new break is a sibling of the halves rather than a child of
+    // the one `topLevel()` found -- measuring the rest within that half
+    // would read empty mid-sentence and write a second break there.
+    rest.selectNodeContents((el.dataset && el.dataset.paras) ? para : el);
     rest.setStart(node, 1);
     if (!rest.toString()) {
       node.parentNode.insertBefore(document.createTextNode('\n'), node.nextSibling);
@@ -1493,6 +1507,45 @@
     pos.collapse(true);
     sel.removeAllRanges();
     sel.addRange(pos);
+    return true;
+  }
+
+  // Take the one character behind the caret out, optionally putting
+  // another in its place. Used by the two rules that keep Enter and
+  // Backspace exact inverses on a block that holds the writer's own breaks.
+  function eatSpaceBack(el, replace) {
+    const sel = window.getSelection();
+    if (!sel || !sel.rangeCount || !el.contains(sel.anchorNode)) return false;
+    const r = sel.getRangeAt(0);
+    if (!r.collapsed) return false;
+    const back = document.createRange();
+    back.setStart(r.startContainer, r.startOffset);
+    back.setEnd(r.startContainer, r.startOffset);
+    try { back.setStart(r.startContainer, Math.max(0, r.startOffset - 1)); }
+    catch (err) { return false; }
+    // A caret at a node boundary has nothing behind it IN THAT NODE, so
+    // walk back to the previous text node and take the character there.
+    if (!back.toString()) {
+      const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      let prev = null;
+      let node;
+      while ((node = walk.nextNode())) {
+        if (node === r.startContainer) break;
+        prev = node;
+      }
+      if (!prev || !prev.data.length) return false;
+      back.setStart(prev, prev.data.length - 1);
+      back.setEnd(prev, prev.data.length);
+    }
+    back.deleteContents();
+    if (replace) {
+      const node = document.createTextNode(replace);
+      back.insertNode(node);
+      back.setStart(node, 1);
+    }
+    back.collapse(true);
+    sel.removeAllRanges();
+    sel.addRange(back);
     return true;
   }
 
@@ -1642,7 +1695,7 @@
     // measure, with letter-spacing and word-spacing both zero, so injecting
     // the canvas's breaks would write newlines into a block whose newlines
     // mean something -- a paragraph.
-    if (!b.wrapsItself) syncEditableBreaks(el, lines);
+    if (!b.wrapsItself) syncEditableBreaks(el, lines, b.want);
     const leading = st.leading, tracking = st.tracking, family = st.family, weight = st.weight;
     const m = metrics(st, size);
     const lineH = size * leading;
@@ -2772,7 +2825,8 @@
   const ITALIC_TAG = /^(i|em)$/;
 
   function blockParas(el) {
-    return (el && el.dataset && el.dataset.paras) ? paragraphsOf(el) : inlineParas(el);
+    if (el && el.dataset && el.dataset.paras) return paragraphsOf(el);
+    return inlineParas(el, !!(el && el.dataset && el.dataset.breaks));
   }
 
   // A block that takes paragraphs is read the way the BROWSER lays it out,
@@ -2833,7 +2887,20 @@
 
   // Every other block: no paragraphs, so a newline is a space and a break
   // element only ends a run that blockRich() joins back up again.
-  function inlineParas(el) {
+  //
+  // UNLESS the block declares `data-breaks`, which the Commercial Break
+  // card's three do. Then a newline is the WRITER'S OWN hard break and is
+  // kept as the character it is -- the one line below is the whole of the
+  // difference, and with no attribute every other block evaluates the
+  // expression it always did, which is what leaves the recorded hashes
+  // byte-identical.
+  // It works because of what `syncEditableBreaks()` is: a LENGTH-PRESERVING
+  // whitespace swap, rewriting only where the overlay and the canvas differ
+  // by space-against-newline at the same index. Once the canvas also breaks
+  // at the writer's newline that index matches and is left alone, so no
+  // separate "clean text" model is needed here. The Food engine needs one
+  // only because its `plaintext-only` overlay cannot hold a newline at all.
+  function inlineParas(el, keepBreaks) {
     const paras = [];
     let cur = { text: '', flags: [] };
     const add = (t, em) => {
@@ -2843,7 +2910,10 @@
     const brk = () => { paras.push(cur); cur = { text: '', flags: [] }; };
     const walk = (node, em) => {
       for (const n of node.childNodes) {
-        if (n.nodeType === Node.TEXT_NODE) { add(n.data.replace(/\n/g, ' '), em); continue; }
+        if (n.nodeType === Node.TEXT_NODE) {
+          add(keepBreaks ? n.data : n.data.replace(/\n/g, ' '), em);
+          continue;
+        }
         if (n.nodeType !== Node.ELEMENT_NODE) continue;
         const tag = n.tagName.toLowerCase();
         if (tag === 'br') { brk(); continue; }
@@ -4440,6 +4510,59 @@
   // one.
   const CB_PHRASE_FRAC = 0.18;      // a bad break costs a line 18% short
 
+  // THE WRITER'S OWN BREAKS ARE SPLIT OUT FIRST and each piece is wrapped
+  // on its own, which is `wrapBalanced()`'s shape in the Food engine's
+  // card-core.js, ported with its reasoning: a hard break is never moved,
+  // and splitting first is also what keeps the newline out of
+  // `breakOps()`, whose `/\s/` matches it and would otherwise treat the
+  // writer's break as an ordinary opportunity -- the bug that made Enter
+  // unusable there.
+  // ONE trailing empty piece is dropped, because under `pre-wrap` a break
+  // at the very END of a block renders no line at all: measured in this
+  // repository already, `"a\n"` is one line box and `"a\n\n"` is two. The
+  // overlay is a character longer than the lines for it, which is what
+  // `want` below carries to syncEditableBreaks().
+  function cbHardSplit(text, flags) {
+    const segs = [];
+    let at = 0;
+    for (const piece of String(text).split('\n')) {
+      segs.push({ text: piece,
+                  flags: flags ? flags.slice(at, at + piece.length) : null });
+      at += piece.length + 1;
+    }
+    if (segs.length > 1 && segs[segs.length - 1].text === '') segs.pop();
+    return segs;
+  }
+
+  // The wanted overlay string for a block that may hold hard breaks: the
+  // canvas's own lines, plus back the trailing break it just dropped.
+  function cbWantText(text, lines) {
+    return lines.join('\n') + (/\n$/.test(String(text)) ? '\n' : '');
+  }
+
+  // Greedy wrapping across the writer's breaks -- the eyebrow and the name.
+  function cbWrapHard(text, st, size, flags) {
+    const out = [];
+    for (const sg of cbHardSplit(text, flags)) {
+      if (!sg.text.trim()) { out.push(''); continue; }
+      out.push(...wrap(sg.text, st, size, st.boxW, sg.flags));
+    }
+    return out.length ? out : [''];
+  }
+
+  // And balancing across them -- the headline. The arrow's shortened
+  // measure belongs to the LAST line of the LAST piece and nowhere else.
+  function cbBalanceHard(text, st, size, maxW, lastW, flags) {
+    const segs = cbHardSplit(text, flags);
+    const out = [];
+    segs.forEach((sg, i) => {
+      const last = i === segs.length - 1;
+      if (!sg.text.trim()) { out.push(''); return; }
+      out.push(...cbBalance(sg.text, st, size, maxW, last ? lastW : maxW, sg.flags));
+    });
+    return out.length ? out : [''];
+  }
+
   function cbBalance(text, st, size, maxW, lastW, flags) {
     setStyle(st, size);
     const greedy = wrap(text, st, size, maxW, flags);
@@ -4587,6 +4710,14 @@
     return Math.round(ink + CB_HEAD_PAD * 2) > CB_HEAD_W;
   }
 
+  function cbTitleSize(text, st, flags) {
+    if (!text.trim()) return CB_TITLE.size;
+    for (const size of CB_HEAD_SIZES) {
+      if (cbWrapHard(text, { ...st, size }, size, flags).length <= 1) return size;
+    }
+    return CB_HEAD_SIZES[0];
+  }
+
   function cbHeadLines(text, flags, st) {
     const arrow = shown.cbArrow && !!text.trim();
     const cands = [];
@@ -4594,7 +4725,7 @@
       const sized = { ...st, size };
       const extra = arrow ? cbArrowW(size) + cbArrowGap(size) : 0;
       const lastW = st.boxW - extra;
-      let lines = cbBalance(text, sized, size, st.boxW, lastW, flags);
+      let lines = cbBalanceHard(text, sized, size, st.boxW, lastW, flags);
       // The DP can only fail back to greedy, which knows nothing of the
       // arrow; push the last word down for it, as the card always did.
       if (arrow) lines = cbArrowRoom(lines, sized, size, lastW);
@@ -4667,10 +4798,17 @@
     // still draws nothing until there are words -- so only the geometry is
     // kept, which is what the writer clicks.
     const eyeLines = !shown.cbEyebrow ? []
-      : eyeText.trim() ? wrap(eyeText, eyeSt, eyeSt.size, eyeSt.boxW, eyeFlags)
+      : eyeText.trim() ? cbWrapHard(eyeText, eyeSt, eyeSt.size, eyeFlags)
       : placeholderLines(EDIT.cbEyebrow, eyeSt, eyeSt.size);
+    // THE NAME SHRINKS BEFORE IT WRAPS. It takes the headline's own bounded
+    // ladder -- 88 down to 78, ten points, which is the approved limit --
+    // for the largest size that sets it on ONE line, and only wraps when
+    // even 78 will not hold it. That keeps the coral box near the depth the
+    // references measure for an ordinary name, and the name can never be
+    // set smaller than the headline's own floor, so the hierarchy holds.
+    titleSt.size = cbTitleSize(titleText, titleSt, titleFlags);
     const titleLines = titleText.trim()
-      ? wrap(titleText, titleSt, titleSt.size, titleSt.boxW, titleFlags)
+      ? cbWrapHard(titleText, titleSt, titleSt.size, titleFlags)
       : placeholderLines(EDIT.cbTitle, titleSt, titleSt.size);
 
     // The headline is balanced and may take a smaller size to fill its box;
@@ -4765,18 +4903,23 @@
     const where = overLines ? 'lines' : overBox ? 'box' : boxesMeet ? 'top' : null;
 
     const blocks = [
+      // `want` is the overlay string these three blocks are rewrapped
+      // against: their own lines PLUS the trailing hard break the canvas
+      // drops, so syncEditableBreaks() still sees equal lengths.
       { name: 'cbEyebrow', el: EDIT.cbEyebrow,
         lines: eyeText.trim() ? eyeLines : [], baselines: eyeBaselines,
         st: eyeSt, size: eyeSt.size, ink: 'body', inkHex: cbPreset().eyebrow,
-        visible: shown.cbEyebrow,
+        visible: shown.cbEyebrow, want: cbWantText(eyeText, eyeLines),
         flags: sliceFlags(eyeText, eyeFlags, eyeLines) },
       { name: 'cbTitle', el: EDIT.cbTitle, lines: titleText.trim() ? titleLines : [],
         baselines: titleBaselines, st: titleSt, size: titleSt.size,
         ink: 'body', inkHex: cbPreset().title, visible: true,
+        want: cbWantText(titleText, titleLines),
         flags: sliceFlags(titleText, titleFlags, titleLines) },
       { name: 'cbHead', el: EDIT.cbHead, lines: headText.trim() ? headLines : [],
         baselines: headBaselines, st: headSt, size: headSt.size,
         ink: 'body', inkHex: MEME_INK, visible: true,
+        want: cbWantText(headText, headLines),
         flags: sliceFlags(headText, headFlags, headLines) },
     ];
 
@@ -7063,6 +7206,23 @@
     el.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
         e.preventDefault();
+        // A BLOCK THAT TAKES THE WRITER'S OWN BREAKS. One kind of break
+        // here, so Shift makes no difference, and the guard is the text
+        // card's own: nothing to break at the start of the block or beside
+        // a break already there, which is what keeps an empty line off the
+        // card however hard the key is hit.
+        if (!el.dataset.paras && el.dataset.breaks) {
+          const at = charBefore(el);
+          if (at === null || at === '' || at === '\n') return;
+          // ENTER ABSORBS THE SPACE IT STANDS IN FOR, which is the Food
+          // engine's rule and here is the same measured reason: the white
+          // box is sized to the line's own ADVANCE, so a trailing space
+          // would draw a box wider than the ink inside it. `eatSpaceBack()`
+          // is also what makes Enter and Backspace exact inverses.
+          if (at === ' ') eatSpaceBack(el);
+          if (insertBreak(el)) el.dispatchEvent(new Event('input', { bubbles: true }));
+          return;
+        }
         if (!el.dataset.paras) return;
         const prev = charBefore(el);
         if (prev === null) return;
@@ -7081,6 +7241,19 @@
           return;
         }
         if (insertBreak(el)) typed();
+        return;
+      }
+      // AND BACKSPACE PUTS THE SPACE BACK. Deleting a break -- the
+      // writer's own, or one the canvas chose and wrote into the overlay --
+      // would otherwise run the two words together ("goeshere"), because
+      // in this engine the overlay IS the model and the newline is the
+      // only character between them. One rule for both kinds, which is
+      // what makes it the exact inverse of the Enter above.
+      if (e.key === 'Backspace' && !e.shiftKey && !el.dataset.paras
+          && el.dataset.breaks && charBefore(el) === '\n') {
+        e.preventDefault();
+        eatSpaceBack(el, ' ');
+        el.dispatchEvent(new Event('input', { bubbles: true }));
         return;
       }
       // Reordering, where an editor keeps it: on the keyboard, so the
@@ -7397,7 +7570,12 @@
 
   function wireProofreading() {
     if (!window.proofreadUI || !window.proofreader) return;
-    const headlineCard = () => !isQuote() && !isText() && !isMeme();
+    // `isCommercial()` was missing, and that is not a small omission: a
+    // commercial card answered TRUE here, so the proofreader attached to
+    // the HIDDEN TODAY eyebrow, headline and dek and never once to the
+    // three blocks on screen. The meme card already fixed its half of this
+    // the same way.
+    const headlineCard = () => !isQuote() && !isText() && !isMeme() && !isCommercial();
     const blocks = [
       ['eyebrow', EDIT.eyebrow, 'display', () => !headlineCard() || !shown.eyebrow],
       ['headline', EDIT.headline, 'display', () => !headlineCard()],
@@ -7412,6 +7590,14 @@
       // rules would nag at every one of them.
       ...MEME_EDIT.map((el, i) => [`meme${i}`, el, 'display',
         () => !isMeme() || !memeLive(i)]),
+      // The Commercial Break card's three, DISPLAY copy every one: an
+      // eyebrow in title case, a name that is two proper nouns and a
+      // headline that is a question fragment. The sentence-level rules
+      // would nag at all three, which is the meme caption's own reasoning.
+      ['cbEyebrow', EDIT.cbEyebrow, 'display',
+        () => !isCommercial() || !shown.cbEyebrow],
+      ['cbTitle', EDIT.cbTitle, 'display', () => !isCommercial()],
+      ['cbHead', EDIT.cbHead, 'display', () => !isCommercial()],
     ];
     for (const [name, el, register, hidden] of blocks) {
       window.proofreadUI.attach({
