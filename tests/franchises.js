@@ -200,11 +200,16 @@ const near = (a, b, tol) => a.every((v, i) => Math.abs(v - b[i]) <= tol);
 
   /* ---- THE HEADLINE GROWS UPWARD, AND STOPS AT FOUR LINES ---- */
 
+  // Through setState, which is how a card is LOADED: an edit that overruns
+  // the box is refused at the keyboard now, so the two questions have to be
+  // asked separately. The refusal has its own section at the foot of this
+  // file; this one is about the geometry. Same separation as
+  // tests/card-text.js and tests/card-body.js.
   const type = async (html) => {
     await page.evaluate((t) => {
-      const el = document.getElementById('edCbHead');
-      el.innerHTML = t;
-      el.dispatchEvent(new Event('input', { bubbles: true }));
+      const st = window.__card.getState();
+      st.text.cbHead = t;
+      window.__card.setState(st);
     }, html);
     await page.waitForTimeout(450);
     return layout();
@@ -269,9 +274,9 @@ const near = (a, b, tol) => a.every((v, i) => Math.abs(v - b[i]) <= tol);
   // ceilings. Read off the LAYOUT and then confirmed on the canvas.
   const headFit = async (text) => {
     await page.evaluate((t) => {
-      const el = document.getElementById('edCbHead');
-      el.innerHTML = t;
-      el.dispatchEvent(new Event('input', { bubbles: true }));
+      const st = window.__card.getState();
+      st.text.cbHead = t;
+      window.__card.setState(st);
     }, text);
     await page.waitForTimeout(400);
     return page.evaluate(() => {
@@ -358,12 +363,33 @@ const near = (a, b, tol) => a.every((v, i) => Math.abs(v - b[i]) <= tol);
 
   /* ---- THE ARROW ---- */
 
-  ok(long.arrow, 'the arrow is on by default');
+  ok((await layout()).arrow, 'the arrow is on by default');
   await page.click('#cbArrowToggle');
   await page.waitForTimeout(350);
   ok(!(await layout()).arrow, 'and it can be turned off');
   await page.click('#cbArrowToggle');
   await page.waitForTimeout(300);
+
+  // IT IS NEVER DRAWN OUTSIDE THE BOX. `CB_HEAD_W - CB_HEAD_PAD * 2` IS the
+  // wrapping measure, so a last line that fills it leaves the arrow's 0.86em
+  // nowhere to go -- and the box, being `min(CB_HEAD_W, ...)`, used to cap
+  // silently and let the mark be drawn past its own edge. The ladder keeps
+  // it inside on anything TYPED; a card LOADED past four lines is not an
+  // edit and is not refused, so there the arrow is HELD instead.
+  const heldArrow = await page.evaluate(async () => {
+    const st = window.__card.getState();
+    st.text.cbHead = 'This is where you ask the question that you want answered and '
+                   + 'this is where the headline will go sometimes';
+    window.__card.setState(st);
+    await new Promise((r) => setTimeout(r, 420));
+    const l = window.__card.layout();
+    return { over: l.overflow, held: !!l.arrowHeld, drawn: !!l.arrow, box: l.headRect.w,
+             right: l.headRect.x + l.headRect.w };
+  });
+  ok(heldArrow.over && heldArrow.held && !heldArrow.drawn && heldArrow.box <= 908,
+     `copy the card cannot fit holds the arrow rather than drawing it outside the `
+     + `box -> over ${heldArrow.over}, held ${heldArrow.held}, drawn ${heldArrow.drawn}, `
+     + `box ${heldArrow.box} ending at ${heldArrow.right}`);
 
   /* ---- THE PHOTO WELL ---- */
 
@@ -544,6 +570,132 @@ const near = (a, b, tol) => a.every((v, i) => Math.abs(v - b[i]) <= tol);
      'and a click on the words activates that block and moves the caret -> '
      + clickable.map((c) => `${c.id.replace('edCb', '')}: active ${c.active}, `
        + `top ${c.top}, caret moved ${c.moved}`).join(' | '));
+
+  /* ---- THE BOX IS A HARD FLOOR: AN EDIT THAT OVERRUNS IT IS REFUSED ---- */
+
+  // The card used to warn and go on taking copy, so the writer could type
+  // past four lines and watch the arrow be drawn outside the white box. It
+  // joins the mechanism the text card's floor above the lockup and the meme
+  // card's captions already use -- `guardedBlocks()` / `refuseEdit()` -- so
+  // the keystroke that would cross the line is put back, markup and caret
+  // together, and the warning says why. Deleting can only shorten, so it
+  // always passes and the writer can always edit their way out.
+  await page.evaluate(async () => {
+    const st = window.__card.getState();
+    st.text.cbHead = 'This is where';
+    st.text.cbTitle = 'DAISY EDGAR JONES';
+    window.__card.setState(st);
+    await new Promise((r) => setTimeout(r, 400));
+  });
+  const grow = await page.evaluate(async (words) => {
+    const el = document.getElementById('edCbHead');
+    let last = null;
+    for (let n = 4; n <= words.length; n++) {
+      const text = words.slice(0, n).join(' ');
+      el.innerHTML = text;
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      await new Promise((r) => setTimeout(r, 280));
+      // The canvas writes its own breaks back into the overlay, so a newline
+      // where a space was is NOT a refusal; the WORDS are what must survive.
+      const got = el.textContent.replace(/\s+/g, ' ').trim();
+      if (got !== text) {
+        return { n, kept: got === last, got,
+                 note: document.getElementById('sizeNote').textContent.trim(),
+                 lines: window.__card.layout().blocks
+                   .find((b) => b.name === 'cbHead').lines.length };
+      }
+      last = text;
+    }
+    return { n: null };
+  }, ('This is where you ask the question that you want answered and this is '
+    + 'where the headline will go sometimes and if it is longer still').split(' '));
+  ok(grow.n && grow.kept && grow.lines === 4,
+     `copy that would overrun the box is refused whole: at ${grow.n} words the card keeps `
+     + `the ${grow.n - 1} that fitted, in ${grow.lines} lines`);
+  ok(grow.note.replace(/\u26a0\s*/, '') === 'Shorten headline.',
+     `and says so, in those words -> "${grow.note}"`);
+
+  // Typing ON at the floor is the case the writer actually hits: not one
+  // keystroke but a whole phrase. Neither the copy nor a single pixel moves.
+  const typedOn = await page.evaluate(async () => {
+    const el = document.getElementById('edCbHead');
+    const px = () => document.getElementById('canvas').getContext('2d')
+      .getImageData(0, 0, 1200, 1500).data.join(',');
+    const before = { text: el.textContent, px: px() };
+    el.focus();
+    const r = document.createRange(); r.selectNodeContents(el); r.collapse(false);
+    const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
+    document.execCommand('insertText', false, ' and more copy besides,'.repeat(8));
+    await new Promise((x) => setTimeout(x, 500));
+    return { text: el.textContent === before.text, pixels: px() === before.px,
+             note: document.getElementById('sizeNote').textContent.trim() };
+  });
+  ok(typedOn.text && typedOn.pixels,
+     'typing on at the floor changes neither the copy nor a single pixel of the card');
+  ok(/Shorten headline/.test(typedOn.note), 'and the warning is there to say why');
+
+  // Deleting always passes, so the writer is never stuck.
+  const freed = await page.evaluate(async () => {
+    const el = document.getElementById('edCbHead');
+    el.textContent = el.textContent.split(/\s+/).slice(0, 5).join(' ');
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    await new Promise((x) => setTimeout(x, 450));
+    return { note: document.getElementById('sizeNote').textContent.trim(),
+             over: window.__card.layout().overflow };
+  });
+  ok(!freed.over && freed.note === '',
+     `and deleting always passes, so the warning clears -> "${freed.note}"`);
+
+  // THE TOP BOX IS GUARDED TOO, in the other direction: it grows DOWNWARD
+  // from a fixed top while the headline box grows upward from a fixed foot,
+  // so the floor is the two of them meeting. Deliberately generous -- it
+  // catches the composition being destroyed, not mere length -- because
+  // there is no reference for a tighter limit on the coral box.
+  const topGuard = await page.evaluate(async (chunk) => {
+    const el = document.getElementById('edCbTitle');
+    let last = el.textContent;
+    for (let n = 1; n <= 12; n++) {
+      el.innerHTML = chunk.repeat(n);
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      await new Promise((r) => setTimeout(r, 280));
+      const note = document.getElementById('sizeNote').textContent.trim();
+      if (note) {
+        const l = window.__card.layout();
+        return { n, note, kept: el.textContent.replace(/\s+/g, ' ').trim()
+                   === last.replace(/\s+/g, ' ').trim(),
+                 clear: l.coralRect.y + l.coralRect.h <= l.headRect.y };
+      }
+      last = el.textContent;
+    }
+    return { n: null };
+  }, 'DAISY EDGAR JONES AND THE CAST ');
+  ok(topGuard.n && topGuard.kept && topGuard.clear,
+     `a title that would walk the coral box into the headline box is refused too, `
+     + `and the card keeps the one that cleared it -> at ${topGuard.n} repetitions`);
+  ok(topGuard.note.replace(/\u26a0\s*/, '') === 'Shorten title.',
+     `and the warning names the block the writer can do something about -> `
+     + `"${topGuard.note}"`);
+
+  // A card LOADED with more copy than fits is NOT an edit and is not
+  // refused: there the clip to four lines and the warning are what keep it
+  // off the photograph. The rule tests/card-text.js already records.
+  const loaded = await page.evaluate(async () => {
+    const st = window.__card.getState();
+    st.text.cbTitle = 'DAISY EDGAR JONES';
+    st.text.cbHead = 'What is the single most unexpected thing that has ever happened '
+                   + 'to you on a live broadcast in all your years on the show';
+    window.__card.setState(st);
+    await new Promise((r) => setTimeout(r, 450));
+    return { text: document.getElementById('edCbHead').textContent.length,
+             over: window.__card.layout().overflow,
+             lines: window.__card.layout().blocks
+               .find((b) => b.name === 'cbHead').lines.length,
+             note: document.getElementById('sizeNote').textContent.trim() };
+  });
+  ok(loaded.text > 100 && loaded.over && loaded.lines === 4
+     && /Shorten headline/.test(loaded.note),
+     `a card LOADED past the limit keeps every character, clips to `
+     + `${loaded.lines} lines and warns -> "${loaded.note}"`);
 
   /* ---- AND THE COLOURS ARE THE TEMPLATE'S ---- */
 

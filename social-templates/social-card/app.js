@@ -1534,13 +1534,22 @@
   // card back does not clear the warning it was refused with. Cleared by the
   // next edit, which is the writer shortening the copy.
   let textRefused = false;
-  // Which blocks the hard floor guards. The text card's two, or a meme
-  // card's five captions -- the mechanism is the same and naming the blocks
-  // in one place is what let the meme card have it for nothing.
+  // WHICH FAULT it was, on a commercial card, so the warning that survives
+  // the restoring repaint says the useful thing: 'lines', 'box' (the content
+  // crossing the box's own edge), 'arrow' (the arrow switched on with no
+  // room for it) or 'top' (the two boxes meeting). Null everywhere else --
+  // the text and meme cards have one fault and `textRefused` says it.
+  let refusedCause = null;
+  // Which blocks the hard floor guards. The text card's two, a meme card's
+  // five captions, or the commercial card's three -- the mechanism is the
+  // same and naming the blocks in one place is what let the meme card have
+  // it for nothing, and the commercial card after it.
   function guardedBlocks() {
-    return isMeme() ? MEME_EDIT.filter(Boolean) : [EDIT.textHead, EDIT.body];
+    if (isMeme()) return MEME_EDIT.filter(Boolean);
+    if (isCommercial()) return [EDIT.cbEyebrow, EDIT.cbTitle, EDIT.cbHead].filter(Boolean);
+    return [EDIT.textHead, EDIT.body];
   }
-  function guardedStyle() { return isMeme() || isText(); }
+  function guardedStyle() { return isMeme() || isText() || isCommercial(); }
 
   function rememberText() {
     const els = guardedBlocks();
@@ -4523,6 +4532,18 @@
   const CB_HEAD_EVEN = 0.90;
   const CB_HEAD_EVEN_GAIN = 0.08;
 
+  // THE BOX IS A CEILING AND NOT A SUGGESTION. `CB_HEAD_W - CB_HEAD_PAD * 2`
+  // IS the wrapping measure, so this is exactly the condition under which
+  // `Math.min(CB_HEAD_W, ...)` caps the box and the content is drawn outside
+  // it -- the flag is tied to the visible fault rather than approximating it.
+  // The ARROW is what reaches it: it reserves 0.86em on the last line, and
+  // `cbArrowRoom()` cannot push a word down to make room once the copy is
+  // already at four lines. The type alone cannot -- `wrap()` breaks inside
+  // an over-long word, so no line is ever wider than the measure.
+  function cbOverBox(ink) {
+    return Math.round(ink + CB_HEAD_PAD * 2) > CB_HEAD_W;
+  }
+
   function cbHeadLines(text, flags, st) {
     const arrow = shown.cbArrow && !!text.trim();
     const cands = [];
@@ -4534,8 +4555,15 @@
       // The DP can only fail back to greedy, which knows nothing of the
       // arrow; push the last word down for it, as the card always did.
       if (arrow) lines = cbArrowRoom(lines, sized, size, lastW);
-      const over = lines.length > CB_HEAD_MAX_LINES;
-      cands.push({ size, lines, over,
+      // FITTING, not filling. "Does the arrow fit the last line" is the same
+      // kind of question as "is it within four lines" -- a layout that fails
+      // either is not a layout this card can draw -- so it joins the ladder's
+      // own test and a step may be spent on it. `cbEven()` is untouched: the
+      // type is still never spent on filling the measure.
+      const overLines = lines.length > CB_HEAD_MAX_LINES;
+      const overBox = cbOverBox(cbWidest(lines, sized, size, flags, extra));
+      const over = overLines || overBox;
+      cands.push({ size, lines, over, overLines, overBox,
                    even: over ? 0 : cbEven(lines, sized, size, flags, extra) });
     }
     const fits = cands.filter((c) => !c.over);
@@ -4610,8 +4638,11 @@
     if (headPick) headSt.size = headPick.size;
     let headLines = headPick ? headPick.lines
       : placeholderLines(EDIT.cbHead, headSt, headSt.size);
-    const over = headLines.length > CB_HEAD_MAX_LINES;
-    if (over) headLines = headLines.slice(0, CB_HEAD_MAX_LINES);
+    // The slice is gated on the LINE COUNT and not on `overflow`: a card
+    // whose content overruns the box's EDGE still has four lines or fewer
+    // and must not be truncated as well.
+    const overLines = headLines.length > CB_HEAD_MAX_LINES;
+    if (overLines) headLines = headLines.slice(0, CB_HEAD_MAX_LINES);
 
     /* --- the coral box, which GROWS DOWNWARD from a fixed top --- */
     const eyeBand = inkBand(eyeLines, eyeSt, eyeSt.size);
@@ -4645,10 +4676,20 @@
     const headBand = inkBand(headLines, headSt, headSt.size);
     const headPitch = headSt.size * headSt.leading;
     const inkH = headBand.asc + headBand.desc + (headLines.length - 1) * headPitch;
-    const arrowRoom = (shown.cbArrow && headText.trim())
+    // THE ARROW IS HELD, never drawn outside the box -- the picture's own
+    // rule. Typing can no longer reach this: the ladder rejects a size whose
+    // last line leaves no room for the mark, so a card that is typed either
+    // fits the arrow or is refused outright. What it answers is a card
+    // LOADED with more copy than fits, which is not an edit and is not
+    // refused; there this is what keeps the mark off the photograph.
+    const wantArrow = !!(shown.cbArrow && headText.trim());
+    const arrowFull = wantArrow
       ? cbArrowW(headSt.size) + cbArrowGap(headSt.size) : 0;
-    const headInk = cbWidest(headLines, headSt, headSt.size,
-                             headText.trim() ? headFlags : null, arrowRoom);
+    const headFlagsOn = headText.trim() ? headFlags : null;
+    const arrowHeld = wantArrow
+      && cbOverBox(cbWidest(headLines, headSt, headSt.size, headFlagsOn, arrowFull));
+    const arrowRoom = arrowHeld ? 0 : arrowFull;
+    const headInk = cbWidest(headLines, headSt, headSt.size, headFlagsOn, arrowRoom);
     const headW = Math.min(CB_HEAD_W, Math.round(headInk + CB_HEAD_PAD * 2));
     const headRect = { x: CB_HEAD_X, w: headW,
                        h: inkH + CB_HEAD_PAD * 2 };
@@ -4663,6 +4704,22 @@
     // what the composition is layered over, so it must not move when the
     // eyebrow comes and goes.
     const well = { x: CB_PHOTO_X, y: CB_PHOTO_Y, w: CB_PHOTO_W, h: CB_PHOTO_H };
+
+    /* --- the hard floor, in both directions --- */
+    // The two boxes grow TOWARD each other -- the headline's upward from a
+    // fixed foot, the coral one downward from a fixed top -- so one test
+    // covers both. It names the TITLE because the headline box cannot be the
+    // cause: four lines is its ceiling, so its top never falls below the
+    // four-line position, and a collision means the coral box has come down
+    // past that.
+    // GENEROUS, deliberately: it catches the composition being destroyed,
+    // not mere length. There is no reference for a tighter limit on the
+    // coral box and inventing one would refuse copy the design allows, so
+    // the structural collision is the limit -- the same shape as the text
+    // card's logoGuard().
+    const overBox = !!headText.trim() && (arrowHeld || cbOverBox(headInk));
+    const boxesMeet = coralRect.y + coralRect.h > headRect.y;
+    const where = overLines ? 'lines' : overBox ? 'box' : boxesMeet ? 'top' : null;
 
     const blocks = [
       { name: 'cbEyebrow', el: EDIT.cbEyebrow,
@@ -4681,10 +4738,10 @@
     ];
 
     return { style: 'commercial', blocks, coralRect, headRect, well,
-             arrow: shown.cbArrow && !!headText.trim(),
+             arrow: wantArrow && !arrowHeld, arrowHeld,
              arrowBaseline: headBaselines[headBaselines.length - 1],
              arrowLast: headLines[headLines.length - 1] || '',
-             overflow: over, size: titleSt.size,
+             overflow: !!where, overflowWhere: where, size: titleSt.size,
              logoTop: CB_LOGO_Y, logoH: 0 };
   }
 
@@ -5553,15 +5610,31 @@
         `The copy fills the card down to the lockup's clearance, with the `
         + `headline at ${textHeadStyle().min}px and the body at ${BODY.min}px — the smallest `
         + 'this card sets them. Shorten it, or split it across two cards.');
-    } else if (l.overflow && isCommercial()) {
-      // The ladder has already been walked: it did not fit in four lines at
-      // any size this card sets, so shortening the copy is the only
-      // instruction worth giving.
-      warnNote('Shorten headline.',
-        `The headline runs past ${CB_HEAD_MAX_LINES} lines even at `
-        + `${CB_HEAD_SIZES[CB_HEAD_SIZES.length - 1]}px, the smallest this card sets `
-        + `(the template's own size is ${CB_HEAD_SIZES[0]}px). Shorten it, or split it `
-        + 'across two cards.');
+    } else if ((l.overflow || refusedCause) && isCommercial()) {
+      // By the time this shows the edit has already been put back, so the
+      // cause is read from the layout that was REFUSED rather than from the
+      // one on screen. Short and red in the line, the numbers in the title.
+      const cause = refusedCause || { where: l.overflowWhere, arrow: !!l.arrowHeld };
+      const ladder = `The ladder steps 88 to `
+        + `${CB_HEAD_SIZES[CB_HEAD_SIZES.length - 1]}px \u2014 ten points, the most the type `
+        + 'may lose \u2014 and is walked before anything is refused.';
+      if (cause.where === 'top') {
+        warnNote('Shorten title.',
+          'The top box grows downward as its copy wraps, and it has come down far '
+          + 'enough to meet the headline box, which grows upward from the foot of '
+          + 'the card. Shorten the title, or switch the eyebrow off.');
+      } else {
+        // "or turn the arrow off" was offered here and is NOT true: measured,
+        // copy that is over with the arrow on is over with it off as well, so
+        // the clause would send the writer to a control that cannot help.
+        // The held arrow is a consequence of the copy, not a second remedy,
+        // and belongs in the title.
+        warnNote('Shorten headline.',
+          `The headline runs past ${CB_HEAD_MAX_LINES} lines, which is the most this `
+          + `card shows. ${ladder} Shorten it, or split it across two cards.`
+          + (cause.arrow ? ' The arrow is held while the copy is over \u2014 it is never '
+             + 'drawn outside the box.' : ''));
+      }
     } else if (l.overflow && isQuote()) {
       sizeNote.className = 'size-note is-warning';
       sizeNote.textContent = `Quote is too long — it will not fit on the card even at `
@@ -5704,7 +5777,18 @@
     const eb = document.getElementById('cbEyebrowToggle');
     if (eb) eb.addEventListener('change', () => { shown.cbEyebrow = eb.checked; render(); });
     const ar = document.getElementById('cbArrowToggle');
-    if (ar) ar.addEventListener('change', () => { shown.cbArrow = ar.checked; render(); });
+    // The checkbox is NOT refused and must not be: the arrow is HELD where
+    // there is no room for it, the card says so, and switching it off is one
+    // of the two answers the warning offers. Measured over a corpus of
+    // lengths, no copy exists that fits with the arrow off and does not fit
+    // with it on -- the ladder's ten points absorb the mark's 0.86em of one
+    // line every time -- so a refusal here would be a branch nothing can
+    // reach and nothing can test.
+    if (ar) ar.addEventListener('change', () => {
+      refusedCause = null;
+      shown.cbArrow = ar.checked;
+      render();
+    });
     syncCbControls();
   })();
 
@@ -6804,6 +6888,7 @@
         }
       }
       textRefused = false;
+      refusedCause = null;
       imgRefused = false;
       render();
       // The floor above the lockup is HARD: typing, a break or a paste that
@@ -6813,6 +6898,10 @@
       // always edit their way back out.
       if (guardedStyle() && lastLayout && lastLayout.overflow && refuseEdit()) {
         textRefused = true;
+        // Read off the layout that was REFUSED, before the repaint below
+        // puts the fitting one back and `lastLayout` becomes that instead.
+        refusedCause = lastLayout.overflowWhere
+          ? { where: lastLayout.overflowWhere, arrow: !!lastLayout.arrowHeld } : null;
         render();
       }
     });
@@ -7380,6 +7469,7 @@
     if (next === cardStyle) return;
     cardStyle = next;
     textGood = null;
+    refusedCause = null;
     syncGradientEnabled();
     syncFontSelect();
     syncMemeControls();
@@ -7490,6 +7580,7 @@
     headPristine = !!st.headPristine;
     headKey = st.headKey in HEAD_STYLES ? st.headKey : 'sans';
     textRefused = false;
+    refusedCause = null;
     // The last card's blocks are not this one's, so the hard floor has
     // nothing to put back until this card has rendered once.
     textGood = null;

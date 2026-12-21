@@ -2472,7 +2472,69 @@ so the whole team gets them, rather than in one person's browser.
   `fdfdd09a7aca083e` / `d78d2ab596d9bf73` the pen-aligned one.
   It costs 0.2 to 1.3ms a layout against a ~37ms keystroke budget, and the
   caret still lands on each line's first character -- hit-tested, because
-  the overlay is given the canvas's own breaks.
+  the overlay is given the canvas's own breaks. The hard floor below left
+  both hashes byte-identical, which is what says the arrow's new place in
+  the ladder did not move the reference card; measured with one probe before
+  and after, the layout costs the same within noise.
+- THE BOX IS A HARD FLOOR AND AN EDIT THAT OVERRUNS IT IS REFUSED. The card
+  used to warn and go on taking copy, so a writer could type past four lines
+  and watch the arrow be drawn OUTSIDE the white box -- which is what a
+  screenshot showed. It joins the mechanism the text card's floor above the
+  lockup and the meme card's five captions already use rather than growing
+  one of its own: `guardedStyle()` gained `isCommercial()` and
+  `guardedBlocks()` its three blocks, and `rememberText()` / `refuseEdit()`,
+  the one `input` listener that every paste and every Enter dispatches
+  through, and `textGood = null` on `setCardStyle()` and `setState()` were
+  already generic. Deleting can only shorten, so it always passes and the
+  writer can always edit their way back out; a card LOADED past the limit is
+  not an edit and is not refused, which is the rule `tests/card-text.js`
+  already records.
+  `refusedCause` is the one thing the mechanism did not already have: the
+  text and meme cards have ONE fault and `textRefused` says it, where this
+  card has three, so the cause is read off the layout that was REFUSED --
+  before the repaint that puts the fitting one back makes `lastLayout` the
+  other one.
+- THE ARROW IS WHAT CAN OVERRUN, and `cbOverBox()` is the one test for it:
+  `CB_HEAD_W - CB_HEAD_PAD * 2` IS the wrapping measure, so "the content
+  needs a box wider than the ceiling" is exactly the condition under which
+  `Math.min(CB_HEAD_W, ...)` caps the box and draws the content outside it.
+  The flag is tied to the visible fault rather than approximating it. The
+  TYPE alone cannot reach it -- `wrap()` breaks inside an over-long word, so
+  no line is ever wider than the measure -- but the arrow reserves 0.86em on
+  the last line and `cbArrowRoom()` cannot push a word down to make room once
+  the copy is already at four lines.
+  So "does the arrow fit the last line" joins "is it within four lines" in
+  the LADDER's own test, as part of FITTING. That is not the filling the card
+  is asked not to chase: `cbEven()`, `CB_HEAD_EVEN` and `CB_HEAD_EVEN_GAIN`
+  are untouched. Measured over the ten-headline corpus, not one size, line
+  count or box width moved -- the ladder's ten points absorb the mark every
+  time -- which is also why the ARROW'S OWN CHECKBOX IS NOT REFUSED: no copy
+  exists that fits with the arrow off and does not fit with it on, so that
+  would be a branch nothing can reach and nothing can test.
+  And where the arrow still has nowhere to go, on a card LOADED past four
+  lines, it is HELD rather than drawn outside the box -- the picture's own
+  rule. Measured, that is what takes the over-long card's box from the capped
+  908 back to 883.
+- THE WARNING SAYS `Shorten headline.`, AND NOT "or turn the arrow off",
+  which it did for an afternoon and which is NOT TRUE: measured, copy that is
+  over with the arrow on is over with it off as well, so the clause sent the
+  writer to a control that could not help. The held arrow is a consequence of
+  the copy and not a second remedy, so it is a sentence in the `title`. The
+  top box's own fault says `Shorten title.`, because that is the block the
+  writer can do something about -- see below.
+- THE TOP BOX IS GUARDED IN THE OTHER DIRECTION. It grows DOWNWARD from a
+  fixed top at 190 and had NO limit at all, so a long title walked it down
+  the card and through the headline box unwarned. One test covers both
+  directions, because the headline box grows UPWARD from a fixed foot and the
+  pair is what must not collide. It names the TITLE because the headline box
+  cannot be the cause: four lines is its ceiling, so its top never falls
+  below the four-line position, and a collision means the coral box has come
+  down past that.
+  The floor is GENEROUS and that is stated rather than hidden -- measured, it
+  takes about five lines of title, and the composition is already spoiled at
+  three. There is no reference for a tighter limit on the coral box and
+  inventing one would refuse copy the design allows, so the structural
+  collision is the limit, the same shape as the text card's `logoGuard()`.
 - THE PICTURE IS CROPPED IN PLACE and the frame never moves: a drag on the
   canvas inside it pans the photograph, the slider zooms, and Reset is the
   undo for both. Nothing new does that work -- `panBy()` is the meme panel's
