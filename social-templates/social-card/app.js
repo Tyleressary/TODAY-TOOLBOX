@@ -4831,13 +4831,26 @@
   // below it a smaller size is taken ONLY if it is better by
   // CB_HEAD_EVEN_GAIN, and the GAIN is what does the real work -- the
   // threshold only decides whether to look. Measured over the ten-headline
-  // corpus, the best evenness any size can reach equals 88's on eight of
-  // them, so eight stay at 88 whatever the threshold is; the two that can
-  // be improved are improved by REDUCING A LINE, which is the only honest
-  // reason to spend type size: "Who would you cast as the lead in a remake"
-  // 0.88 -> 0.98 at 80 (three lines to two) and "What was the hardest scene
-  // to shoot and why do you think that was" 0.65 -> 0.92 at 78 (four to
-  // three). The reference card is 0.96 at 88 and never moves.
+  // corpus at the card's own spacing, a step is spent on exactly ONE of
+  // them, and only because it REDUCES A LINE -- which is the only honest
+  // reason to spend type size:
+  //   "Who would you cast as the lead in a remake" sets three lines at
+  //   0.880 from 88 all the way down to 82, then TWO at 0.984 from 80, a
+  //   gain of +0.104 -- comfortably past the 0.08 a step has to earn.
+  // THE OTHER WORKED EXAMPLE IS ONE THE LADDER DECLINES, which is as useful
+  // to record as one it takes:
+  //   "What was the hardest scene to shoot and why do you think that was"
+  //   sets FOUR lines at every size in the ladder, 0.651 at 88 to 0.662 at
+  //   82 -- a best available gain of +0.010, nowhere near 0.08 -- so 88
+  //   stands and the copy is set raggedly rather than shrunk for nothing.
+  //   It used to step to 78 and three lines at 0.92; the TODAY templates'
+  //   spacing made its lines wider and put three lines out of the bounded
+  //   ladder's reach (it would take about 76px, and the floor is 78 by
+  //   request). The balancer is NOT leaving evenness on the table there --
+  //   measured, its four-line setting ties the evenest legal four-line
+  //   split at 0.651, so the phrase penalty costs nothing and there is no
+  //   free improvement to be had inside the floor.
+  // The reference card is 0.96 at 88 and never moves.
   const CB_HEAD_EVEN = 0.90;
   const CB_HEAD_EVEN_GAIN = 0.08;
 
@@ -4861,7 +4874,14 @@
     return CB_HEAD_SIZES[0];
   }
 
-  function cbHeadLines(text, flags, st) {
+  // The ladder's CANDIDATES, one per size, extracted from the chooser below
+  // so the suite can read the ladder's REASONING and not only its outcome:
+  // which sizes fit, how even each one would be, and therefore why a step
+  // was or was not taken. Re-implementing the sweep beside the engine would
+  // eventually disagree with it, which is the same reason `meme.measure`
+  // exists. Pure extraction -- `cbHeadLines()` is the identical function it
+  // was, and the recorded hashes say so.
+  function cbHeadCands(text, flags, st) {
     const arrow = shown.cbArrow && !!text.trim();
     const cands = [];
     for (const size of CB_HEAD_SIZES) {
@@ -4883,6 +4903,11 @@
       cands.push({ size, lines, over, overLines, overBox,
                    even: over ? 0 : cbEven(lines, sized, size, flags, extra) });
     }
+    return cands;
+  }
+
+  function cbHeadLines(text, flags, st) {
+    const cands = cbHeadCands(text, flags, st);
     const fits = cands.filter((c) => !c.over);
     // Nothing fits in four lines at any size: keep the brief's own, warn,
     // and do not shrink for an improvement that is not there.
@@ -8241,6 +8266,13 @@
     // The Commercial Break picture's crop -- the pan and the zoom -- so the
     // suite can assert that a drag moves the PICTURE and not its frame.
     cbPhoto: () => (cbPhoto ? { ...cbPhoto, img: !!cbPhoto.img } : null),
+    // The size ladder's own candidates for a piece of copy, so the suite can
+    // check WHY a step was or was not taken rather than only which size came
+    // out. Read-only: it measures, and changes nothing about the live card.
+    cbLadder: (text) => cbHeadCands(text, null, cbHeadBox())
+      .map((c) => ({ size: c.size, n: c.lines.length, lines: c.lines,
+                     over: c.over, overLines: c.overLines, overBox: c.overBox,
+                     even: c.even })),
     // The brand this page is set in, and where its lockup is actually
     // painted -- the suite measures what the card draws rather than
     // re-deriving it beside the engine.

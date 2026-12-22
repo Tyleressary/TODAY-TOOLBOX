@@ -2667,14 +2667,27 @@ What follows from that, and is implemented rather than aspirational:
   is a real loss: nothing that fitted before overflows now, but wider lines
   need more room, so a headline the bounded ladder could once improve it now
   cannot. "What was the hardest scene to shoot and why do you think that was"
-  was set at 78px in three even lines (evenness 0.92); at this spacing no
-  size between 88 and 78 reaches three lines, so there is no gain to buy and
-  it correctly keeps 88 in four (0.72). The ten points are the approved limit
-  and the ladder is obeying it -- but the setting is less even than it was,
-  and that is the price of the wider spacing rather than a bug to chase.
+  was set at 78px in three even lines; at this spacing it sets FOUR lines at
+  every size in the ladder -- 0.651 at 88 rising only to 0.662 at 82, a best
+  available gain of +0.010 against the 0.08 a step has to earn -- so 88
+  stands. Read off the ladder itself rather than inferred: `cbLadder()` is a
+  read-only probe on the test API that returns the candidate per size, so the
+  suite can check the ladder's REASONING and not only its outcome.
+  THREE LINES WOULD TAKE ABOUT 76px and the floor is 78 BY REQUEST, which is
+  the whole of why the step is not taken; the ten points are the approved
+  limit and the ladder is obeying it. Asked whether to move the floor for
+  this case, the answer was to keep 78.
+  AND THE BALANCER IS NOT AT FAULT EITHER, which was checked rather than
+  assumed: enumerating every legal four-line split with the engine's own
+  measurer, the evenest reachable is 0.651 -- exactly what `cbBalance()`
+  chose -- so `CB_PHRASE_FRAC` costs nothing here and there is no free
+  improvement to be had inside the floor. The setting is less even than it
+  was, and that is the price of the wider spacing rather than a bug to chase.
   `tests/franchises.js` swapped its worked example to "Who would you cast as
-  the lead in a remake", which still steps (88 to 80, three lines to two,
-  0.90), so the rule is still pinned by a case that exercises it.
+  the lead in a remake", which still steps -- three lines at 0.880 from 88
+  down to 82, then two at 0.984 from 80, a gain of +0.104 -- so the rule is
+  still pinned by a case that exercises it, and the hardest-scene copy is
+  pinned beside it as a case the ladder DECLINES.
   AND THE CARD NO LONGER REPRODUCES THE EXAMPLES' OWN SETTING. The
   reference copy sets in FOUR lines at 88 where it set in three. That
   assertion is kept in the suite rather than deleted, re-pointed at what the
@@ -2851,8 +2864,9 @@ What follows from that, and is implemented rather than aspirational:
   two documented rules rather than a divergence. Worth knowing, because it
   looks odd and is correct: a word the floor refuses does not block a
   SHORTER word after it, since each edit is judged on its own.
-  The corpus's typography is unchanged by any of this -- 88px on six of the
-  ten, 82 and 86 where a step earns itself, 78 once, never below it, and no
+  The corpus's typography after the spacing change, measured: 88px on SEVEN
+  of the ten, 84 twice and 80 once -- three steps spent in all, never one
+  below 78, one headline overflowing (the same one that always did) and no
   last line carrying a single word.
 - AND THE SUITE HAD RECORDED THE FAULT. `tests/franchises.js` asserted the
   break's own line as `Your headline goes | here | ...`, which is the GREEDY

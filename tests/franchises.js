@@ -391,6 +391,30 @@ const near = (a, b, tol) => a.every((v, i) => Math.abs(v - b[i]) <= tol);
      `copy no size sets more evenly keeps 88 -> ${kept.size}px, `
      + `evenness ${kept.even.toFixed(2)}`);
 
+  // A SECOND DECLINED CASE, and this one is here because it USED TO STEP.
+  // At the face's own spacing it reached three lines at 78 and was taken;
+  // the TODAY templates' spacing made its lines wider, so it now sets four
+  // at every size in the ladder and 88 correctly stands. Read off the
+  // LADDER rather than the outcome, so this checks the reasoning: no size
+  // reaches three lines, and the best gain on offer is far short of the
+  // 0.08 a step has to earn. If someone later lowers the floor or the gain,
+  // this is what notices.
+  const ladder = await page.evaluate(() => window.__card
+    .cbLadder('What was the hardest scene to shoot and why do you think that was'));
+  const fits = ladder.filter((c) => !c.over);
+  const bestGain = Math.max(...fits.map((c) => c.even - fits[0].even));
+  ok(fits.length === ladder.length && fits.every((c) => c.n === 4),
+     `no size in the bounded ladder reaches three lines -> `
+     + ladder.map((c) => `${c.size}:${c.n}L`).join(' '));
+  ok(bestGain < 0.08,
+     `so the best gain on offer cannot earn a step -> +${bestGain.toFixed(3)} `
+     + `against the 0.08 required`);
+  const declined = await headFit('What was the hardest scene to shoot and '
+    + 'why do you think that was');
+  ok(declined.size === 88 && declined.lines.length === 4,
+     `and the copy keeps the brief's 88px in four lines -> ${declined.size}px, `
+     + `${declined.lines.length} lines`);
+
   // THE CARET STAYS ON THE GLYPHS, which is the invariant every wrapping
   // change in this repository has to answer: the overlay is given the
   // canvas's own breaks, so a hit-test on each line's first character must
