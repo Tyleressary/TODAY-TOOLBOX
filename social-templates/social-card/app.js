@@ -1003,6 +1003,9 @@
   // reserves for it. The same record every other panel uses, so
   // panelImageMetrics(), drawPanelImage() and panBy() work on it unchanged.
   let cbPhoto = null;
+  // The copy a legacy card held before its frozen breaks were collapsed,
+  // kept on the card so the correction is recoverable rather than lossy.
+  let cbLegacyText = null;
   // EDITING CHROME NEVER REACHES THE FILE. The empty photo well is drawn
   // with a dashed edge so it reads as a place a photograph goes rather than
   // a hole in the card -- but that is a thing the WRITER is shown, not part
@@ -1432,6 +1435,10 @@
     // characters outside its text nodes -- falls back to the old rewrite.
     if (at !== wanted.length) el.textContent = wanted;
     if (focused && off !== null) setCaretOffset(el, off);
+    // THE ONE PLACE SOFT BREAKS ARE WRITTEN, so the one place the model's
+    // `display` can be brought up to date. Everything the writer does after
+    // this is a splice against it.
+    if (el.dataset && el.dataset.breaks) breakModel(el).display = el.textContent || '';
   }
 
   // The character immediately before the caret, as the Enter rules read it:
@@ -1654,6 +1661,14 @@
     textGood = {
       els,
       html: els.map((e) => e.innerHTML),
+      // The MODEL as it stood with that markup. The html above is the
+      // DISPLAY's, soft breaks and all, so putting it back has to put the
+      // matching pair back too -- a splice afterwards would read those
+      // soft breaks as the writer's.
+      model: els.map((e) => {
+        const m = e.dataset && e.dataset.breaks ? breakModel(e) : null;
+        return m ? { clean: m.clean, display: m.display } : null;
+      }),
       el: inSet ? live : null,
       caret: inSet ? caretOffset(live) : null,
     };
@@ -1665,7 +1680,11 @@
     if (!textGood) return false;
     const els = textGood.els;
     if (els.every((e, i) => e.innerHTML === textGood.html[i])) return false;
-    els.forEach((e, i) => { e.innerHTML = textGood.html[i]; });
+    els.forEach((e, i) => {
+      e.innerHTML = textGood.html[i];
+      const m = textGood.model[i];
+      if (m) breakModels.set(e, { clean: m.clean, display: m.display });
+    });
     if (textGood.el && !textGood.el.hidden) {
       textGood.el.focus();
       if (textGood.caret !== null) setCaretOffset(textGood.el, textGood.caret);
@@ -2825,8 +2844,7 @@
   const ITALIC_TAG = /^(i|em)$/;
 
   function blockParas(el) {
-    if (el && el.dataset && el.dataset.paras) return paragraphsOf(el);
-    return inlineParas(el, !!(el && el.dataset && el.dataset.breaks));
+    return (el && el.dataset && el.dataset.paras) ? paragraphsOf(el) : inlineParas(el);
   }
 
   // A block that takes paragraphs is read the way the BROWSER lays it out,
@@ -2888,19 +2906,15 @@
   // Every other block: no paragraphs, so a newline is a space and a break
   // element only ends a run that blockRich() joins back up again.
   //
-  // UNLESS the block declares `data-breaks`, which the Commercial Break
-  // card's three do. Then a newline is the WRITER'S OWN hard break and is
-  // kept as the character it is -- the one line below is the whole of the
-  // difference, and with no attribute every other block evaluates the
-  // expression it always did, which is what leaves the recorded hashes
-  // byte-identical.
-  // It works because of what `syncEditableBreaks()` is: a LENGTH-PRESERVING
-  // whitespace swap, rewriting only where the overlay and the canvas differ
-  // by space-against-newline at the same index. Once the canvas also breaks
-  // at the writer's newline that index matches and is left alone, so no
-  // separate "clean text" model is needed here. The Food engine needs one
-  // only because its `plaintext-only` overlay cannot hold a newline at all.
-  function inlineParas(el, keepBreaks) {
+  // IT NEVER KEEPS A NEWLINE, and that is load-bearing rather than tidy.
+  // The overlay holds BOTH kinds of break as a newline -- the writer's own
+  // and the ones `syncEditableBreaks()` wrote for the canvas -- and they
+  // cannot be told apart by looking at it. Keeping them here is exactly the
+  // regression this engine has already made once: an automatic break came
+  // back as a deliberate one on the next read and froze, so the lines
+  // stopped reflowing as the writer typed. The distinction lives in the
+  // MODEL below instead.
+  function inlineParas(el) {
     const paras = [];
     let cur = { text: '', flags: [] };
     const add = (t, em) => {
@@ -2910,10 +2924,7 @@
     const brk = () => { paras.push(cur); cur = { text: '', flags: [] }; };
     const walk = (node, em) => {
       for (const n of node.childNodes) {
-        if (n.nodeType === Node.TEXT_NODE) {
-          add(keepBreaks ? n.data : n.data.replace(/\n/g, ' '), em);
-          continue;
-        }
+        if (n.nodeType === Node.TEXT_NODE) { add(n.data.replace(/\n/g, ' '), em); continue; }
         if (n.nodeType !== Node.ELEMENT_NODE) continue;
         const tag = n.tagName.toLowerCase();
         if (tag === 'br') { brk(); continue; }
@@ -2932,17 +2943,129 @@
     return paras;
   }
 
+  /* ---------- THE MODEL, for a block that takes the writer's own breaks ----
+   *
+   * AUTOMATIC WRAPPING IS A RENDERING DECISION, NOT A CONTENT MUTATION, and
+   * this is the machinery that keeps it one. PORTED from the Cooking Club
+   * engine (`social-templates/food/app.js`), whose comments carry the
+   * measurements, because the alternative is finding the same bug twice --
+   * and this engine has now found it once.
+   *
+   * `clean` is the writer's own characters: a newline in it is a HARD break,
+   * one they typed, and there are no soft breaks in it at all. `display` is
+   * what the overlay actually holds -- the same string with the canvas's
+   * chosen soft breaks swapped in for spaces by `syncEditableBreaks()`,
+   * which is LENGTH-PRESERVING and so leaves every caret offset 1:1 and the
+   * per-character emphasis flags aligned.
+   *
+   * The two cannot be told apart by looking at the overlay: both kinds of
+   * break are a newline, because a newline is the only character CSS breaks
+   * on (U+2028 and U+2029 were measured in Chromium and render nothing).
+   * Keeping the clean text as the model is the whole of the distinction.
+   */
+  const breakModels = new Map();
+
+  function breakModel(el) {
+    let m = breakModels.get(el);
+    if (!m) {
+      const t = el.textContent || '';
+      m = { clean: t, display: t };
+      breakModels.set(el, m);
+    }
+    return m;
+  }
+
+  // The overlay was rewritten wholesale -- a card loaded, the punctuation
+  // tidy on blur, the proofreader's Accept -- so the model starts again
+  // from what is now on screen. Any newline in it at that moment is the
+  // writer's: a soft break is only ever written by the render below, and
+  // `reseedBreaks()` runs before one.
+  function reseedBreaks(el) {
+    if (!el || !el.dataset || !el.dataset.breaks) return;
+    const t = el.textContent || '';
+    breakModels.set(el, { clean: t, display: t });
+  }
+
+  // The writer edited the overlay, so the model has to follow. The edit is
+  // recovered as a splice -- longest common prefix, longest common suffix --
+  // and applied to the model at the same offsets, which works because
+  // `display` and `clean` are the same length.
+  //
+  // The subtle cases come out right by construction. Backspacing at the
+  // start of a SOFT-wrapped line deletes a newline from the display and so a
+  // space from the model, joining the two words; doing it at the start of a
+  // HARD break deletes the newline from both, taking the break out. Typing,
+  // selection-replace, paste and undo are all just splices too.
+  function syncBreakModel(el) {
+    if (!el || !el.dataset || !el.dataset.breaks) return;
+    const m = breakModel(el);
+    const now = el.textContent || '';
+    if (now === m.display) return;
+    if (m.clean.length !== m.display.length) {      // should be impossible
+      m.clean = now.replace(/\n/g, ' ');
+      m.display = now;
+      return;
+    }
+    const max = Math.min(m.display.length, now.length);
+    let a = 0;
+    while (a < max && m.display[a] === now[a]) a++;
+    let b = 0;
+    while (b < max - a && m.display[m.display.length - 1 - b] === now[now.length - 1 - b]) b++;
+    m.clean = m.clean.slice(0, a) + now.slice(a, now.length - b)
+            + m.clean.slice(m.clean.length - b);
+    m.display = now;
+  }
+
+  // THE CARD'S CONTENT IS THE MODEL'S MARKUP, never the overlay's. The
+  // emphasis has to survive, so this is the block's own markup with the
+  // MODEL's characters written into its text nodes -- length-preserving, so
+  // every tag lands exactly where it did. Without it `getState()` would
+  // store the soft breaks the canvas wrote, and a card would come back from
+  // the store with yesterday's wrapping frozen into it: the save is the one
+  // place the rendering decision could still leak into the content.
+  function cleanHTML(el) {
+    if (!el) return '';
+    if (!el.dataset || !el.dataset.breaks) return el.innerHTML;
+    const m = breakModel(el);
+    if (m.clean === m.display) return el.innerHTML;
+    if (m.clean.length !== m.display.length) return el.innerHTML;
+    const copy = el.cloneNode(true);
+    const walk = document.createTreeWalker(copy, NodeFilter.SHOW_TEXT);
+    let at = 0;
+    let node;
+    while ((node = walk.nextNode())) {
+      const len = node.data.length;
+      node.data = m.clean.slice(at, at + len);
+      at += len;
+    }
+    return at === m.clean.length ? copy.innerHTML : el.innerHTML;
+  }
+
   // One block's words and emphasis. A block that does not take paragraphs
   // joins them with a space: Enter is prevented there, but the browser can
   // still leave a <br> behind, and that must not become a line the canvas
   // never chose.
   function blockRich(el) {
     const paras = blockParas(el);
-    if (paras.length === 1) return paras[0];
-    const text = paras.map((x) => x.text).join(' ');
-    const flags = [];
-    paras.forEach((x, i) => { if (i) flags.push(0); for (const f of x.flags) flags.push(f); });
-    return { text, flags };
+    const one = paras.length === 1 ? paras[0] : null;
+    const joined = one || (() => {
+      const text = paras.map((x) => x.text).join(' ');
+      const flags = [];
+      paras.forEach((x, i) => { if (i) flags.push(0); for (const f of x.flags) flags.push(f); });
+      return { text, flags };
+    })();
+    // A block that takes the writer's own breaks is read from the MODEL, not
+    // from the overlay: the overlay's newlines include the ones the canvas
+    // wrote for itself, and reading those back is what froze the lines. The
+    // flags above are kept as they are -- the two strings are the same
+    // length, so they still map one to one.
+    if (el && el.dataset && el.dataset.breaks) {
+      const m = breakModel(el);
+      if (m.clean.length === joined.text.length) {
+        return { text: m.clean, flags: joined.flags };
+      }
+    }
+    return joined;
   }
 
   // Null when nothing is emphasised. That is not an optimisation but the
@@ -7123,6 +7246,9 @@
           setCaretOffset(el, before);
         }
       }
+      // The model follows the edit BEFORE the render that reads it: the
+      // overlay is what changed, and `clean` is what the canvas lays out.
+      syncBreakModel(el);
       textRefused = false;
       refusedCause = null;
       imgRefused = false;
@@ -7152,8 +7278,13 @@
       stage.classList.remove('is-editing');
       // Commit: while focused the canvas shows exactly what was typed, so the
       // caret can track it. Tidy the stray whitespace once, on the way out.
+      // The punctuation tidy is an ordinary edit as far as the model is
+      // concerned -- a splice, not a reseed, because the overlay still holds
+      // the canvas's soft breaks at this moment and a reseed would read them
+      // as the writer's.
       smartRich(el);
       commitQuoteMarks(el);
+      syncBreakModel(el);
       stage.classList.remove('is-editing');
       render();
     });
@@ -7163,6 +7294,28 @@
       e.preventDefault();
       const raw = (e.clipboardData || window.clipboardData).getData('text');
       if (!el.dataset.paras) {
+        // A BLOCK THAT TAKES THE WRITER'S OWN BREAKS keeps the ones the
+        // paste carries, because a break in pasted copy is the writer's
+        // intent arriving by another route -- and the invariant this
+        // repository holds wrapping to is that the same content and the
+        // same intentional breaks give the same lines however they were
+        // ENTERED. Runs of blank lines collapse to one break, because a
+        // block with no paragraphs has nothing a blank line could mean.
+        // It goes in through insertBreak(), the same primitive the Enter
+        // key uses, so the break and the space it stands in for are
+        // handled in one place.
+        if (el.dataset.breaks) {
+          const pieces = smartText(raw.replace(/\r\n?/g, '\n')
+            .replace(/[^\S\n]+/g, ' ')
+            .replace(/ *\n+ */g, '\n')
+            .trim()).split('\n');
+          pieces.forEach((line, i) => {
+            if (i) insertBreak(el);
+            if (line) document.execCommand('insertText', false, line);
+          });
+          el.dispatchEvent(new Event('input', { bubbles: true }));
+          return;
+        }
         // A newline here would be a line break the canvas never chose, so
         // the whitespace collapses to single spaces.
         document.execCommand('insertText', false, smartText(raw.replace(/\s+/g, ' ')));
@@ -7243,18 +7396,28 @@
         if (insertBreak(el)) typed();
         return;
       }
-      // AND BACKSPACE PUTS THE SPACE BACK. Deleting a break -- the
-      // writer's own, or one the canvas chose and wrote into the overlay --
-      // would otherwise run the two words together ("goeshere"), because
-      // in this engine the overlay IS the model and the newline is the
-      // only character between them. One rule for both kinds, which is
-      // what makes it the exact inverse of the Enter above.
+      // AND BACKSPACE PUTS THE SPACE BACK, but only over the writer's OWN
+      // break. The model is what tells the two apart, which is the whole
+      // reason it exists: at the same index the display holds a newline
+      // either way, while `clean` holds one only where the writer typed it.
+      //   HARD -- the break is content, so taking it out restores the space
+      //   Enter absorbed, which makes the two keys exact inverses.
+      //   SOFT -- the break is the canvas's, so the browser's own Backspace
+      //   is already right: it deletes the character before the caret, and
+      //   the splice turns that into deleting the SPACE from the model,
+      //   joining the words the way any editor does at a wrapped line.
+      // Intercepting both was wrong: over a soft break it wrote a space
+      // where the model already had one, so the key did nothing at all.
       if (e.key === 'Backspace' && !e.shiftKey && !el.dataset.paras
           && el.dataset.breaks && charBefore(el) === '\n') {
-        e.preventDefault();
-        eatSpaceBack(el, ' ');
-        el.dispatchEvent(new Event('input', { bubbles: true }));
-        return;
+        const m = breakModel(el);
+        const at = caretOffset(el);
+        if (at !== null && m.clean[at - 1] === '\n') {
+          e.preventDefault();
+          eatSpaceBack(el, ' ');
+          el.dispatchEvent(new Event('input', { bubbles: true }));
+          return;
+        }
       }
       // Reordering, where an editor keeps it: on the keyboard, so the
       // toolbar stays the compact one the brief asks for. The item moves
@@ -7544,6 +7707,8 @@
   // Accepting a correction changes the text's length, which the typing path
   // forbids -- so it commits exactly the way the blur tidy-up does: write the
   // whole block, put the caret after the replacement, repaint.
+  // The proofreader's Accept is the only other code that writes to a block,
+  // and it is a splice too.
   function proofReplace(el, start, end, text) {
     // A rich block is edited in place, through the range the offsets name, so
     // the emphasis around the correction survives it.
@@ -7556,12 +7721,14 @@
       r.deleteContents();
       r.insertNode(document.createTextNode(text));
       el.normalize();
+      syncBreakModel(el);
       render();
       return;
     }
     const cur = blockText(el);
     const next = cur.slice(0, start) + text + cur.slice(end);
     el.textContent = next;
+    syncBreakModel(el);
     if (document.activeElement === el) setCaretOffset(el, start + text.length);
     if (el === EDIT.headline) headPristine = false;
     if (el === EDIT.textHead) textPristine = false;
@@ -7812,9 +7979,9 @@
         meme2: EDIT.meme2.innerHTML,
         meme3: EDIT.meme3.innerHTML,
         memeCentre: EDIT.memeCentre.innerHTML,
-        cbEyebrow: EDIT.cbEyebrow.innerHTML,
-        cbTitle: EDIT.cbTitle.innerHTML,
-        cbHead: EDIT.cbHead.innerHTML,
+        cbEyebrow: cleanHTML(EDIT.cbEyebrow),
+        cbTitle: cleanHTML(EDIT.cbTitle),
+        cbHead: cleanHTML(EDIT.cbHead),
       },
       headPristine,
       headKey,
@@ -7841,12 +8008,49 @@
       // already been caught by twice.
       cbPhoto: panelState(cbPhoto),
       cbColour,
+      // Written by every card this engine produces, so the one-time
+      // correction above knows it has nothing to do here.
+      cbBreaksFixed: true,
+      ...(cbLegacyText ? { cbLegacyText } : {}),
       filename: filenameInput.value,
     };
   }
 
-  function setState(st) {
-    if (!st) return;
+  // THE ONE-TIME CORRECTION OF LEGACY CARDS. For one day the canvas's own
+  // soft breaks were read back as the writer's and were stored with the
+  // card, so a record written then holds yesterday's wrapping frozen into
+  // its copy. Those newlines are collapsed ONCE, which lets the text reflow
+  // under the corrected engine; the words, the punctuation and the emphasis
+  // are untouched, and the originals are kept on the card as
+  // `cbLegacyText` so nothing is lost.
+  //
+  // It cannot run twice: the marker rides in the card's own state, so it is
+  // saved with it and a corrected card is never corrected again. A card
+  // made today carries the marker from `blankDoc()` and is skipped, which
+  // is what keeps a DELIBERATE break safe. Gated on the style, so no other
+  // collection's cards are touched.
+  // Known and accepted: a manual break typed during that one day goes with
+  // the frozen ones, because nothing in the record tells them apart.
+  const CB_TEXT_KEYS = ['cbEyebrow', 'cbTitle', 'cbHead'];
+  function cbFixLegacyBreaks(st) {
+    if (!st || st.cardStyle !== 'commercial' || st.cbBreaksFixed) return st;
+    const was = {};
+    let found = false;
+    CB_TEXT_KEYS.forEach((k) => {
+      const v = (st.text && st.text[k]) || '';
+      if (/\n/.test(v)) { was[k] = v; found = true; }
+    });
+    if (!found) return { ...st, cbBreaksFixed: true };
+    const text = { ...st.text };
+    CB_TEXT_KEYS.forEach((k) => {
+      if (was[k] !== undefined) text[k] = was[k].replace(/\n/g, ' ');
+    });
+    return { ...st, text, cbBreaksFixed: true, cbLegacyText: was };
+  }
+
+  function setState(raw) {
+    if (!raw) return;
+    const st = cbFixLegacyBreaks(raw);
     cardStyle = CARD_STYLES.indexOf(st.cardStyle) > 0 ? st.cardStyle : 'headline';
     EDIT.eyebrow.innerHTML = st.text.eyebrow || '';
     EDIT.headline.innerHTML = st.text.headline || '';
@@ -7857,6 +8061,10 @@
     EDIT.textHead.innerHTML = st.text.textHead || '';
     EDIT.body.innerHTML = st.text.body || '';
     MEME_EDIT.forEach((el, i) => { if (el) el.innerHTML = st.text[MEME_KEYS[i]] || ''; });
+    // A STORED CARD'S MARKUP IS THE MODEL'S -- `cleanHTML()` is what put
+    // it there -- so the pair starts again from it. Reseeding rather than
+    // splicing is right here and only here: there are no soft breaks in a
+    // record, so every newline in one is the writer's.
     EDIT.cbEyebrow.innerHTML = st.text.cbEyebrow || '';
     EDIT.cbTitle.innerHTML = st.text.cbTitle || '';
     EDIT.cbHead.innerHTML = st.text.cbHead || '';
@@ -7866,8 +8074,11 @@
     // was always drawn in.
     cbColour = CB_PRESETS.some((x) => x.key === st.cbColour)
       ? st.cbColour : CB_PRESETS[0].key;
+    // Carried so a corrected card can still be recovered from its record.
+    cbLegacyText = st.cbLegacyText || null;
     // Whatever was stored, only emphasis and paragraphs come back out of it.
     Object.values(EDIT).forEach((el) => { if (el) sanitiseRich(el); });
+    [EDIT.cbEyebrow, EDIT.cbTitle, EDIT.cbHead].forEach(reseedBreaks);
     headPristine = !!st.headPristine;
     headKey = st.headKey in HEAD_STYLES ? st.headKey : 'sans';
     textRefused = false;

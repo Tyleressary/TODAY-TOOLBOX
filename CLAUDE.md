@@ -125,6 +125,92 @@ is SCOWL's, whose licence is committed beside it and requires attribution; and
 names the general dictionary lacks belong in `assets/dictionary/today-terms.txt`
 so the whole team gets them, rather than in one person's browser.
 
+## Two rules that govern every template
+
+These two sit above the per-template notes because they govern all of them,
+and each was written after a regression that the rule would have prevented.
+Anything below this section is a consequence of these; where a per-template
+note and one of these disagree, these win.
+
+### 1. Automatic wrapping is a RENDERING decision, never a content mutation
+
+A line break the ENGINE chose belongs to the layout and nowhere else. It is
+drawn, it is mirrored into the overlay so the caret lands on the glyphs, and
+it is discarded on the next render. It is NEVER written back into the card's
+content, never stored by `getState()`, and never read back as if the writer
+had typed it.
+
+A line break the WRITER typed is content. It is stored, it survives a
+reload, it is never moved by the balancer, and it is never removed to make
+copy fit.
+
+The two are the same character on screen, which is exactly why they cannot
+be told apart by looking at the block. Any block whose overlay holds real
+newlines therefore needs a MODEL that keeps them apart: `clean` (the
+writer's characters) beside `display` (the overlay's text, the same length),
+with the engine laid out from `clean` and the caret mapped through
+`display`. The Food engine has had one since its hard breaks shipped; the
+Commercial Break card now does too.
+
+THE WORKED EXAMPLE, because it is the whole reason this is written down. The
+commercial blocks were given `data-breaks` and `inlineParas()` was taught to
+keep the newline -- one line, no model. `syncEditableBreaks()` writes the
+canvas's soft breaks into the overlay as real newlines, so the next read
+handed the engine its own breaks as the writer's. They froze; each new word
+could only extend the last frozen piece, and the ladder then spent all ten
+of its points evening out a rag it had created. Typed word by word the
+headline came out in four lines at 78px; the same copy loaded set in three
+at 82.
+
+So the invariant is testable, and `tests/card-wrapping.js` is where it is
+tested: THE SAME CONTENT AND THE SAME INTENTIONAL BREAKS MUST PRODUCE THE
+SAME LINES HOWEVER THEY WERE ENTERED -- typed character by character, typed
+word by word, pasted whole, loaded from a record, and saved and reopened.
+Any divergence between those five is this fault, whatever else it looks
+like.
+
+A card SAVED by a build that broke this rule is corrected ONCE, on restore,
+with the original kept as a recovery copy and a marker written so the
+correction cannot run again. `cbFixLegacyBreaks()` is the pattern.
+
+### 2. Readability, balance and hierarchy over size and line count
+
+Type size is not a goal and neither is filling a box. A layout is chosen for
+how it READS, and the order is: readability first, then visual balance, then
+the hierarchy between blocks, and only then the largest size that satisfies
+those.
+
+What follows from that, and is implemented rather than aspirational:
+
+- A size LADDER is bounded and short. The Commercial Break headline is
+  88-78, ten points, and 78 is a hard floor; the Text card is 65-52 for the
+  body and then 100-85 for the headline. Past the floor the card WARNS or
+  REFUSES the edit. It never keeps shrinking.
+- A STEP MUST EARN ITSELF. A smaller size is spent only on a measurable
+  improvement -- a line the card cannot show, or a rag a smaller size
+  measurably evens out (`cbEven()` ≥ 0.90 to stop looking,
+  `CB_HEAD_EVEN_GAIN` 0.08 before a step is taken). Never on a rounding
+  difference, never to fill a line, and never on line count alone.
+- A LINE COUNT IS A MAXIMUM, NOT A TARGET. Four lines is the Commercial
+  Break's ceiling, not the shape to aim at; a one-line headline is a correct
+  result.
+- THE ANSWER TO A SHORT LINE IS A NARROWER BOX, not bigger type. Both
+  Commercial Break boxes fit their own longest line.
+- WIDOWS AND AWKWARD BREAKS ARE A COST IN THE CHOICE, not a pass afterwards:
+  a function-word ending is charged inside the balancer's own cost
+  (`CB_PHRASE_FRAC`), and where geometry disagrees, geometry wins.
+- HIERARCHY IS NEVER WHAT GIVES. The Recipe card's title and headings do not
+  move while the ingredients step down; the Commercial Break name can never
+  be set below the headline's floor; the Text card's body gives way before
+  its headline does.
+- SPACING IS NOT COMPRESSED TO BUY ROOM. Leading, padding and the gaps
+  between blocks are the design's; where room is needed it comes from the
+  ladder, from a narrower box, or from a warning -- in that order.
+- A VISUAL REGRESSION BASELINE IS NOT UPDATED TO MAKE A TEST PASS. A moved
+  hash is investigated and explained in the commit that moves it, or the
+  change is wrong. Every re-recorded hash in this file names the deliberate
+  change that moved it.
+
 ## Repository conventions
 
 - Plain static HTML, CSS and JS. No build step, no bundler, no framework.
@@ -2607,21 +2693,46 @@ so the whole team gets them, rather than in one person's browser.
   is what says so: it now LOADS the examples' own copy before asserting the
   examples' own numbers (the three lines at 88, the coral box's 860) rather
   than assuming the template still carries them.
-- ENTER IS A MANUAL LINE BREAK, and the whole of it is one attribute plus
-  one line. The three blocks declare `data-breaks`, and `inlineParas()`
-  keeps the newline instead of its `replace(/\n/g, ' ')` -- with no
-  attribute every other block evaluates the expression it always did.
+- ENTER IS A MANUAL LINE BREAK, and what it took was a MODEL rather than an
+  attribute. It shipped as one line -- the three blocks declare
+  `data-breaks` and `inlineParas()` kept the newline instead of its
+  `replace(/\n/g, ' ')` -- and that was a REGRESSION, recorded here because
+  it is the worked example of the rule at the top of this file.
+  `syncEditableBreaks()` writes the canvas's chosen SOFT breaks into the
+  overlay as real newline characters, so with that branch in place the next
+  read of the block handed the engine the canvas's own breaks as if the
+  writer had typed them. They FROZE: each further word could only extend the
+  last frozen piece, which is why a headline typed word by word came out
+  `This looks / wonky because / now it goes / to the next line and it` at
+  78px where the same copy LOADED set in three even lines at 82. The frozen
+  rag then read as ragged to `cbEven()`, so the ladder spent all ten of its
+  points on a fault that was not real.
+  So `inlineParas()` IS WHAT IT ALWAYS WAS -- every newline collapses to a
+  space, for every block, which is also what keeps the recorded hashes
+  byte-identical -- and the breaks live in the CLEAN TEXT MODEL, ported from
+  the Food engine's `card-core.js` with its reasoning. `clean` holds the
+  writer's characters with hard breaks as LF and NO soft breaks in it at
+  all; `display` is the overlay's own text, the same string with the
+  canvas's soft breaks swapped in, which is LENGTH-PRESERVING and so keeps
+  every caret offset 1:1. `breakModels` is a Map keyed by the editable,
+  `syncBreakModel()` recovers each edit by prefix/suffix splice, and
+  `syncEditableBreaks()` refreshes `display` at the one place a soft break
+  is ever written. `blockRich()` hands the LAYOUT the clean string -- the
+  two are the same length, so the per-character emphasis flags map 1:1 --
+  and `cleanHTML()` is what `getState()` stores, so a saved card carries the
+  writer's breaks and never the canvas's. A wholesale rewrite (`setState()`,
+  the blur tidy, the proofreader's Accept) reseeds the pair.
+  THE NOTE THAT USED TO STAND HERE SAID NO MODEL WAS NEEDED, because
+  `syncEditableBreaks()` is length-preserving and leaves a matching index
+  alone. That is true and is not the point: the two engines' overlays differ
+  in whether a newline can be HELD, not in whether it can be READ, and the
+  character the canvas wrote is indistinguishable from the character the
+  writer typed. Do not reach for the attribute branch again.
   EVERYTHING ELSE IS THE TODAY CARDS' OWN MACHINERY, which is what the
   brief asked for: `insertBreak()` already writes a literal `\n` TEXT NODE
   (not `execCommand`, which writes two at a paragraph's end), and
   `sanitiseRich()` skips text nodes outright, so the character survives
   every keystroke.
-  NO "CLEAN TEXT" MODEL IS NEEDED HERE, and the reason is worth keeping:
-  `syncEditableBreaks()` is a LENGTH-PRESERVING whitespace swap, rewriting
-  only where the overlay and the canvas differ by space-against-newline at
-  the same index. Once the canvas also breaks at the writer's newline that
-  index MATCHES and is left alone. The Food engine needs its `clean` string
-  only because its `plaintext-only` overlay cannot hold a newline at all.
   `cbBalanceHard()` / `cbWrapHard()` split on the break FIRST and wrap each
   piece on its own, which is `wrapBalanced()`'s shape in the Food engine's
   `card-core.js` ported with its reasoning: a hard break is never moved, and
@@ -2629,14 +2740,28 @@ so the whole team gets them, rather than in one person's browser.
   `/\s/` matches it and would otherwise treat the writer's break as an
   ordinary opportunity. The arrow's shortened measure belongs to the LAST
   line of the LAST piece and nowhere else.
+- A SAVED CARD FROM THE BROKEN BUILD IS CORRECTED ONCE. Those records hold
+  the frozen breaks in their own stored text, so the fix alone would leave
+  them reading as deliberate. `cbFixLegacyBreaks()` runs in `setState()` on
+  a commercial card whose record carries no `cbBreaksFixed`, collapses `\n`
+  to a space in the three blocks, keeps the originals in `cbLegacyText` so
+  the content is recoverable, and writes the marker -- which is what stops
+  it running twice and what keeps a break typed TODAY, on a card that
+  carries the marker, exactly where the writer put it. Words, punctuation
+  and emphasis are untouched, and nothing but the commercial style is read.
+  Measured: the frozen four lines come back as the three the copy actually
+  wants at 82px, a second load changes nothing, and a deliberate break on a
+  current card survives.
 - ENTER ABSORBS THE SPACE AND BACKSPACE PUTS IT BACK, so the two are exact
   inverses -- the Food card's rule, for its measured reason: the white box
   is sized to the line's ADVANCE, so a trailing space would draw a box wider
   than the ink in it. Without the second half, deleting a break ran the two
-  words together (`goeshere`), because in this engine the overlay IS the
-  model and the newline is the only character between them; ONE rule covers
-  the writer's own break and one the canvas chose, which is what makes them
-  inverses. `eatSpaceBack()` is the primitive both use.
+  words together (`goeshere`).
+  WHICH BREAK IT IS decides whether anything is put back, and the model is
+  the only thing that can tell: over the WRITER'S break the space is
+  restored, over one the CANVAS chose the model already holds a space there
+  and `eatSpaceBack()` would write a second, so Backspace is left to the
+  browser and simply deletes it. The test is `m.clean[at - 1] === '\n'`.
   The guard in front of Enter is the text card's: nothing to break at the
   start of the block or beside a break already there, which keeps an empty
   line off the card however hard the key is hit.
@@ -2649,8 +2774,39 @@ so the whole team gets them, rather than in one person's browser.
   back; without it the length test would refuse every rewrap from then on
   and the caret would drift.
   Measured after: the caret lands on each line's first character across a
-  manual break (`0/0 19/19 24/24 39/39`), and the break survives the next
-  edit rather than being rebalanced away.
+  manual break (`0/0 19/19 24/24 39/39`), the break survives the next edit
+  rather than being rebalanced away, and all five entry routes -- character
+  by character, word by word, pasted, loaded and saved-then-reopened --
+  give the same lines, the same size and the same box.
+- A PASTE CARRIES BREAKS TOO, and it has to: the invariant above is about
+  how copy was ENTERED, and a paste is one of the five routes. The
+  no-paragraph branch of the paste handler collapsed every newline to a
+  space, so the same copy pasted set differently from the same copy typed --
+  found by the suite, not on screen. A `data-breaks` block now keeps the
+  paste's single newlines, collapsing runs of blank lines to one break
+  because a block with no paragraphs has nothing a blank line could mean,
+  and it goes in through `insertBreak()`, the same primitive the Enter key
+  uses, so the break and the space it stands in for are handled in one
+  place. Every other block evaluates the branch it always did.
+- RE-MEASURED AFTER THE FIX, over the ten-headline corpus, each headline
+  typed one word at a time AND loaded: NINE of the ten give the same size,
+  the same line count, the same box and the same lines by both routes, and
+  the tenth is the one that cannot fit at all -- where the typed card holds
+  what the floor accepted (`broadcast your years the show` refused, the rest
+  set in four lines) and the loaded one is clipped and warns, which is the
+  two documented rules rather than a divergence. Worth knowing, because it
+  looks odd and is correct: a word the floor refuses does not block a
+  SHORTER word after it, since each edit is judged on its own.
+  The corpus's typography is unchanged by any of this -- 88px on six of the
+  ten, 82 and 86 where a step earns itself, 78 once, never below it, and no
+  last line carrying a single word.
+- AND THE SUITE HAD RECORDED THE FAULT. `tests/franchises.js` asserted the
+  break's own line as `Your headline goes | here | ...`, which is the GREEDY
+  setting -- what the frozen build produced, because the canvas's break after
+  `goes` had become a second hard break. Balanced, which is what
+  `cbBalanceHard()` does to each piece, it is `Your headline | goes here |
+  ...`. The expectation was corrected and says so where it stands; a test
+  that agrees with a bug is the one thing a test cannot be allowed to do.
 - THE NAME SHRINKS BEFORE IT WRAPS, on the HEADLINE'S OWN bounded ladder --
   88 down to 78, ten points, the approved limit -- taking the largest size
   that sets it on ONE line. Measured: `Savannah Guthrie Jr` advances 811

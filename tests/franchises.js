@@ -746,13 +746,19 @@ const near = (a, b, tol) => a.every((v, i) => Math.abs(v - b[i]) <= tol);
 
   /* ---- ENTER IS A MANUAL LINE BREAK ---- */
 
-  // The three blocks declare `data-breaks`, which is the one line in
-  // inlineParas() that stops a newline becoming a space. Everything else is
-  // the TODAY cards' own machinery: insertBreak() writes a literal \n text
-  // node, sanitiseRich() skips text nodes so it survives every keystroke,
-  // and syncEditableBreaks() is a LENGTH-PRESERVING whitespace swap, so
-  // once the canvas also breaks at that index it is left alone -- which is
-  // why no separate "clean text" model is needed here.
+  // The break lives in the CLEAN TEXT MODEL -- `clean` beside `display`, the
+  // Food engine's own, ported because the first attempt (teach
+  // `inlineParas()` to keep the newline, and nothing else) made the canvas's
+  // own SOFT breaks read back as the writer's and freeze. The invariant that
+  // catches that, and the five entry routes, are tests/card-wrapping.js;
+  // what is checked here is the key itself.
+  //
+  // Worth knowing, because this file used to assert the other thing: the
+  // breaks below are the BALANCED ones. `cbBalanceHard()` splits on the
+  // writer's break and balances each piece on its own, so "Your headline
+  // goes here" is set evenly rather than greedily. The old expectation --
+  // "Your headline goes / here" -- was the FROZEN output of the regression,
+  // where the canvas's break after "goes" had become a second hard break.
   const setHead = (t) => page.evaluate(async (x) => {
     const st = window.__card.getState();
     st.text = { ...st.text, cbHead: x };
@@ -780,13 +786,13 @@ const near = (a, b, tol) => a.every((v, i) => Math.abs(v - b[i]) <= tol);
 
   await setHead('Your headline goes here and can extend up to four lines');
   const broke = await enterBefore('and can');
-  ok(broke.lines.join(' | ') === 'Your headline goes | here | and can extend | up to four lines',
+  ok(broke.lines.join(' | ') === 'Your headline | goes here | and can extend | up to four lines',
      `Enter puts the word that follows the caret on the next line -> `
      + broke.lines.join(' / '));
   // ENTER ABSORBS THE SPACE IT STANDS IN FOR, which is the Food engine's own
   // rule and here is the same measured reason: the white box is sized to the
   // line's ADVANCE, so a trailing space would draw a box wider than its ink.
-  ok(!/ \n/.test(broke.text) && broke.lines[1] === 'here',
+  ok(!/ \n/.test(broke.text) && /here$/.test(broke.lines[1]),
      `and absorbs the space it stands in for -> ${JSON.stringify(broke.lines[1])}`);
 
   // THE BREAK SURVIVES. The balancer splits on it before it wraps anything,
@@ -801,7 +807,7 @@ const near = (a, b, tol) => a.every((v, i) => Math.abs(v - b[i]) <= tol);
     await new Promise((x) => setTimeout(x, 420));
     return window.__card.layout().blocks.find((b) => b.name === 'cbHead').lines;
   });
-  ok(heldBreak[1] === 'here' && heldBreak.length === 4,
+  ok(/here$/.test(heldBreak[1]) && /^and/.test(heldBreak[2]) && heldBreak.length === 4,
      `and survives the next edit rather than being rebalanced away -> `
      + heldBreak.join(' / '));
 

@@ -18,6 +18,7 @@ node tests/card-delete.js
 node tests/card-quote.js
 node tests/card-temp.js
 node tests/card-text.js
+node tests/card-wrapping.js
 node tests/card-list.js
 node tests/card-meme.js
 node tests/card-store.js
@@ -198,6 +199,26 @@ BASE=http://localhost:9000 node tests/card-delete.js
   refused with the card unmoved, a card loaded with more than fits is
   clipped and says so with no marker beside a line it did not draw, and the
   marker in the export is the one on screen.
+- **`card-wrapping.js`** — the rule that automatic wrapping is a RENDERING
+  decision and never a content mutation, which a regression broke. Its
+  central assertion is the invariant that would have caught that on day one:
+  the same content and the same intentional breaks give the SAME lines,
+  size and box however they were entered — typed character by character,
+  typed word by word, pasted whole, loaded from a record, and saved and
+  reopened in a new tab, with and without a manual break in the copy. Then
+  the behaviour around it: Enter absorbing the space and Backspace putting
+  it back over the writer's break but not over one the canvas chose (driven
+  with real key presses, because a synthetic event carries no browser
+  default and the check would pass by accident), editing either side of a
+  break, copy added and deleted again returning the same layout, one line
+  to four with a step spent only where it earns itself and never below 78,
+  no last line carrying a single word, the arrow drawn inside the white box
+  on every headline the card accepts and held rather than drawn outside on
+  one past the ceiling, an edit past the floor refused with the card
+  unmoved, the one-time correction of cards saved by the broken build (with
+  the original kept and the marker that stops it running twice), the caret
+  still on the glyphs across a manual break, and the export agreeing with
+  the preview.
 - **`card-store.js`** — the series surviving the tab. A reload in the same
   browser context is exactly what closing and reopening a tab is, so that is
   how every check is driven. The claim being tested is not that something
