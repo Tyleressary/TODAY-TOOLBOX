@@ -691,15 +691,21 @@ const REF = {
   ok(rings.on !== 'none' && rings.on !== rings.off,
      `and the selection ring shows when the frame is picked up -> ${rings.on} / ${rings.off}`);
 
-  // THE CONTROL IS CALLED THE INSET, by request: "Image" said nothing about
-  // which of the card's pictures it was, beside a Photo control that fills
-  // the whole top of the card.
+  // THE CONTROL IS CALLED THE INSET IMAGE, by request: it said "Image",
+  // which named none of the card's pictures in particular and sat under a
+  // Photo control that fills the whole top of the card. It takes the
+  // BUILDER'S OWN WORDING for the analogous control rather than a fourth
+  // name -- asserted against that element here, so the two cannot drift
+  // apart without this failing.
   const names = await page.evaluate(() => ({
     label: document.getElementById('cbqInsetLabel').textContent.trim(),
     pick: document.getElementById('cbqInsetPick').textContent.trim(),
+    builder: document.getElementById('imageLabel').textContent.trim(),
   }));
-  ok(names.label === 'Inset' && /Inset|Replace/.test(names.pick),
-     `the control says what it places -> ${names.label} / ${names.pick}`);
+  ok(names.label === 'Inset image' && names.label === names.builder,
+     `the control is named as the Builder names its own -> ${names.label} / ${names.builder}`);
+  ok(/Add image|Replace/.test(names.pick),
+     `and its button says what it does -> ${names.pick}`);
 
   /* ---------------- EDITING CHROME AND THE EXPORT ---------------- */
 

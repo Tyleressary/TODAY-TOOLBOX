@@ -3245,15 +3245,19 @@ numbers.
   `tests/card-quote-cb.js` reads the node's COMPUTED FILL now, which is the
   only thing that could have caught it, and the check was confirmed by
   putting the bare rect back and watching it fail.
-- THE CONTROL IS CALLED THE **INSET**, by request. It said `Image`, which
-  named none of the card's pictures in particular and sat directly under a
-  `Photo` control that fills the whole top of the card. It is a FOURTH name
-  beside the three the Builder uses -- background image, inset image, social
-  comment -- and deliberately not "Inset image": this frame is fixed, bordered
-  and for cover art, where the Builder's inset image floats and is resized,
-  so one word says it is a different thing. The ids are untouched
-  (`cbqInsetLabel`, `cbqInsetPick`, `cbqInsetFile`), which is this
-  repository's standing rule: a mechanical rename buries the change that
+- THE CONTROL IS CALLED THE **INSET IMAGE**, by request. It said `Image`,
+  which named none of the card's pictures in particular and sat directly
+  under a `Photo` control that fills the whole top of the card. It takes the
+  BUILDER'S OWN WORDING for the analogous control, down to `Add image` and
+  `Remove the inset image`, rather than becoming a fourth name beside the
+  three recorded above -- background image, inset image, social comment. It
+  was `Inset` alone for one build, on the reasoning that this frame is fixed
+  and bordered where the Builder's floats and resizes; one name across the
+  toolbox was preferred, so the difference is a property of the card rather
+  than of its label. `tests/card-quote-cb.js` asserts the two labels are the
+  SAME STRING, read off both elements, so they cannot drift apart. The ids
+  are untouched (`cbqInsetLabel`, `cbqInsetPick`, `cbqInsetFile`), which is
+  this repository's standing rule: a mechanical rename buries the change that
   matters.
 - WHAT THE WRITER SETS IS WHERE IT SITS. The frame moves with the bubble's
   own two-stage gesture -- the first selection picks up the FRAME and a drag

@@ -7018,7 +7018,7 @@
     const lbl = document.getElementById('cbqInsetPick');
     const rm = document.getElementById('cbqInsetRemove');
     const opts = document.getElementById('cbqInsetOpts');
-    if (lbl) lbl.textContent = has ? 'Replace' : 'Add inset';
+    if (lbl) lbl.textContent = has ? 'Replace' : 'Add image';
     if (rm) rm.hidden = !has;
     if (opts) opts.hidden = !has;
     const zoom = document.getElementById('cbqInsetZoom');
