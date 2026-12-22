@@ -95,18 +95,77 @@ const near = (a, b, tol) => a.every((v, i) => Math.abs(v - b[i]) <= tol);
   // only on this one: a flat row of tiles cannot say which card type belongs
   // to which franchise, and Commercial Break is the only workspace that will
   // hold more than one.
-  const picker = await page.evaluate(() => ({
-    fran: [...document.querySelectorAll('#franchiseSelect option')].map((o) => o.textContent),
-    types: [...document.querySelectorAll('#cardTypeSelect option')].map((o) => o.textContent),
-    on: document.getElementById('cardTypeSelect').value,
-    tiles: document.querySelectorAll('#styleBar .style-btn').length,
-    column: !!document.querySelector('.rail-col'),
-  }));
-  ok(picker.fran.join() === 'Our 1 Question' && picker.types.join() === 'Title,Quote',
-     `two dropdowns carry the franchise and its card types -> ${picker.fran.join()} / ${picker.types.join()}`);
+  const picker = await page.evaluate(() => {
+    const row = document.getElementById('franchiseRow');
+    return {
+      franchiseSelect: !!document.getElementById('franchiseSelect'),
+      grouped: (window.__brand.franchises || []).map((f) => f.key),
+      types: [...document.querySelectorAll('#cardTypeSelect option')].map((o) => o.textContent),
+      on: document.getElementById('cardTypeSelect').value,
+      fields: row.querySelectorAll('.franchise-field').length,
+      rowH: Math.round(row.getBoundingClientRect().height),
+      fieldH: Math.round(row.querySelector('.franchise-field').getBoundingClientRect().height),
+      tiles: document.querySelectorAll('#styleBar .style-btn').length,
+      column: !!document.querySelector('.rail-col'),
+    };
+  });
+  ok(picker.types.join() === 'Title,Quote',
+     `the card-type dropdown carries the franchise's types -> ${picker.types.join()}`);
+  // THE FRANCHISE SELECT IS NOT BUILT WHILE THERE IS ONE FRANCHISE, by
+  // request: "Our 1 Question" is the only Commercial Break franchise, so the
+  // control had one answer, and a control with one answer can only make the
+  // card wrong -- the rule Align already follows on the meme card and the
+  // style bar follows for a style with no layout. The ROW is still the row,
+  // and its one field is its whole height, which is what says no empty space
+  // was left where the other one stood.
+  ok(!picker.franchiseSelect && picker.fields === 1 && picker.rowH === picker.fieldH,
+     `and no control for the only franchise there is -> ${picker.fields} field,`
+     + ` row ${picker.rowH} = field ${picker.fieldH}`);
+  // THE ARCHITECTURE IS UNTOUCHED: the record still groups the styles, and
+  // `franchiseOf()` is still what decides the list above.
+  ok(picker.grouped.join() === 'our-1-question',
+     'with the grouping itself still in the brand record');
   ok(picker.on === 'commercial', 'opening on the card the workspace opens on');
   ok(picker.tiles === 0 && !picker.column,
      'and the card-type column is gone from this page');
+
+  // AND IT COMES BACK BY ITSELF WHEN THERE IS A SECOND, which is the half of
+  // this that cannot be seen on the shipped page. The brand record is served
+  // with a second franchise appended -- `brand.js` runs before `carousel.js`
+  // and the rail reads `window.__brand.franchises` at boot, so intercepting
+  // the file is the only way to reach the branch without shipping a franchise
+  // nobody asked for.
+  //
+  // The synthetic franchise reuses `cbquote`, because `setState()` validates
+  // a style key against the FLAT list and an invented one would be refused.
+  // That is why only the CONTROL is asserted here: with two franchises sharing
+  // a key, `franchiseOf()` resolves to the first, which is the documented
+  // consequence of deriving a card's franchise from its style rather than
+  // storing it.
+  {
+    const ctx2 = await br.newContext({ viewport: { width: 1440, height: 900 } });
+    const p2 = await ctx2.newPage();
+    await p2.route('**/franchises/brand.js*', async (route) => {
+      const body = await (await route.fetch()).text();
+      await route.fulfill({ status: 200, contentType: 'application/javascript',
+        body: `${body}\nwindow.__brand.franchises.push({ key: 'second',`
+            + ` name: 'Second Franchise', styles: [{ key: 'cbquote',`
+            + ` name: 'Quote', ready: true }] });\n` });
+    });
+    await p2.goto(FR, { waitUntil: 'networkidle' });
+    await p2.waitForFunction(() => window.__card && window.__card.exportURL);
+    await p2.waitForTimeout(700);
+    const two = await p2.evaluate(() => ({
+      fran: [...document.querySelectorAll('#franchiseSelect option')].map((o) => o.textContent),
+      types: [...document.querySelectorAll('#cardTypeSelect option')].map((o) => o.textContent),
+      fields: document.querySelectorAll('#franchiseRow .franchise-field').length,
+    }));
+    ok(two.fran.join() === 'Our 1 Question,Second Franchise' && two.fields === 2,
+       `a second franchise brings the control back on its own -> ${two.fran.join()}`);
+    ok(two.types.join() === 'Title,Quote',
+       'with the card types still beside it');
+    await ctx2.close();
+  }
 
   const panels = await page.evaluate(() => ({
     commercial: !document.getElementById('panelCommercial').hidden,

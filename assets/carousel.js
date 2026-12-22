@@ -221,9 +221,25 @@ window.Carousel = (() => {
         franchiseRow.appendChild(wrap);
         return sel;
       };
-      franchiseSel = field('Franchise', 'franchiseSelect');
+      // THE FRANCHISE SELECT IS NOT BUILT UNTIL THERE ARE TWO FRANCHISES, and
+      // that is derived from the data rather than switched on: a control with
+      // one answer can only make the card wrong, which is the rule Align
+      // already follows on the meme card and the style bar follows for a style
+      // with no layout. Commercial Break ships one franchise, so the writer
+      // sees Card type alone; add a second to `brand.js` and the select
+      // appears beside it with no further change. The GROUPING still does its
+      // work unseen -- `franchiseOf()` is what decides which card types the
+      // type select lists.
+      //
+      // NOT BUILT rather than `hidden`: `.franchise-field` sets
+      // `display: flex`, and an author rule outranks the UA's `[hidden]` --
+      // the trap `.control-group[hidden]` and `.tool-panel[hidden]` already
+      // record. With one child there is no flex `gap` left behind either, so
+      // the row costs no empty space.
+      franchiseSel = FRANCHISES.length > 1
+        ? field('Franchise', 'franchiseSelect') : null;
       typeSel = field('Card type', 'cardTypeSelect');
-      FRANCHISES.forEach((f) => {
+      if (franchiseSel) FRANCHISES.forEach((f) => {
         const o = document.createElement('option');
         o.value = f.key;
         o.textContent = f.name;
@@ -235,7 +251,7 @@ window.Carousel = (() => {
       // the new layout cannot show. `setStyle()` is the same call the tiles
       // made, so a provisional card begins beside the one you were on and
       // joins the carousel only once you edit it.
-      franchiseSel.addEventListener('change', () => {
+      if (franchiseSel) franchiseSel.addEventListener('change', () => {
         const f = FRANCHISES.find((x) => x.key === franchiseSel.value);
         if (f && f.styles.length) setStyle(f.styles[0].key);
       });
@@ -243,10 +259,10 @@ window.Carousel = (() => {
     }
 
     function syncFranchiseRow(key) {
-      if (!FRANCHISES || !franchiseSel || !typeSel) return;
+      if (!FRANCHISES || !typeSel) return;
       const f = franchiseOf(key);
       if (!f) return;
-      franchiseSel.value = f.key;
+      if (franchiseSel) franchiseSel.value = f.key;
       const want = f.styles.map((st) => st.key).join();
       if (typeSel.dataset.keys !== want) {
         typeSel.textContent = '';

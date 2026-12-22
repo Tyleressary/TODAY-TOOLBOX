@@ -43,10 +43,15 @@ const REF = {
   ground: 976,
   logoX: 98,
   size: 76,
-  // The quote's letters start 45 inside the box, which is what makes room
-  // for the hanging mark; the right pad is still 31.
-  pen: 82 + 45,
-  measure: 1072 - 45 - 31,
+  // THE COLUMN IS DERIVED, not written down: the left pad is 31 -- the right
+  // pad itself -- plus however far the opening mark's ink reaches, so the
+  // MARK lands on the same 31 and the first LETTER lands on the column every
+  // line below it lands on. Measured at 76px with the template copy that is a
+  // 70.08 pad and a 970.92 measure; with no mark at all it collapses to a
+  // symmetric 31 and the full 1010. Neither is asserted as a literal -- what
+  // is asserted is the 31, at every size and in both states.
+  pad: 31,
+  bare: 1072 - 31 * 2,
   // The template copy sets in five lines at the top of the ladder.
   lines: 5,
   // One highlighted phrase: 81 tall, which is the ascent plus one pad above
@@ -121,6 +126,10 @@ const REF = {
     return out;
   }, colour);
 
+  // The template copy, which two sections below set and vary.
+  const PLAIN = '\u201cYour quote goes here and can extend to several lines. '
+    + 'Highlight whichever words carry the most meaning in the answer.\u201d';
+
   /* ---------------- THE MASTER LAYOUT ---------------- */
 
   const L0 = await layout();
@@ -190,12 +199,140 @@ const REF = {
        .blocks.find((b) => b.name === 'cbqQuote').baselines[0]))) });
   // The two strokes of the mark, then the first letter.
   const letter = hang[2] ? hang[2][0] : null;
-  ok(hang[0][0] > REF.box.x && hang[0][0] < REF.pen,
-     `the opening mark hangs inside the box's own padding -> ${hang[0][0]} between ${REF.box.x} and ${REF.pen}`);
+  // THE MARK HANGS OUTSIDE THE TEXT COLUMN AND INSIDE THE BOX'S PADDING, which
+  // is the whole rule. It is checked as a MEASURED GAP rather than as a range,
+  // because the fault it replaced passed a range test: with a fixed 45 pad the
+  // mark's ink sat on x 89 against a box edge of 82 -- seven pixels, against a
+  // right pad of 31 -- which is inside the box and still pressed on it.
+  ok(Math.abs(hang[0][0] - (REF.box.x + REF.pad)) <= 2,
+     `the opening mark's ink keeps the right pad's own 31 -> ${hang[0][0] - REF.box.x}`);
   ok(Math.abs(letter - lefts[0]) <= 2,
      `and the first LETTER lines up with the lines below it -> ${letter} against ${lefts[0]}`);
   ok(Math.max(...ink.map((r) => r.x1)) <= REF.box.x + REF.box.w,
      'and no line reaches past the box');
+
+  /* ---------------- THE COLUMN IS CONDITIONAL ---------------- */
+
+  // THE LEFT PAD IS CONDITIONAL ON THE MARK BEING THERE, and these are the
+  // assertions the rule rests on. The engine is asked nothing about its own
+  // arithmetic: the FIRST VISIBLE GLYPH's ink is scanned off the canvas and
+  // measured against the box's own left edge, which is the number a reader
+  // judges. It must be the right pad's 31 whether that glyph is a quotation
+  // mark hanging outside the text column or the first letter of unquoted copy
+  // sitting on it, at every size, in every treatment.
+  const firstInk = () => page.evaluate(() => {
+    const l = window.__card.layout();
+    const b = l.blocks.find((x) => x.name === 'cbqQuote');
+    if (!b.baselines.length) return null;
+    const cv = document.getElementById('canvas');
+    const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data;
+    const ink = (x, y) => { const i = (y * cv.width + x) * 4;
+      return Math.abs(d[i] - 54) < 20 && Math.abs(d[i + 1] - 59) < 20
+          && Math.abs(d[i + 2] - 67) < 20; };
+    const scan = (bl) => {
+      for (let x = 60; x < cv.width; x++)
+        for (let dy = -Math.round(b.size); dy <= Math.round(b.size * 0.3); dy++)
+          if (ink(x, Math.round(bl) + dy)) return x;
+      return null;
+    };
+    const rows = b.baselines.map(scan).filter((v) => v !== null);
+    return { gap: rows.length ? rows[0] - l.boxRect.x : null,
+             rows, size: b.size, n: b.lines.length,
+             pad: Math.round((b.st.boxLeft - l.boxRect.x) * 100) / 100,
+             measure: Math.round(b.st.boxW * 100) / 100 };
+  });
+
+  const QUOTED = PLAIN;
+  const BARE = PLAIN.replace(/[\u201c\u201d]/g, '');
+  const COND = [
+    ['the template copy, quoted', QUOTED, true],
+    ['the same copy with no marks at all', BARE, false],
+    ['a one-line quote', '\u201cOne short line.\u201d', true],
+    ['a one-line sentence, unquoted', 'One short line.', false],
+    ['a single quotation mark', '\u2018Set in single marks instead.\u2019', true],
+    ['a manual break after the mark', '\u201cFirst piece here\nand a second after the break.\u201d', true],
+    ['a highlight across the first line', QUOTED.replace('Your quote', '<mark>Your quote</mark>'), true],
+  ];
+  for (const [what, html, quoted] of COND) {
+    await setQuote(html);
+    const f = await firstInk();
+    ok(Math.abs(f.gap - REF.pad) <= 2,
+       `${what}: the first visible glyph keeps 31 off the box -> ${f.gap}`);
+    // The pad itself is the consequence, not the goal: with a mark it is 31
+    // plus that mark's reach, and with none it is the bare 31 and the measure
+    // is the full width the box had before the hang existed.
+    if (quoted) {
+      ok(f.pad > REF.pad + 10 && f.measure < REF.bare,
+         `   and the column has moved in for the mark -> pad ${f.pad}, measure ${f.measure}`);
+    } else {
+      ok(f.pad === REF.pad && f.measure === REF.bare,
+         `   and NOTHING is reserved for a mark that is not there -> pad ${f.pad}, measure ${f.measure}`);
+    }
+  }
+
+  // AN EMPTY BLOCK TAKES THE NO-MARK COLUMN. Its placeholder carries no mark,
+  // and reserving a hang for one nobody typed is exactly what the rule forbids.
+  await setQuote('');
+  const blank = await page.evaluate(() => {
+    const b = window.__card.layout().blocks.find((x) => x.name === 'cbqQuote');
+    return { pad: Math.round(b.st.boxLeft - 82), measure: Math.round(b.st.boxW) };
+  });
+  ok(blank.pad === REF.pad && blank.measure === REF.bare,
+     `an empty block reserves nothing for a mark either -> ${JSON.stringify(blank)}`);
+
+  // IT MOVES IN REAL TIME, which is the half of this that a writer sees: the
+  // same copy, the mark deleted and typed back, gives the wide column and then
+  // the narrow one again -- and the wrap is recalculated with it rather than
+  // the old breaks being kept.
+  await setQuote(QUOTED);
+  const q1 = await firstInk();
+  await setQuote(BARE);
+  const b1 = await firstInk();
+  await setQuote(QUOTED);
+  const q2 = await firstInk();
+  ok(q1.measure === q2.measure && q1.pad === q2.pad,
+     `deleting the mark and typing it back returns the same column -> ${q2.pad}`);
+  ok(b1.measure > q1.measure && Math.abs(b1.gap - q1.gap) <= 2,
+     `and the unquoted state is wider by the mark's own reach, on the same edge`
+     + ` -> ${b1.measure} against ${q1.measure}, gaps ${b1.gap}/${q1.gap}`);
+
+
+  // THE MARK COSTS THE MEASURE, AND AT THE FLOOR THAT CAN BE REFUSED. Adding
+  // an opening mark narrows the column by its own reach -- about 41px at 76 --
+  // so a quote that is already at the bottom of the ladder can be tipped over
+  // the ceiling by a keystroke that adds no word at all. The ladder's eight
+  // steps absorb it everywhere else: searched over a growing corpus, the only
+  // copy for which the two forms differ is copy the FLOOR is already holding
+  // (this one sets at 64px bare and would need 62 and a twelfth line quoted).
+  //
+  // The card's own hard floor is what answers it, unchanged: the edit is
+  // refused, not one pixel moves, and deleting can only shorten so the writer
+  // can always edit their way back out.
+  const TIPPING = ('A long answer that keeps going so the box climbs toward the ceiling. '
+    .repeat(3) + 'and '.repeat(35)).trim() + '.';
+  await setQuote(TIPPING);
+  const fitsBare = await page.evaluate(() => {
+    const b = window.__card.layout().blocks.find((x) => x.name === 'cbqQuote');
+    return { size: b.size, n: b.lines.length, pad: Math.round(b.st.boxLeft - 82),
+             note: document.getElementById('sizeNote').textContent };
+  });
+  ok(fitsBare.note === '' && fitsBare.pad === REF.pad,
+     `unquoted, this copy fits on the bare column -> ${fitsBare.size}px, ${fitsBare.n} lines`);
+  await setQuote(`\u201c${TIPPING}\u201d`);
+  const tipped = await page.evaluate(() => {
+    const b = window.__card.layout().blocks.find((x) => x.name === 'cbqQuote');
+    return { size: b.size, n: b.lines.length, pad: Math.round(b.st.boxLeft - 82),
+             note: document.getElementById('sizeNote').textContent,
+             text: document.getElementById('edCbqQuote').textContent.charAt(0) };
+  });
+  ok(tipped.note === '\u26a0Shorten quote.' && tipped.size === fitsBare.size
+     && tipped.n === fitsBare.n && tipped.pad === REF.pad && tipped.text !== '\u201c',
+     `and typing the marks in is REFUSED at the floor, changing nothing -> ${tipped.note}`);
+  await setQuote(TIPPING);
+  ok((await note()) === '', 'deleting them again always passes');
+  // Put the template copy back: the sections below read the card's own
+  // geometry, and a long quote has grown the white box up the card.
+  await setQuote(PLAIN);
 
   /* ---------------- THE THREE TREATMENTS ---------------- */
 
@@ -337,8 +474,6 @@ const REF = {
   // face -- it paints a rectangle behind the words -- so every advance must
   // be identical to the same copy unhighlighted. That is what keeps the
   // wrapping, the measuring and the caret exactly where they were.
-  const PLAIN = '\u201cYour quote goes here and can extend to several lines. '
-    + 'Highlight whichever words carry the most meaning in the answer.\u201d';
   await setQuote(PLAIN);
   const plainInk = (await bands(CHARCOAL)).filter((r) => r.y0 > 860 && r.y1 < REF.box.y1)
     .map((r) => [r.x0, r.x1]);
@@ -610,14 +745,21 @@ const REF = {
   /* ---------------- FRANCHISE AND CARD TYPE ---------------- */
 
   const fran = await page.evaluate(() => ({
-    franchises: [...document.querySelectorAll('#franchiseSelect option')].map((o) => o.textContent),
+    franchiseSelect: !!document.getElementById('franchiseSelect'),
+    grouped: (window.__brand.franchises || []).map((f) => f.key),
     types: [...document.querySelectorAll('#cardTypeSelect option')].map((o) => [o.value, o.textContent]),
     on: document.getElementById('cardTypeSelect').value,
     tiles: document.querySelectorAll('#styleBar .style-btn').length,
     column: !!document.querySelector('.rail-col'),
   }));
-  ok(fran.franchises.join() === 'Our 1 Question',
-     `the franchise is named in its own control -> ${fran.franchises.join(', ')}`);
+  // THE FRANCHISE SELECT IS NOT BUILT WHILE THERE IS ONE FRANCHISE, by
+  // request: a control with one answer can only make the card wrong. The
+  // GROUPING is untouched and still does its work -- `franchiseOf()` is what
+  // decides which card types the type select lists -- which is why the record
+  // is checked here beside the missing control. `tests/franchises.js` drives
+  // the two-franchise case.
+  ok(!fran.franchiseSelect && fran.grouped.join() === 'our-1-question',
+     `one franchise, so no control for it -> ${fran.grouped.join(', ')}`);
   ok(fran.types.map((t) => t[1]).join() === 'Title,Quote',
      `with its own card types under it -> ${fran.types.map((t) => t[1]).join(', ')}`);
   ok(fran.on === 'cbquote', 'which reflects the card you are on');

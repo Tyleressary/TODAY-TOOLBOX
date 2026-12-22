@@ -125,9 +125,9 @@ is SCOWL's, whose licence is committed beside it and requires attribution; and
 names the general dictionary lacks belong in `assets/dictionary/today-terms.txt`
 so the whole team gets them, rather than in one person's browser.
 
-## Two rules that govern every template
+## Three rules that govern every template
 
-These two sit above the per-template notes because they govern all of them,
+These three sit above the per-template notes because they govern all of them,
 and each was written after a regression that the rule would have prevented.
 Anything below this section is a consequence of these; where a per-template
 note and one of these disagree, these win.
@@ -210,6 +210,53 @@ What follows from that, and is implemented rather than aspirational:
   hash is investigated and explained in the commit that moves it, or the
   change is wrong. Every re-recorded hash in this file names the deliberate
   change that moved it.
+
+### 3. Hanging punctuation is CONDITIONAL, and never costs a box its padding
+
+Optical alignment earns its place only while comfortable negative space
+survives around every visible letterform and mark. So a hang belongs outside
+the TEXT COLUMN and never outside the container's own internal padding: a
+quotation mark pressed on the edge of a white box is not optical alignment, it
+is a box with no padding on one side.
+
+And the room a hang needs is CONDITIONAL ON THE PUNCTUATION ACTUALLY BEING
+THERE in the writer's text. Space is never reserved for a character that does
+not exist, and it is never bought by inserting punctuation the writer did not
+type -- that changes editorial intent, which is not the engine's to change.
+Copy that opens on a mark gets the wider column; the same copy without one
+gets the plain symmetric box and the measure back, recalculated as the writer
+adds or removes the mark.
+
+THE WORKED EXAMPLE is the Commercial Break Quote card, where both halves were
+got wrong in turn. The hang was first paid for with a FIXED pad of 45px, which
+put the first letter's ink on x 127 and the mark's own ink on **x 89 against a
+box edge of 82** -- seven pixels, where the right pad is 31. The mark was
+inside the box and still pressed on it, and the fault passed a test that only
+asked whether the mark was inside. A gap is therefore MEASURED, never bounded.
+
+The pad is derived rather than written down: `CBQ_PAD_X` plus the mark's own
+reach from `cbqLeadReach()`, which is `leadHang()` of the block's first two
+characters less the mark's left bearing plus the following letter's. It probes
+TWO CHARACTERS and never the wrapped first line, because the measure decides
+the wrap and the wrap must not be allowed to decide the measure. It is
+recomputed per candidate SIZE, so the gap holds at the floor as well as at the
+top of a ladder.
+
+A COLUMN THAT MOVES WHEN THE WRITER CHANGES THE MARK IS NOT THE COLUMN THAT
+MOVES UNDER THEM. This file's own earlier note argued for one constant pad on
+the grounds that a moving column re-breaks copy "for no reason the writer can
+see" -- and that reasoning still holds for a column that moves with a SIZE
+STEP. Adding or deleting a quotation mark is a change the writer is making,
+watching, and can undo. The two cases are not the same and must not be
+collapsed.
+
+THE ONE EXCEPTION IS NAMED HERE so that it is not later "fixed": the TODAY
+Quote card's `commitQuoteMarks()` DOES enclose a committed quote in marks on
+blur and before export. That was asked for on that card and is recorded under
+it; the Commercial Break Quote card was asked for the opposite, and gets it.
+The rule governs what an ENGINE may do on its own initiative to make a
+composition work, not a documented editorial convention a template was given
+deliberately.
 
 ## Repository conventions
 
@@ -3212,11 +3259,39 @@ numbers.
   4 inside that, so it reaches 40.84 left of the first letter's pen --
   against a pad of 31, which would have put it on the coloured ground
   outside the white box. By request the text column moved in rather than
-  the right pad tightening: `CBQ_PAD_LEFT` is **45**, the letters start at
-  x 127, the mark's ink lands inside the box's own edge, and the measure is
-  **996** where it was 1010. One number at every size rather than one per
-  step, because the hang shrinks with the type and a column that moved as
-  the ladder stepped would re-break copy for no reason the writer can see.
+  the right pad tightening -- first to a FIXED `CBQ_PAD_LEFT` of 45, which
+  was NOT ENOUGH and is recorded under the third governing rule as the fault
+  it was: measured on the rendered card, the letters inked on x 128 and the
+  MARK on x 89, which is seven pixels inside a box whose edge is 82, against
+  a right pad of 31. The mark was inside the box and still pressed on it, and
+  the test that passed it only asked whether it was inside.
+  THE COLUMN IS DERIVED NOW, AND CONDITIONAL ON THE MARK BEING THERE, which
+  is that rule's own statement: `cbqLeadReach()` and `cbqQuoteBox(reach)`.
+  The pad is `CBQ_PAD_X` -- the right pad itself -- plus the mark's measured
+  reach, so the MARK keeps the same 31 the right side keeps and the first
+  LETTER still inks on the column every line below it inks on; with no
+  opening mark nothing at all is reserved and the box is a symmetric 31/31.
+  Measured at 76px with the template copy: pad **70.08** and a **970.92**
+  measure quoted, **31** and the full **1010** unquoted, and the first
+  visible glyph 31 off the box edge in BOTH. The pad varies a few pixels with
+  the first letter's own bearing (52.6 on a single mark, 76.8 on a `“H`) and
+  the 31 does not, which is the whole point of deriving it.
+  IT IS RECOMPUTED PER CANDIDATE SIZE, which reverses this file's own earlier
+  "one number at every size": the hang shrinks with the type, so a pad sized
+  at 76 would leave a 62px mark adrift of the edge it is aligned to. Measured,
+  the gap holds at 32 with pads of 70.08 at 76px, 64.10 at 70 and 59.86 at the
+  floor of 62. The earlier reasoning -- that a column moving as the ladder
+  steps re-breaks copy for no reason the writer can see -- was about a column
+  moving UNDER the writer; adding or deleting a mark is a change they are
+  making, watching and can undo. The two are not the same case.
+  WHAT IT COSTS, recorded rather than hidden: typing an opening mark narrows
+  the measure by about 41px, so at the FLOOR the edit can be refused.
+  Searched over a growing corpus, the ladder's eight steps absorb it
+  everywhere else, and the only copy for which the two forms differ is copy
+  the floor is already holding -- one that sets at 64px bare and would need
+  62 and a twelfth line quoted. `tests/card-quote-cb.js` pins exactly that
+  case: the edit is refused, not one pixel moves, and deleting can only
+  shorten, so the writer can always edit their way back out.
   WHEN A LINE HANGS, THE OPTICAL EDGE IS ITS FIRST LETTER, which
   `hangShift()` was getting wrong: the ink correction was measured on the
   MARK, whose own bearing is 4px at 76, so the first letter landed at x 123
@@ -3241,9 +3316,9 @@ numbers.
   not.
   `breakCandidates()` HARD-CODED `BOX_W` and now takes the measure as an
   argument, defaulting to it -- the same change the Food engine's port of
-  this pass needed, for the same reason: this card sets in 996 and the
-  headline card in 1000, and a hard-coded measure would let a candidate
-  overrun one of them.
+  this pass needed, for the same reason: this card sets in 964 to 1010
+  depending on the mark, and the headline card in 1000, and a hard-coded
+  measure would let a candidate overrun one of them.
   Measured on a quote whose greedy setting strands `now.”` at 23% of the
   longest: the pass pulls it back to `single day now.”` at 71%.
 - THE TEMPLATE COPY WAS REPLACED for the same reason the Title card's was:
@@ -3302,3 +3377,20 @@ numbers.
   Quote card do not hold the same copy, so converting in place would either
   throw work away or leave fields the new layout cannot show. Selecting a
   thumbnail sets both selects from the card you are on.
+  THE FRANCHISE SELECT IS NOT BUILT WHILE THERE IS ONE FRANCHISE, by request,
+  and the condition is read from the DATA rather than switched on: "Our 1
+  Question" is the only Commercial Break franchise, so that control had one
+  answer, and a control with one answer can only make the card wrong -- the
+  rule Align already follows on the meme card and the style bar follows for a
+  style with no layout. Add a second franchise to `brand.js` and the select
+  appears beside Card type with no further change, which `tests/franchises.js`
+  drives by serving the brand record with one appended.
+  NOT BUILT rather than `hidden`, which is the usual trap here:
+  `.franchise-field` sets `display: flex` and an author rule outranks the UA's
+  `[hidden]` -- the same fact `.control-group[hidden]` and `.tool-panel[hidden]`
+  are written for. With one child the row's flex `gap` has nothing to sit
+  between either, so no empty space is left where the field was: measured, the
+  row is 36px and its one field is 36px.
+  THE GROUPING IS UNTOUCHED and still does its work unseen -- `franchiseOf()`
+  is what decides which card types the type select lists, and a card's
+  franchise is still DERIVED from its style key rather than stored.

@@ -4895,23 +4895,56 @@
                       tracking: 0.01, wordSpace: 0.210 };
   const CBQ_EYEBROW = { family: SANS, weight: 900, size: CBQ_EYE_SIZE,
                         leading: 1.00, tracking: 0.04, wordSpace: 0.240 };
-  // THE LEFT PAD IS WIDER THAN THE RIGHT, and that is what buys the hang.
-  // Measured at the top of the ladder, the opening mark's advance is 44.84px
-  // and its ink starts 4 inside that, so it reaches 40.84 left of the first
-  // letter's pen -- against a pad of 31, which would put it on the coloured
-  // ground outside the white box entirely. By request the text column moves
-  // in rather than the right pad tightening: the letters start at x 127, the
-  // mark's ink lands about 4px inside the box's own edge, and the measure is
-  // 996 where it was 1010. That cost is recorded rather than hidden.
+  // THE LEFT PAD IS CONDITIONAL ON THE MARK BEING THERE, and that is the whole
+  // of it: a hang belongs outside the TEXT column, never outside the box's own
+  // internal padding, and no room is reserved for a character the writer has
+  // not typed. The rule is recorded at the head of this file, because it
+  // governs every template that sets type in a box.
   //
-  // One number at every size rather than one per step: the hang shrinks with
-  // the type, so a pad sized for 76 only ever leaves a smaller mark more
-  // room, and a column that moved as the ladder stepped would re-break copy
-  // for no reason the writer could see.
-  const CBQ_PAD_LEFT = 45;
-  function cbqQuoteBox() {
-    return { ...CBQ_QUOTE, inkLeft: true, boxLeft: CBQ_BOX_X + CBQ_PAD_LEFT,
-             boxW: CBQ_BOX_W - CBQ_PAD_LEFT - CBQ_PAD_X };
+  // Measured on the rendered card, which is what made it a fault rather than a
+  // preference: with a fixed pad of 45 the letters inked on x 128 and the
+  // mark's own ink on 89, which is SEVEN pixels inside a box whose edge is 82,
+  // against a right pad of 31. The mark was pressed on the box.
+  //
+  // So the pad is DERIVED from the glyphs rather than written down:
+  //
+  //   no opening mark -> CBQ_PAD_X, equal to the right pad. Nothing reserved,
+  //                      the measure is the full 1010, and the box reads 31/31.
+  //   an opening mark -> CBQ_PAD_X + the mark's own measured REACH, so its ink
+  //                      lands on the same 31 the right pad keeps and the
+  //                      first LETTER still inks on the column every line
+  //                      below it inks on. 70 and a 971 measure at 76px.
+  //
+  // It is recomputed per candidate SIZE, so the 31 holds at the floor as well
+  // as at the top of the ladder -- the hang shrinks with the type, and a pad
+  // frozen at 76 would leave a 62px mark adrift of the edge it is aligned to.
+  // And it moves when the writer adds or deletes the mark, which re-wraps the
+  // copy: that is a change the writer can SEE themselves making, which is what
+  // separates it from a column that moved under them for no visible reason.
+  function cbqLeadReach(text, st, size, flags) {
+    if (!text || !HANG_OPEN.test(text)) return 0;
+    // THE PROBE IS THE BLOCK'S FIRST TWO CHARACTERS, never the wrapped first
+    // line, and that is what breaks the circularity: the measure decides the
+    // wrap, so the wrap cannot be allowed to decide the measure. Two
+    // characters is all the hang depends on -- the mark's advance and its kern
+    // with the letter after it -- and they are the same two however the copy
+    // breaks.
+    const face = flags && flags.length
+      ? variants(st)[(flags[0] || 0) & EM_FACE] : st;
+    const pair = text.slice(0, 2);
+    // The mark's advance including that kern, less its own left bearing (its
+    // ink starts inside its advance), plus the first letter's bearing, which
+    // `hangShift()` takes off to put the letter's ink on the column. What is
+    // left is the distance from the letter's ink to the mark's ink -- the
+    // visible reach, which is the only thing the padding has to clear.
+    return leadHang(pair, face, size)
+      - opticalLeft(text.charAt(0), face, size)
+      + opticalLeft(text.slice(1, 2), face, size);
+  }
+  function cbqQuoteBox(reach) {
+    const lead = CBQ_PAD_X + (reach || 0);
+    return { ...CBQ_QUOTE, inkLeft: true, boxLeft: CBQ_BOX_X + lead,
+             boxW: CBQ_BOX_W - lead - CBQ_PAD_X };
   }
   function cbqEyebrowBox() {
     return { ...CBQ_EYEBROW, inkLeft: true, boxLeft: CBQ_EYE_X + CBQ_EYE_PAD_X,
@@ -5409,14 +5442,20 @@
   // their own longest line.
   function layoutCbQuote() {
     const eyeSt = cbqEyebrowBox();
-    const quoteSt = cbqQuoteBox();
 
+    // THE COPY IS READ BEFORE THE COLUMN IS BUILT, because the column is
+    // derived from it -- whether it opens on a quotation mark, and how far
+    // that mark's ink reaches. This used to be the other way round.
     const eyeRich = blockRich(EDIT.cbqEyebrow);
     const quoteRich = blockRich(EDIT.cbqQuote);
     const eyeText = shown.cbqEyebrow ? eyeRich.text : '';
     const quoteText = quoteRich.text;
     const eyeFlags = shown.cbqEyebrow ? emFlags(eyeRich.flags) : null;
     const quoteFlags = emFlags(quoteRich.flags);
+    // An EMPTY block takes the no-mark column: the placeholder carries no
+    // mark, and reserving a hang for one nobody typed is the fault this
+    // card's own rule names.
+    let quoteSt = cbqQuoteBox(cbqLeadReach(quoteText, CBQ_QUOTE, CBQ_SIZE, quoteFlags));
 
     // An empty block reserves its PLACEHOLDER's lines, the rule the Title
     // card's own eyebrow was missing: with no lines a block has no
@@ -5426,8 +5465,12 @@
       : eyeText.trim() ? cbWrapHard(eyeText, eyeSt, eyeSt.size, eyeFlags)
       : placeholderLines(EDIT.cbqEyebrow, eyeSt, eyeSt.size);
 
-    const pick = quoteText.trim() ? cbqQuoteLines(quoteText, quoteFlags, quoteSt) : null;
-    if (pick) quoteSt.size = pick.size;
+    // The sweep hands back the STYLE it settled on as well as the lines, so
+    // the column the lines were measured in is the column they are drawn in.
+    // Recomputing the reach here instead would be a second place for the two
+    // to disagree.
+    const pick = quoteText.trim() ? cbqQuoteLines(quoteText, quoteFlags) : null;
+    if (pick) quoteSt = pick.st;
     const quoteLines = pick ? pick.lines
       : placeholderLines(EDIT.cbqQuote, quoteSt, quoteSt.size);
 
@@ -5556,15 +5599,21 @@
     return out.length ? out : [''];
   }
 
-  function cbqQuoteLines(text, flags, st) {
+  function cbqQuoteLines(text, flags) {
     let last = null;
     for (const size of CBQ_SIZES) {
-      const sized = { ...st, size };
+      // A COLUMN PER CANDIDATE SIZE. The mark's reach shrinks with the type,
+      // so the pad that keeps its ink 31 inside the box at 76 is not the pad
+      // that does it at 62 -- and the measure each candidate is wrapped in
+      // has to be the measure it would be drawn in, or the sweep would accept
+      // a size that does not fit.
+      const sized = cbqQuoteBox(cbqLeadReach(text, CBQ_QUOTE, size, flags));
+      sized.size = size;
       const lines = cbqSetLines(text, sized, size, flags);
       const band = faceBand(sized, size);
       const inkH = band.asc + band.desc + (lines.length - 1) * size * sized.leading;
       const top = CBQ_BOX_FOOT - Math.round(inkH + CBQ_PAD_TOP + CBQ_PAD_BOT);
-      last = { size, lines };
+      last = { size, lines, st: sized };
       if (top - CBQ_EYE_H >= cbqCeil()) return last;
     }
     // Nothing fits: keep the FLOOR's setting, which is the most copy the
