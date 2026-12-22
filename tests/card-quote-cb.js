@@ -646,6 +646,61 @@ const REF = {
   ok(await page.$('#cbqInsetWidth') === null,
      'the frame has no width slider to make it a different size');
 
+  // THE OVERLAY'S OWN CHROME MUST NOT PAINT. This is read as a COMPUTED FILL
+  // rather than as a canvas pixel, and that difference is the whole reason it
+  // is here: the hit node is SVG ABOVE the canvas, so it is invisible to
+  // `getImageData` and absent from the export, and every other assertion in
+  // this file is a canvas read. It shipped as a bare `<rect class="image-hit">`
+  // where the stylesheet writes `.image-hit .image-hit-rect` -- a DESCENDANT --
+  // so it matched no rule at all, took SVG's default fill of BLACK, and
+  // painted a solid black rectangle over the photograph on screen while every
+  // test passed and every export was correct.
+  const chrome = await page.evaluate(() => {
+    const g = document.querySelector('#bubbleLayer .image-hit');
+    const r = g && g.querySelector('.image-hit-rect');
+    if (!r) return null;
+    const cs = getComputedStyle(r);
+    return { tag: g.tagName, fill: cs.fill, stroke: cs.stroke,
+             events: cs.pointerEvents };
+  });
+  ok(chrome && /rgba\(0, 0, 0, 0\)|transparent|none/.test(chrome.fill),
+     `the frame's hit node paints nothing over the picture -> ${chrome && chrome.fill}`);
+  ok(chrome && chrome.events === 'all',
+     'and still takes the pointer, which is its only job');
+  // THE SAME FAULT FROM THE OTHER END: with no rule matching, the selection
+  // ring never appeared either. Selecting the frame must show it and
+  // deselecting must take it away.
+  const rings = await page.evaluate(async () => {
+    const read = () => {
+      const r = document.querySelector('#bubbleLayer .image-hit .image-hit-rect');
+      return r ? getComputedStyle(r).stroke : null;
+    };
+    const i = document.getElementById('canvas').getBoundingClientRect();
+    const ev = (t, x, y) => document.querySelector('#bubbleLayer .image-hit')
+      .dispatchEvent(new PointerEvent(t, { clientX: x, clientY: y, bubbles: true, pointerId: 1 }));
+    const cx = i.left + i.width * 0.82, cy = i.top + i.height * 0.2;
+    ev('pointerdown', cx, cy); ev('pointerup', cx, cy);
+    await new Promise((r) => setTimeout(r, 180));
+    const on = read();
+    document.getElementById('stage').dispatchEvent(
+      new PointerEvent('pointerdown', { clientX: i.left + 8, clientY: i.top + i.height - 8,
+                                        bubbles: true, pointerId: 2 }));
+    await new Promise((r) => setTimeout(r, 180));
+    return { on, off: read() };
+  });
+  ok(rings.on !== 'none' && rings.on !== rings.off,
+     `and the selection ring shows when the frame is picked up -> ${rings.on} / ${rings.off}`);
+
+  // THE CONTROL IS CALLED THE INSET, by request: "Image" said nothing about
+  // which of the card's pictures it was, beside a Photo control that fills
+  // the whole top of the card.
+  const names = await page.evaluate(() => ({
+    label: document.getElementById('cbqInsetLabel').textContent.trim(),
+    pick: document.getElementById('cbqInsetPick').textContent.trim(),
+  }));
+  ok(names.label === 'Inset' && /Inset|Replace/.test(names.pick),
+     `the control says what it places -> ${names.label} / ${names.pick}`);
+
   /* ---------------- EDITING CHROME AND THE EXPORT ---------------- */
 
   // The empty well is a wash and a dashed edge so it reads as a place a

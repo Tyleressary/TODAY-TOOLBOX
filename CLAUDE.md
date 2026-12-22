@@ -3226,6 +3226,35 @@ numbers.
   THERE IS NO SIZE CONTROL. No slider, no corner handles, no fit-on-arrival,
   so the three treatments are geometrically identical by construction rather
   than by a check.
+- THE FRAME'S HIT NODE PAINTED A BLACK BOX OVER THE PHOTOGRAPH, on screen,
+  from the moment the frame was made movable until it was reported. It
+  shipped as a bare `<rect class="image-hit">`, and every rule the stylesheet
+  writes for this chrome is a DESCENDANT selector --
+  `.image-hit-rect { fill: transparent }`, `.image-hit.is-sel
+  .image-hit-rect`, `.image-hit.is-blocked .image-hit-rect` -- so it matched
+  none of them and took SVG's own default fill, which is BLACK. Measured, the
+  node computed `rgb(0, 0, 0)`. It is `makeImageHit()`'s shape now: a `<g>`
+  carrying the state classes with an `.image-hit-rect` inside it.
+  THE SELECTION RING WAS THE SAME FAULT FROM THE OTHER END and is fixed by
+  the same change -- with no rule matching, picking the frame up showed
+  nothing at all. It is the coral ring every other picture gets.
+  WHY THE SUITE PASSED OVER IT, which is the part worth keeping: the overlay
+  is SVG ABOVE the canvas, so it is invisible to `getImageData` and absent
+  from the export -- every exported JPG was correct throughout, and every
+  assertion in this repository about this card reads canvas pixels.
+  `tests/card-quote-cb.js` reads the node's COMPUTED FILL now, which is the
+  only thing that could have caught it, and the check was confirmed by
+  putting the bare rect back and watching it fail.
+- THE CONTROL IS CALLED THE **INSET**, by request. It said `Image`, which
+  named none of the card's pictures in particular and sat directly under a
+  `Photo` control that fills the whole top of the card. It is a FOURTH name
+  beside the three the Builder uses -- background image, inset image, social
+  comment -- and deliberately not "Inset image": this frame is fixed, bordered
+  and for cover art, where the Builder's inset image floats and is resized,
+  so one word says it is a different thing. The ids are untouched
+  (`cbqInsetLabel`, `cbqInsetPick`, `cbqInsetFile`), which is this
+  repository's standing rule: a mechanical rename buries the change that
+  matters.
 - WHAT THE WRITER SETS IS WHERE IT SITS. The frame moves with the bubble's
   own two-stage gesture -- the first selection picks up the FRAME and a drag
   moves it with its size locked, a second click puts it in ADJUST mode where

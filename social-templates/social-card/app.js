@@ -6451,16 +6451,35 @@
   // the order things were painted in, which is what keeps the frame
   // reachable however the card is drawn. It stands down while the colour
   // dropper is armed, the trap the bubbles and the checkboxes both record.
-  let cbqHit = null;
+  // A GROUP WITH A RECT INSIDE IT, which is `makeImageHit()`'s own shape and
+  // is NOT a detail. Every rule the stylesheet writes for this chrome is a
+  // DESCENDANT selector -- `.image-hit-rect { fill: transparent }`,
+  // `.image-hit.is-sel .image-hit-rect`, `.image-hit.is-blocked
+  // .image-hit-rect` -- so a bare `<rect>` carrying `.image-hit` matched none
+  // of them. SVG's default fill is BLACK, and measured, the frame's hit node
+  // computed `rgb(0, 0, 0)` and painted a solid black rectangle over the
+  // photograph the moment one was added. The selection ring and the blocked
+  // dashes never appeared either, which is the same fault from the other end.
+  //
+  // IT NEVER REACHED A FILE, and that is exactly why the suite passed over
+  // it: the overlay is SVG ABOVE the canvas, the export reads the canvas, and
+  // every assertion here is a canvas-pixel read. `tests/card-quote-cb.js`
+  // reads the computed fill now, which is the only thing that could have
+  // caught it.
+  let cbqHit = null;        // the <g> that carries the state classes
+  let cbqHitRect = null;    // the rect inside it, which is what is hit
   function syncCbqLayer() {
     const l = lastLayout;
     const show = isCbQuote() && l && l.inset && !l.insetHeld;
     if (!show) {
-      if (cbqHit) { cbqHit.remove(); cbqHit = null; }
+      if (cbqHit) { cbqHit.remove(); cbqHit = null; cbqHitRect = null; }
       return;
     }
     if (!cbqHit) {
-      cbqHit = document.createElementNS(SVGNS, 'rect');
+      cbqHit = document.createElementNS(SVGNS, 'g');
+      cbqHitRect = document.createElementNS(SVGNS, 'rect');
+      cbqHitRect.setAttribute('class', 'image-hit-rect');
+      cbqHit.appendChild(cbqHitRect);
       cbqHit.addEventListener('pointerdown', onCbqDown);
       cbqHit.addEventListener('pointermove', onCbqMove);
       cbqHit.addEventListener('pointerup', onCbqUp);
@@ -6471,10 +6490,10 @@
       + (cbqSel ? (cbqAdj ? ' is-adj' : ' is-sel') : '')
       + (cbqDrag && cbqDrag.blocked ? ' is-blocked' : '');
     if (cbqHit.getAttribute('class') !== cls) cbqHit.setAttribute('class', cls);
-    cbqHit.setAttribute('x', String(l.inset.x));
-    cbqHit.setAttribute('y', String(l.inset.y));
-    cbqHit.setAttribute('width', String(l.inset.w));
-    cbqHit.setAttribute('height', String(l.inset.h));
+    cbqHitRect.setAttribute('x', String(l.inset.x));
+    cbqHitRect.setAttribute('y', String(l.inset.y));
+    cbqHitRect.setAttribute('width', String(l.inset.w));
+    cbqHitRect.setAttribute('height', String(l.inset.h));
   }
 
   // ONE DRAG, TWO MEANINGS, and which one is live is said on screen: the
@@ -6999,7 +7018,7 @@
     const lbl = document.getElementById('cbqInsetPick');
     const rm = document.getElementById('cbqInsetRemove');
     const opts = document.getElementById('cbqInsetOpts');
-    if (lbl) lbl.textContent = has ? 'Replace' : 'Add image';
+    if (lbl) lbl.textContent = has ? 'Replace' : 'Add inset';
     if (rm) rm.hidden = !has;
     if (opts) opts.hidden = !has;
     const zoom = document.getElementById('cbqInsetZoom');
