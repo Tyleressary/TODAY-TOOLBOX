@@ -4582,12 +4582,32 @@
   // the tool is opened, and U+2192 is not in the committed subset at all.
   const CB_ARROW = '\u2192';
 
+  // THE SPACING IS THE TODAY TEMPLATES', by request, and that is a design
+  // decision taken OVER the references rather than from them. The weight was
+  // never the difference -- these three blocks and the TODAY headline are all
+  // Source Sans 3 Black 900 -- but the two spacing controls were: this card
+  // shipped at `tracking: 0` with a null `wordSpace`, the face's own, which
+  // is what reproduced the supplied examples to the pixel (EX1's title inks
+  // 789px wide and the engine drew 789). Set beside a TODAY card the two read
+  // as different typography all the same, and the templates were asked to
+  // read as one family.
+  // Measured, so the size of the change is on the record: Source Sans 3 Black
+  // measures its own space at exactly 0.200em, and `wordSpace` is the TOTAL
+  // advance rather than an increment, so the TODAY headline's 0.210 is only
+  // +0.88px at 88px. The LETTER spacing is the bigger half -- 0.01em is
+  // +0.88px between every pair at 88px, and the eyebrow's 0.04em is +2.00px
+  // at 50px, which is what the eye reads first.
+  // The title and the headline are 88px display type and take the TODAY
+  // HEADLINE's pair; the eyebrow takes the TODAY EYEBROW's. Case is NOT
+  // matched: the TODAY eyebrow is uppercased and both references set this one
+  // in sentence case, so it stays as it is -- matching spacing is not
+  // matching case.
   const CB_EYEBROW = { family: SANS, weight: 900, size: 50, leading: 1.10,
-                       tracking: 0, wordSpace: null };
+                       tracking: 0.04, wordSpace: 0.240 };
   const CB_TITLE = { family: SANS, weight: 900, size: 88, leading: 1.00,
-                     tracking: 0, wordSpace: null };
+                     tracking: 0.01, wordSpace: 0.210 };
   const CB_HEAD = { family: SANS, weight: 900, size: 88, leading: 1.00,
-                    tracking: 0, wordSpace: null };
+                    tracking: 0.01, wordSpace: 0.210 };
 
   // The three boxes a Commercial Break card is built from, each derived
   // rather than placed: change the type and every edge follows.

@@ -2610,8 +2610,8 @@ What follows from that, and is implemented rather than aspirational:
   show every single day" to 86), and copy that fits at no size keeps 88 and
   warns.
   THE DEFAULT CARD IS 0.96 AT 88 and keeps the reference's own three lines.
-  Its canvas hashes `7f75c34a58f92c43` and its export `491847ed0895f064`,
-  RE-RECORDED THREE TIMES and every one of them deliberate: when the boxes
+  Its canvas hashes `c2fa0c9799848332` and its export `275844263992ebdb`,
+  RE-RECORDED FOUR TIMES and every one of them deliberate: when the boxes
   were fitted -- the reference copy's headline box came to 901 against the
   fixed 908 it had been drawn at; when the type was aligned by its ink,
   which moves each line by its own first glyph's bearing; and when the
@@ -2619,13 +2619,67 @@ What follows from that, and is implemented rather than aspirational:
   descriptive strings, which is what this pair is.
   `62de9472d21943e4` / `d8cabae38f37a502` were the fixed-width pair,
   `fdfdd09a7aca083e` / `d78d2ab596d9bf73` the pen-aligned one and
-  `ef17d37029fa3c40` / `78b6084204a6116b` the one before the copy changed.
+  `ef17d37029fa3c40` / `78b6084204a6116b` the one before the copy changed,
+  and `7f75c34a58f92c43` / `491847ed0895f064` the one before the card took
+  the TODAY templates' letter and word spacing -- see the spacing note
+  below, which is the fourth and is what this pair is:
+  `c2fa0c9799848332` / `275844263992ebdb`.
   It costs 0.2 to 1.3ms a layout against a ~37ms keystroke budget, and the
   caret still lands on each line's first character -- hit-tested, because
   the overlay is given the canvas's own breaks. The hard floor below left
   both hashes byte-identical, which is what says the arrow's new place in
   the ladder did not move the reference card; measured with one probe before
   and after, the layout costs the same within noise.
+- THE SPACING IS THE TODAY TEMPLATES', AND THAT OVERRIDES THE REFERENCES.
+  Set beside a TODAY headline card, this card read as different typography,
+  and the weight was never why: both are Source Sans 3 BLACK 900. The two
+  spacing controls were. This card shipped at `tracking: 0` with a null
+  `wordSpace` -- the face's own -- which is exactly what reproduced the
+  supplied examples, EX1's title inking 789px where the engine drew 789. It
+  was asked to match the TODAY templates anyway, so the templates read as
+  one family, and that is a DESIGN DECISION TAKEN OVER THE REFERENCE MATCH
+  rather than a correction of a fault. The title and the headline take the
+  TODAY HEADLINE's pair (`tracking: 0.01`, `wordSpace: 0.210`) and the
+  eyebrow the TODAY EYEBROW's (0.04 / 0.240).
+  MEASURED, because the arithmetic is not what it looks like: `wordSpace` is
+  the TOTAL advance of a space in em and NOT an increment (the note at the
+  head of the file says so), and Source Sans 3 Black measures its own space
+  at exactly 0.200em -- so the TODAY headline's 0.210 is only +0.88px at
+  88px. THE LETTER SPACING IS THE BIGGER HALF: 0.01em is +0.88px between
+  every pair at 88, and the eyebrow's 0.04em is +2.00px at 50, which is what
+  the eye reads first.
+  CASE IS NOT MATCHED. The TODAY eyebrow is uppercased (`app.js` and
+  `#edEyebrow` in the stylesheet); both Commercial Break references set
+  theirs in sentence case and it stays that way. Matching spacing is not
+  matching case, and the second was not asked for.
+  NOTHING ELSE NEEDED EDITING, which is worth knowing: `placeEditable()`
+  derives the overlay's `letterSpacing` and `wordSpacing` from the same block
+  style, so the caret followed the canvas for free -- hit-tested at 0/0 on
+  every line of all three blocks.
+  THE DEFAULT CARD'S COMPOSITION DID NOT MOVE, which is what says this was
+  spacing and nothing else: the headline still sets in the SAME three lines
+  at 88px, the name on one line at 88, the eyebrow on one at 50, and nothing
+  overflows. Only the two boxes widened, each fitting its own longest line --
+  coral 844 to 860, headline 867 to 884. The coral box landing on 860 is
+  arithmetic rather than its ceiling: the title inks 787px with 35 and 38 of
+  padding, which is the references' own 34/37.
+  WHAT IT COST, measured over the ten-headline corpus and recorded because it
+  is a real loss: nothing that fitted before overflows now, but wider lines
+  need more room, so a headline the bounded ladder could once improve it now
+  cannot. "What was the hardest scene to shoot and why do you think that was"
+  was set at 78px in three even lines (evenness 0.92); at this spacing no
+  size between 88 and 78 reaches three lines, so there is no gain to buy and
+  it correctly keeps 88 in four (0.72). The ten points are the approved limit
+  and the ladder is obeying it -- but the setting is less even than it was,
+  and that is the price of the wider spacing rather than a bug to chase.
+  `tests/franchises.js` swapped its worked example to "Who would you cast as
+  the lead in a remake", which still steps (88 to 80, three lines to two,
+  0.90), so the rule is still pinned by a case that exercises it.
+  AND THE CARD NO LONGER REPRODUCES THE EXAMPLES' OWN SETTING. The
+  reference copy sets in FOUR lines at 88 where it set in three. That
+  assertion is kept in the suite rather than deleted, re-pointed at what the
+  card now draws and saying why, so the cost stays visible to whoever reads
+  it next.
 - THE BOX IS A HARD FLOOR AND AN EDIT THAT OVERRUNS IT IS REFUSED. The card
   used to warn and go on taking copy, so a writer could type past four lines
   and watch the arrow be drawn OUTSIDE the white box -- which is what a
@@ -2825,8 +2879,9 @@ What follows from that, and is implemented rather than aspirational:
   would all be nagged at by the sentence-level rules.
 - WHAT WAS ALREADY TRUE and was NOT rebuilt, because the brief asked for the
   TODAY functionality rather than a second copy of it: the face's own
-  kerning, `tracking: 0` and a null `wordSpace` (the TODAY headline's 0.21em
-  word space is THAT card's design and must not be copied here), the
+  kerning (the SPACING was `tracking: 0` and a null `wordSpace` here and is
+  the TODAY templates' now -- see the spacing note above, which replaced
+  this file's instruction that it "must not be copied here"), the
   balanced breaks, the bounded ladder, the box fitting and its equal
   padding, the hard floor and its warning, and the smart-punctuation pass on
   blur. WIDOWS likewise: `cbEven()` already drives them out, measured over

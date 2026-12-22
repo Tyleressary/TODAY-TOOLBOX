@@ -578,8 +578,11 @@ const COPY = 'This looks wonky because now it goes to the next line and it';
              marker: after.cbBreaksFixed, recovery: after.cbLegacyText,
              twice: window.__card.getState().text.cbHead };
   });
+  // 80px since the card took the TODAY templates' spacing; it was 82 at the
+  // face's own. The LINES are what this check is about and they are the same
+  // three either way.
   ok(!/\n/.test(legacy.head) && !/\n/.test(legacy.title)
-     && legacy.lines.length === 3 && legacy.size === 82,
+     && legacy.lines.length === 3 && legacy.size === 80,
      `the frozen breaks are collapsed and the copy sets as it should `
      + `-> ${legacy.size}px, ${legacy.lines.join(' / ')}`);
   ok(legacy.recovery && /\n/.test(legacy.recovery.cbHead)
