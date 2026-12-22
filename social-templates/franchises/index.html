@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="../../assets/carousel.css?v=4">
   <!-- The workspace's own layout, SHARED with the Carousel Builder: this
        is the same application with a brand record on it, not a copy. -->
-  <link rel="stylesheet" href="../social-card/style.css?v=59">
+  <link rel="stylesheet" href="../social-card/style.css?v=60">
 </head>
 <body class="artkit">
   <!-- THE ARTKIT HEADER. One bar on every editing page: the lockup, a way
@@ -135,6 +135,17 @@
           <div class="edit-text on-light" id="edCbHead" contenteditable="true" data-rich="1" data-breaks="1"
                role="textbox" aria-label="Commercial Break headline"
                data-placeholder="Click to add a headline" hidden>Your headline goes here and can extend up to four lines</div>
+          <!-- Commercial Break's QUOTE card. Its eyebrow is a label on a
+               coloured box and its quote is the card's whole content, so both
+               take data-breaks and the clean-text model that keeps the
+               writer's own line breaks apart from the canvas's. The quote
+               carries .on-light because it is charcoal on a white box. -->
+          <div class="edit-text" id="edCbqEyebrow" contenteditable="true" data-rich="1" data-breaks="1"
+               role="textbox" aria-label="Quote card eyebrow"
+               data-placeholder="Eyebrow" hidden>THE ANSWER</div>
+          <div class="edit-text on-light" id="edCbqQuote" contenteditable="true" data-rich="1" data-breaks="1"
+               role="textbox" aria-label="Quote card quote"
+               data-placeholder="Click to add a quote" hidden>“Your quote goes here. Highlight important words to emphasize the most meaningful part of the answer.”</div>
         </div>
         <!-- Bubble chrome and hit targets. Deliberately an SVG over the canvas
              rather than canvas drawing: selection rings and guides can then
@@ -234,6 +245,12 @@
         <div class="segmented" id="emphasisRow" role="group" aria-labelledby="emphasisLabel">
           <button type="button" id="boldBtn" title="Bold the selection"><b>B</b></button>
           <button type="button" id="italicBtn" title="Italicize the selection"><i>I</i></button>
+          <!-- HIGHLIGHT, the Quote card's own third emphasis. It sits with
+               the other two because it IS one -- a per-character flag the
+               same machinery carries -- and it disables itself on every
+               other style rather than appearing and vanishing. -->
+          <button type="button" id="markBtn" title="Highlight the selection"
+                  aria-label="Highlight"><span class="mark-swatch">H</span></button>
         </div>
       </div>
       <div data-styles="headline quote" class="control-group ctl-text">
@@ -313,6 +330,51 @@
               <button type="button" class="btn-mini" id="socialAdjust" aria-pressed="false"
                       title="Move the screenshot inside its frame instead of moving the frame">Adjust</button>
             </div>
+          </div>
+        </div>
+      </div>
+      <!-- COMMERCIAL BREAK'S COLOUR AND ITS PHOTOGRAPH, shared by the two
+           Commercial Break styles rather than built twice. The Title card
+           and the Quote card are not one card switching layouts -- a style
+           button starts a NEW card -- but they bind the same element ids,
+           so a second Colour row or a second file input would be a second
+           binding to keep in step, which is exactly what this panel exists
+           to prevent.
+           THREE APPROVED COMBINATIONS, so Colour is a selector and never a
+           colour picker: the free Background and Headline box controls that
+           shipped on this card came out by request, and these replaced
+           them. Named by the GROUND, which is the thing that changes most
+           and what the thumbnail shows; `--select` says which one you are
+           on, per the design system's one rule for that. -->
+      <div data-styles="commercial cbquote" class="control-group ctl-cb-colour">
+        <span class="control-label" id="cbColourLabel">Colour</span>
+        <div class="segmented" id="cbColourRow" role="group"
+             aria-labelledby="cbColourLabel">
+          <button type="button" data-v="blue" class="active">Blue</button>
+          <button type="button" data-v="yellow">Yellow</button>
+          <button type="button" data-v="coral">Coral</button>
+        </div>
+      </div>
+      <!-- The card's own photograph: the Title card's frame, the Quote
+           card's full-bleed well. One picture either way, cropped in place,
+           so one control. -->
+      <div data-styles="commercial cbquote" class="control-group ctl-cb-photo">
+        <div class="image-rows" role="group" aria-labelledby="cbPhotoLabel">
+          <div class="image-row">
+            <span class="control-label" id="cbPhotoLabel">Photo</span>
+            <label class="btn-mini" for="cbPhotoFile" id="cbPhotoPick">Add photo</label>
+            <input type="file" id="cbPhotoFile" accept="image/*" class="sr-field">
+            <button type="button" class="btn-mini" id="cbPhotoRemove"
+                    title="Remove the photo" hidden>&#10005;</button>
+          </div>
+          <div class="image-only" hidden id="cbPhotoOpts">
+            <div class="image-row">
+              <label class="slider-label" for="cbPhotoZoom">Zoom</label>
+              <input type="range" id="cbPhotoZoom" min="1" max="3" step="0.01" value="1">
+              <button type="button" class="btn-mini" id="cbPhotoReset"
+                      title="Back to the whole photograph, uncropped">Reset</button>
+            </div>
+            <p class="image-hint">Drag the photo on the card to reposition it.</p>
           </div>
         </div>
       </div>
@@ -407,22 +469,6 @@
                box control were here and came out by request, until three
                approved combinations arrive as presets. -->
           <div class="tool-panel layout-panel" id="panelCommercial" data-style="commercial" hidden>
-            <!-- THREE APPROVED COMBINATIONS, so this is a selector and never
-                 a colour picker: the free Background and Headline box
-                 controls that shipped here came out by request, and these
-                 are what replaced them. Named by the GROUND, which is the
-                 thing that changes most and what the thumbnail shows.
-                 `--select` says which one you are on, per the design
-                 system's one rule for that. -->
-            <div class="control-group ctl-cb-colour">
-              <span class="control-label" id="cbColourLabel">Colour</span>
-              <div class="segmented" id="cbColourRow" role="group"
-                   aria-labelledby="cbColourLabel">
-                <button type="button" data-v="blue" class="active">Blue</button>
-                <button type="button" data-v="yellow">Yellow</button>
-                <button type="button" data-v="coral">Coral</button>
-              </div>
-            </div>
             <div class="control-group ctl-cb-show">
               <span class="control-label">Show</span>
               <div class="toggle-row">
@@ -430,23 +476,46 @@
                 <label><input type="checkbox" id="cbArrowToggle" checked> Arrow</label>
               </div>
             </div>
-            <div class="control-group ctl-cb-photo">
-              <div class="image-rows" role="group" aria-labelledby="cbPhotoLabel">
+          </div>
+          <!-- THE QUOTE CARD'S OWN PANEL. Colour and the photograph are in the
+               shared panel above, because the Title card binds the same ids;
+               what is left is the eyebrow's switch and the bordered image,
+               which only this style has. -->
+          <div class="tool-panel layout-panel" id="panelCbQuote" data-style="cbquote" hidden>
+            <div class="control-group ctl-cbq-show">
+              <span class="control-label">Show</span>
+              <div class="toggle-row">
+                <label><input type="checkbox" id="cbqEyebrowToggle" checked> Eyebrow</label>
+              </div>
+            </div>
+            <!-- THE BORDERED IMAGE. Its WIDTH is the only size control: the
+                 height follows the picture's own aspect, because the artwork
+                 is shown whole -- a book's title and its author's name are
+                 the point of putting it on the card. Where the frame SITS is
+                 the template's, so there is no position control and no
+                 second editing mode; a drag on the card crops, as it does on
+                 every other Commercial Break picture. -->
+            <div class="control-group ctl-cbq-inset">
+              <div class="image-rows" role="group" aria-labelledby="cbqInsetLabel">
                 <div class="image-row">
-                  <span class="control-label" id="cbPhotoLabel">Photo</span>
-                  <label class="btn-mini" for="cbPhotoFile" id="cbPhotoPick">Add photo</label>
-                  <input type="file" id="cbPhotoFile" accept="image/*" class="sr-field">
-                  <button type="button" class="btn-mini" id="cbPhotoRemove"
-                          title="Remove the photo" hidden>&#10005;</button>
+                  <span class="control-label" id="cbqInsetLabel">Image</span>
+                  <label class="btn-mini" for="cbqInsetFile" id="cbqInsetPick">Add image</label>
+                  <input type="file" id="cbqInsetFile" accept="image/*" class="sr-field">
+                  <button type="button" class="btn-mini" id="cbqInsetRemove"
+                          title="Remove the image" hidden>&#10005;</button>
                 </div>
-                <div class="image-only" hidden id="cbPhotoOpts">
+                <div class="image-only" hidden id="cbqInsetOpts">
                   <div class="image-row">
-                    <label class="slider-label" for="cbPhotoZoom">Zoom</label>
-                    <input type="range" id="cbPhotoZoom" min="1" max="3" step="0.01" value="1">
-                    <button type="button" class="btn-mini" id="cbPhotoReset"
-                            title="Back to the whole photograph, uncropped">Reset</button>
+                    <label class="slider-label" for="cbqInsetWidth">Width</label>
+                    <input type="range" id="cbqInsetWidth" min="160" max="420" step="2" value="322">
                   </div>
-                  <p class="image-hint">Drag the photo on the card to reposition it.</p>
+                  <div class="image-row">
+                    <label class="slider-label" for="cbqInsetZoom">Zoom</label>
+                    <input type="range" id="cbqInsetZoom" min="1" max="3" step="0.01" value="1">
+                    <button type="button" class="btn-mini" id="cbqInsetReset"
+                            title="Back to the whole image, uncropped">Reset</button>
+                  </div>
+                  <p class="image-hint">Drag the image on the card to reposition it.</p>
                 </div>
               </div>
             </div>
@@ -496,7 +565,7 @@
   <!-- The brand record must load BEFORE the engine, which reads it at
        boot, exactly as the export dialog must sit above these tags. -->
   <script src="brand.js?v=1"></script>
-  <script src="../social-card/app.js?v=76"></script>
+  <script src="../social-card/app.js?v=77"></script>
   <script src="../../assets/carousel.js?v=4"></script>
   <script src="../social-card/carousel.js?v=15"></script>
 

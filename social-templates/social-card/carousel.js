@@ -63,6 +63,10 @@
       // And its colour, or choosing a preset on a provisional card would
       // not commit it and the next selection would throw the card away.
       st.cbColour,
+      // The Quote card's bordered image: its own picture, its own crop and
+      // its own width, for the reason above -- `st.text` already carries
+      // the quote and the eyebrow, and `st.shown` the eyebrow's switch.
+      st.cbqInset ? [panel(st.cbqInset), st.cbqInset.w] : null,
     ]);
   }
 

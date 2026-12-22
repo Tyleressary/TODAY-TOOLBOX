@@ -130,6 +130,19 @@
   border-radius: 4px;
 }
 
+/* THE OVERLAY PAINTS NOTHING, and a highlight is the one piece of emphasis
+   that would. `<mark>` carries a yellow background and black type in every
+   browser's own sheet, so a highlighted run in the invisible overlay would
+   draw a second, brighter yellow block over the canvas's own -- measured,
+   #ffff00 against the card's #ffe477 -- and black words over the transparent
+   ones. The canvas draws the highlight; the overlay only has to hold the
+   characters. Bold and italic need no such rule: they inherit the
+   transparent colour and are the overlay's own way of mirroring the face. */
+.edit-text mark {
+  background: transparent;
+  color: inherit;
+}
+
 .edit-text::selection { background: rgba(255, 255, 255, 0.38); }
 
 .edit-text:hover { box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.45); }
@@ -399,6 +412,12 @@
    12, so only 5 are left beside them and three pills do not fit in that. */
 .card-tools .ctl-cb-colour { order: 9;  grid-column: 1 / span 12; }
 .card-tools .ctl-cb-photo  { order: 11; grid-column: 1 / -1; }
+/* The Quote card's own two. Show takes the Title card's slot beside
+   Emphasis -- the two are never on screen together -- and the bordered
+   image follows the photograph, across the width, because it opens to
+   three rows once a picture is in it and collapses to one when not. */
+.card-tools .ctl-cbq-show  { order: 8;  grid-column: span 12; }
+.card-tools .ctl-cbq-inset { order: 12; grid-column: 1 / -1; }
 
 /* The one line of instruction in the toolbox, and it earns its place: a
    drag on the canvas is the crop, and nothing else on the card says so. */

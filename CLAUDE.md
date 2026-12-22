@@ -2956,3 +2956,178 @@ What follows from that, and is implemented rather than aspirational:
   column and lands UNDER Emphasis, where the pointer cannot reach it:
   measured, the Arrow checkbox was unclickable until the rules were
   written.
+
+## Franchises — the Commercial Break Quote card
+
+- THERE ARE TWO COMMERCIAL BREAK CARD TYPES NOW: the one above is **Title**
+  and this is **Quote**, the answer card that follows it in a carousel. Only
+  the LABEL moved -- the keys are still `commercial` and `cbquote`, because a
+  mechanical rename churns every file and buries the change that matters, the
+  rule this repository follows everywhere. `brand.js` lists them in that
+  order, and the order is load-bearing: the workspace opens on `styles[0]`.
+- It is a LAYOUT AND A SET OF BLOCKS, never a second engine -- the Quote,
+  Text, Meme and Commercial cards' own rule. `layoutCbQuote()` sits beside
+  `layoutCommercial()` and is reached through `cardStyle`; the recorded
+  hashes say the sixth layout touched nothing: `a14fcf56d18e9ea3`,
+  `dadee5dc637029f2`, `3944407463`, `c2fa0c9799848332`,
+  `275844263992ebdb` and the six default exports are all byte-identical.
+  WORTH KNOWING, because it is the one thing that nearly went wrong: it was
+  written as a second `layoutQuote()`, which SHADOWS the TODAY quote card's
+  function of that name -- function declarations hoist, so the later one
+  wins and the TODAY quote card was being handed a Commercial Break layout.
+  The suite caught it. Two layouts in one engine cannot share a name.
+- EVERY NUMBER IS MEASURED off the three supplied 1200x1500 references, one
+  per colour treatment, found by scanning each for runs of colour:
+
+  | | blue 383 | coral 384 | yellow 385 | master |
+  |---|---|---|---|---|
+  | quote box | x 82..1153 (1072), y 847..1305 | identical | identical | as measured |
+  | eyebrow box | x 71..564 (494), y 784..851 (68) | identical | x 70 | x 71 |
+  | image frame | x 832..1153 (322), y 66..550 | identical | identical | as measured |
+  | ground block top | **976** | **976** | **990** | **976** |
+  | lockup ink x | **87** | 110 | 110 | **98** |
+  | frame border | L20 R20 T31 B32 | identical | T31 B31 | **uniform 20** |
+
+  WHERE THE THREE DISAGREE IS WHERE THE INCONSISTENCIES WERE, which is what
+  the brief asked to correct: the ground takes two of three, the border is
+  UNIFORM 20 with the frame grown from the artwork (`frame = picture + 20`
+  all round, so it behaves for a square and a landscape picture too), and the
+  lockup's visible ink aligns to **x=98**, where the Title card already draws
+  it, so both card types share one left edge in the same carousel. Both of
+  those were decided by request.
+- THE PRESET IS FIVE COLOURS AND A LOCKUP, NEVER A LAYOUT, and the references
+  prove it: they are identical to the pixel across the three treatments, so
+  the suite asserts that changing colour changes NO coordinate at all -- the
+  brief's own test. The ROLES are the Title card's own, measured rather than
+  assumed: ground `bg`, eyebrow box `box`, quote box `CB_WHITE`, frame border
+  `bg`. The eyebrow's INK is the one addition, `qEyebrow`, and it is measured
+  too -- white on blue's coral box and on yellow's blue box, and `CB_BG` blue
+  on coral's yellow box. The quote itself is charcoal on its white box under
+  every one.
+- TYPE SOLVED, NOT EYEBALLED. The quote is **76px** and three independent
+  measurements agree: the sheet's own line widths fit at a mean error of
+  1.2px, the face's band heights to 0.4px, and the line pitch is exactly 76
+  at leading 1.00. The eyebrow is **57px** -- its cap measures 38 exactly.
+  The box's padding solves off the face band at 76px (ascent 56, descent 16)
+  to exactly **58 above and 25 below**. Both blocks take the TODAY templates'
+  own letter and word spacing, as the Title card's do.
+- THE QUOTE MARK DOES NOT HANG, and that is a per-block decision rather than
+  a change to the mechanism: `st.noHang` gates `leadHang()` in `hangShift()`,
+  the ONE place a line's x is decided. Hanging is the TODAY quote card's
+  typographic decision and its own reference asks for it; these three do NOT
+  -- measured, their five lines all ink at x 112..115 with the opening mark
+  on the same edge as every other line, inside a box whose own edge is 30px
+  further left, so a hung mark would stand outside the white box entirely.
+  Guarding the READER is what leaves every other card's expression the one it
+  always evaluated.
+- THE BOX GROWS UPWARD FROM A FIXED FOOT at 1306, which is the one way this
+  card differs from the Title card, whose boxes fit their longest line. Its
+  WIDTH is fixed at the reference's 1072 -- the brief asks it to keep its
+  established horizontal width -- so a one-line and a nine-line quote sit on
+  the same line at the bottom of the card. The CEILING is what stops it:
+  `cbqCeil()` is 42% of the ground block, below which the card stops being a
+  photograph with a quote under it and becomes a quote with a strip of
+  picture.
+- THE LADDER IS BOUNDED, **76 down to 62**, and the gain it is judged on is
+  FITTING rather than evenness -- which is the honest difference from the
+  Title card's headline, where a step has to earn itself against `cbEven()`.
+  Past the floor the edit is REFUSED and the card says `Shorten quote.`,
+  joining the mechanism the text card's floor and the meme card's captions
+  already use (`guardedStyle()`, `guardedBlocks()`, `refuseEdit()`) rather
+  than growing one of its own. Deleting can only shorten, so it always
+  passes and the writer can always edit their way back out; a card LOADED
+  past the limit is not an edit and is not refused.
+- THE WRITER'S OWN LINE BREAKS come free and MUST: the two blocks carry
+  `data-breaks` and the CLEAN-TEXT MODEL the Title card already has. The
+  invariant at the head of this file is tested on this card in
+  `tests/card-quote-cb.js` as well as on the Title card -- typed character by
+  character, pasted whole, loaded from a record, and saved and reopened all
+  give the same lines, the same size and the same box, and the record holds
+  the two breaks the writer typed and none of the canvas's.
+- HIGHLIGHT IS A THIRD EMPHASIS FLAG, `EM_MARK = 4` with a `MARK_TAG` of
+  `<mark>`, which is the smallest extension the per-character flags allow and
+  keeps every existing index working. It is the ONE emphasis that does not
+  change the FACE -- it paints a rectangle behind the words -- so every face
+  lookup masks it off with `EM_FACE = EM_BOLD | EM_ITALIC`, and the suite
+  asserts that a highlight moves no glyph. The three lookups are in
+  `measureFlagged()`, `hangShift()` and `drawLine()`; `vs[f & EM_FACE]` is
+  identical to `vs[f]` for every flag that existed before, which is what
+  keeps the hashes byte-identical. Both `readNode()` AND `inlineParas()` read
+  the tag: the first was patched alone and the flags never reached these
+  blocks, which compute theirs in the second.
+  It is drawn as a pass BEFORE any type, the meme strips' own shape and for
+  their reason: the bands are taller than the pitch, so two highlighted lines
+  overlap and interleaving the passes would paint the second band over the
+  first line's descenders.
+  THE BAND STOPS AT THE BASELINE, which is measured and was got wrong first:
+  the reference's yellow runs y 968..1048 on a line whose baseline is 1037,
+  so it is the ascent plus 12.5px above and the SAME 12.5 below -- 56.5 + 25
+  is its 81. Including the descender gives 97 and drops the yellow a sixth of
+  a line into the copy below. Horizontally it runs x 191..809 where the
+  marked words ink 201..803, so about 8px each side, and the pad is on the
+  ADVANCE and never on the ink -- the Food card's rule, here because a
+  highlight that wraps would otherwise start its two rects on two different
+  edges. Both pads are em factors so they travel with the ladder.
+  THE OVERLAY PAINTS NOTHING, and this is the one piece of emphasis that
+  would: `<mark>` carries a yellow background and black type in every
+  browser's own sheet, so `.edit-text mark` turns both off. Bold and italic
+  need no such rule -- they inherit the transparent colour.
+- `opticalLeft()` WAS READING THE CANVAS'S LEFTOVER ALIGNMENT, and that is a
+  bug this card's highlight exposed rather than introduced.
+  `actualBoundingBoxLeft` is measured FROM THE ALIGNMENT POINT, so under
+  `textAlign: 'left'` it is the first glyph's own side bearing and under
+  `'center'` it is half the line's advance -- and `drawLine()` leaves the
+  canvas CENTRED on its way out, so only the FIRST line of a block was ever
+  measured under the alignment it is drawn in. Measured: lines 2 to 5 of a
+  highlighted quote were drawn 350px right of line 1. It sets the alignment
+  itself now and puts it back. Every other caller is unchanged, because they
+  were already being measured left-aligned.
+- THE FRAME DOES NOT MOVE, and that is a decision rather than an omission:
+  all three references place it identically, this card's own rule is that
+  THE PICTURE IS CROPPED IN PLACE, and a draggable frame would need the
+  second editing mode the meme card deliberately dropped. So the writer
+  controls the WIDTH -- which is what a book cover's shape actually needs --
+  and the crop, and nothing else. The height follows the picture's own
+  aspect, because the artwork is shown WHOLE: a book's title and its
+  author's name are the point of putting it on the card, so it is CONTAIN
+  and never cover, and `Reset` is the undo for the zoom and the pan that are
+  the only things able to hide any of it.
+- IT HAS ONE RAIL, derived rather than written down: the frame's bottom may
+  not reach whatever the quote's stack puts under it -- the eyebrow when it
+  is shown, the white box when it is not -- with the BUBBLE's own clearance
+  between, because "keeps off the type" should mean the same number
+  everywhere in this engine. A picture FITS ITSELF ON ARRIVAL, stepping the
+  float's own 6% down from 322 to the first width with room, and NEVER AGAIN:
+  a size the writer chose is not altered behind their back. THE COPY WINS, so
+  a quote that later grows into the frame HOLDS it -- never clipped, never
+  drawn over the eyebrow, never shrunk -- says `No room for the image.`, and
+  puts it down again by itself at the size it had the moment there is room.
+  When nothing fits at all the reference's width is kept rather than the
+  smallest tried, so shortening the quote brings back the composition the
+  references show rather than a thumbnail.
+- COLOUR AND THE PHOTOGRAPH ARE SHARED BY THE TWO CARD TYPES and live in the
+  SHARED panel with `data-styles="commercial cbquote"`. They are not one card
+  switching layouts -- a style button starts a NEW card -- but they bind the
+  same element ids, so a second Colour row or a second file input would be a
+  second binding to keep in step, which is the whole reason that panel
+  exists. The well's photograph IS `cbPhoto`. What is left in the Quote
+  card's own panel is the eyebrow's switch and the bordered image, and a
+  quote card therefore shows exactly five groups: Emphasis, Colour, Photo,
+  Show and Image.
+- A FILE DROPPED ON A COMMERCIAL BREAK CARD went into `photo`, the full-bleed
+  field neither layout reads, so the dragover wash said a drop would land and
+  then nothing happened. It goes to the picture under the pointer now: on a
+  quote card the INSET inside its frame and the well everywhere else, which
+  is the order the pan already uses.
+- TWO BLOCKS SIT ON A WHITE BOX under every preset -- the Title card's
+  headline and the Quote card's quote -- so they keep the `.on-light` class
+  the markup gives them and `syncInkVars()` excludes both from the toggle
+  that follows the coloured box. Toggling the quote's would turn its charcoal
+  rings off on the two presets whose box is dark, over a box that is still
+  white. The caret, the placeholder and the selection come from `cbInks()`,
+  which gained the two blocks; without them they were the card's own White on
+  a white box, which is the meme caption's recorded bug and had already been
+  repeated once on this card.
+- The card is PROOFREAD as display copy, both blocks: an eyebrow in title
+  case and a quote that is a fragment would both be nagged at by the
+  sentence-level rules.

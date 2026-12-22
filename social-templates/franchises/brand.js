@@ -25,8 +25,17 @@
     // others are announced here as they are built, and a style with no
     // layout renders a disabled button rather than a link to nowhere —
     // the same rule the landing page's tiles follow.
+    // TWO CARD TYPES. The first was called "Commercial Break" while it was
+    // the only one; with a second beside it the workspace is already named
+    // that, so the tile has to say which CARD it starts -- Title, the
+    // introductory card, and Quote, the answer card that follows it.
+    // THE KEYS DID NOT CHANGE, which is this repository's standing rule: a
+    // mechanical rename churns every file, every saved record and every
+    // recorded hash, and buries the change that mattered. `commercial` is
+    // still `commercial`; only the label the team reads has moved.
     styles: [
-      { key: 'commercial', name: 'Commercial Break', ready: true },
+      { key: 'commercial', name: 'Title', ready: true },
+      { key: 'cbquote', name: 'Quote', ready: true },
     ],
   };
 })();

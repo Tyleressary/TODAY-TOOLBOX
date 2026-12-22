@@ -290,6 +290,13 @@ const ok = (c, m) => { console.log((c ? '  PASS  ' : '  FAIL  ') + m); if (!c) f
   //
   // The toolbar is two stacked panels now -- the shared controls and the
   // selected style's own -- so what is counted is the groups ON SCREEN. A
+  // group is hidden by its `hidden` ATTRIBUTE and by CSS, never by being
+  // taken out of the DOM, so every selector here carries `:not([hidden])` on
+  // the group as well as on the panel. It did not need to while every
+  // shared group was shown on a headline card; Commercial Break's Colour and
+  // Photo are the first that are not, and without it they counted as two
+  // more groups and gave the segmented probe a button 0px tall.
+  //
   // headline card still shows twelve; the quote card's own group sits in the
   // markup all along and hidden, which is why the panels are filtered here
   // rather than the whole column being queried.
@@ -310,7 +317,7 @@ const ok = (c, m) => { console.log((c ? '  PASS  ' : '  FAIL  ') + m); if (!c) f
     await page.waitForTimeout(300);
     const t = await page.evaluate(() => {
       const col = document.querySelector('.card-tools');
-      const groups = [...col.querySelectorAll('.tool-panel:not([hidden]) .control-group')];
+      const groups = [...col.querySelectorAll('.tool-panel:not([hidden]) .control-group:not([hidden])')];
       const clipped = groups.filter(g => g.scrollWidth > g.clientWidth + 1).length;
       // no two groups may overlap
       let overlaps = 0;
@@ -335,7 +342,7 @@ const ok = (c, m) => { console.log((c ? '  PASS  ' : '  FAIL  ') + m); if (!c) f
   await page.waitForTimeout(300);
   const short = await page.evaluate(() => {
     const col = document.querySelector('.card-tools');
-    const groups = [...col.querySelectorAll('.tool-panel:not([hidden]) .control-group')];
+    const groups = [...col.querySelectorAll('.tool-panel:not([hidden]) .control-group:not([hidden])')];
     const last = groups[groups.length - 1].getBoundingClientRect();
     const top = col.getBoundingClientRect().top;
     return { scrolls: col.scrollHeight > col.clientHeight,
@@ -349,7 +356,7 @@ const ok = (c, m) => { console.log((c ? '  PASS  ' : '  FAIL  ') + m); if (!c) f
   await page.waitForTimeout(300);
   const sizes = await page.evaluate(() => {
     const col = document.querySelector('.card-tools');
-    const segH = Math.min(...[...col.querySelectorAll('.tool-panel:not([hidden]) .segmented button')].map(b => b.getBoundingClientRect().height));
+    const segH = Math.min(...[...col.querySelectorAll('.tool-panel:not([hidden]) .control-group:not([hidden]) .segmented button')].map(b => b.getBoundingClientRect().height));
     const sliders = ['gradStrength', 'gradHeight'].map(id => document.getElementById(id).getBoundingClientRect().width);
     const swatch = Math.min(...[...col.querySelectorAll('.tool-panel:not([hidden]) .ink-swatch')].map(b => b.getBoundingClientRect().width));
     const logo = Math.min(...[...col.querySelectorAll('.tool-panel:not([hidden]) .logo-pick')].map(b => b.getBoundingClientRect().height));
@@ -369,7 +376,7 @@ const ok = (c, m) => { console.log((c ? '  PASS  ' : '  FAIL  ') + m); if (!c) f
   const L = await page.evaluate(() => {
     const col = document.querySelector('.card-tools');
     const r = {};
-    for (const g of col.querySelectorAll('.tool-panel:not([hidden]) .control-group')) {
+    for (const g of col.querySelectorAll('.tool-panel:not([hidden]) .control-group:not([hidden])')) {
       const cls = [...g.classList].find((c) => c.startsWith('ctl-'));
       const b = g.getBoundingClientRect();
       r[cls] = { top: Math.round(b.top), left: Math.round(b.left), right: Math.round(b.right),

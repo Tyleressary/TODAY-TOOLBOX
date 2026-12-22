@@ -59,12 +59,18 @@ const near = (a, b, tol) => a.every((v, i) => Math.abs(v - b[i]) <= tol);
     brand: window.__brand.key,
     store: window.__brand.store,
     styles: window.__brand.styles.map((s) => s.key),
+    names: window.__brand.styles.map((s) => s.name),
     style: window.__card.cardStyle(),
   }));
   ok(boot.brand === 'franchises' && boot.store === 'franchises',
      `its own workspace and its own drawer -> ${boot.brand} / ${boot.store}`);
-  ok(boot.styles.join() === 'commercial',
-     `Commercial Break is the style it offers -> ${boot.styles.join(', ')}`);
+  // TWO CARD TYPES now, and the order matters as much as the membership:
+  // the workspace opens on `styles[0]`, so Title first is what puts a Title
+  // card on screen rather than the engine's own default.
+  ok(boot.styles.join() === 'commercial,cbquote',
+     `Title and Quote are the styles it offers -> ${boot.styles.join(', ')}`);
+  ok(boot.names.join() === 'Title,Quote',
+     `named Title and Quote on the rail -> ${boot.names.join(', ')}`);
 
   // IT OPENS ON ONE, without being told. The engine's own default is the
   // headline card, so a workspace that does not offer one would otherwise
