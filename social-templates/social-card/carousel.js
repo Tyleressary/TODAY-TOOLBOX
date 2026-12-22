@@ -64,9 +64,12 @@
       // not commit it and the next selection would throw the card away.
       st.cbColour,
       // The Quote card's bordered image: its own picture, its own crop and
-      // its own width, for the reason above -- `st.text` already carries
-      // the quote and the eyebrow, and `st.shown` the eyebrow's switch.
-      st.cbqInset ? [panel(st.cbqInset), st.cbqInset.w] : null,
+      // WHERE IT SITS, for the reason above -- `st.text` already carries the
+      // quote and the eyebrow, and `st.shown` the eyebrow's switch. Its size
+      // is the template's and never varies, so there is nothing of it here.
+      st.cbqInset
+        ? [panel(st.cbqInset), Math.round(st.cbqInset.x), Math.round(st.cbqInset.y)]
+        : null,
     ]);
   }
 
@@ -88,6 +91,9 @@
     // only the Franchises workspace lists it. A brand that names its own
     // takes them; with none, these four.
     styles: (window.__brand && window.__brand.styles) || STYLES,
+    // Passed straight through: a workspace that declares franchises is given
+    // the two dropdowns, and one that does not keeps the tiles.
+    franchises: (window.__brand && window.__brand.franchises) || null,
     signature,
     emptyDoc,
     thumbBg: '#c9edfa',

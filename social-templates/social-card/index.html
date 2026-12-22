@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="../../assets/toolbox.css?v=21">
   <link rel="stylesheet" href="../../assets/proofread.css?v=2">
   <link rel="stylesheet" href="../../assets/carousel.css?v=4">
-  <link rel="stylesheet" href="style.css?v=60">
+  <link rel="stylesheet" href="style.css?v=61">
 </head>
 <body class="artkit">
   <!-- THE ARTKIT HEADER. One bar on every editing page: the lockup, a way
@@ -143,7 +143,7 @@
                data-placeholder="Eyebrow" hidden>THE ANSWER</div>
           <div class="edit-text on-light" id="edCbqQuote" contenteditable="true" data-rich="1" data-breaks="1"
                role="textbox" aria-label="Quote card quote"
-               data-placeholder="Click to add a quote" hidden>“Your quote goes here. Highlight important words to emphasize the most meaningful part of the answer.”</div>
+               data-placeholder="Click to add a quote" hidden>“Your quote goes here and can extend to several lines. Highlight whichever words carry the most meaning in the answer.”</div>
         </div>
         <!-- Bubble chrome and hit targets. Deliberately an SVG over the canvas
              rather than canvas drawing: selection rings and guides can then
@@ -504,16 +504,16 @@
                 </div>
                 <div class="image-only" hidden id="cbqInsetOpts">
                   <div class="image-row">
-                    <label class="slider-label" for="cbqInsetWidth">Width</label>
-                    <input type="range" id="cbqInsetWidth" min="160" max="420" step="2" value="322">
-                  </div>
-                  <div class="image-row">
                     <label class="slider-label" for="cbqInsetZoom">Zoom</label>
                     <input type="range" id="cbqInsetZoom" min="1" max="3" step="0.01" value="1">
                     <button type="button" class="btn-mini" id="cbqInsetReset"
                             title="Back to the whole image, uncropped">Reset</button>
+                    <button type="button" class="btn-mini" id="cbqInsetAdjust" aria-pressed="false"
+                            title="Move the image inside its frame instead of moving the frame"
+                            hidden>Adjust</button>
                   </div>
-                  <p class="image-hint">Drag the image on the card to reposition it.</p>
+                  <p class="image-hint">Drag the frame on the card to move it; click it again to
+                     move the image inside.</p>
                 </div>
               </div>
             </div>
@@ -560,7 +560,7 @@
   <script src="../../assets/smart-punctuation.js?v=19"></script>
   <script src="../../assets/proofreader.js?v=1"></script>
   <script src="../../assets/proofread-ui.js?v=1"></script>
-  <script src="app.js?v=77"></script>
+  <script src="app.js?v=78"></script>
   <script src="../../assets/carousel.js?v=4"></script>
   <script src="carousel.js?v=15"></script>
 

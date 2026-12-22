@@ -232,6 +232,14 @@
      the height left on screen, not by width, and the centre still has
      hundreds of pixels of slack at 1440. */
   grid-template-columns: 200px minmax(0, 1fr) 360px;
+}
+
+/* A WORKSPACE WITH NO CARD-TYPE COLUMN. Commercial Break's card types are
+   two dropdowns in the controls, so its left column is gone and the grid is
+   two tracks rather than three -- :has() on the grid itself, so the page
+   needs no class of its own and nothing here enumerates workspaces. */
+.builder-grid:not(:has(> .rail-col)) {
+  grid-template-columns: minmax(0, 1fr) 360px;
   gap: var(--space-3);
   align-items: start;
 }
@@ -326,6 +334,35 @@
    four rows once a photograph is in it and collapses to one when not. */
 .card-tools .ctl-support  { order: 14; grid-column: 1 / -1; }
 .card-tools .ctl-social   { order: 15; grid-column: 1 / -1; }
+/* FRANCHISE AND CARD TYPE. Two fields at the head of the controls, stacked
+   rather than side by side: at 360px a pair of selects with their labels
+   would leave each one too narrow to read a franchise's name in, and this
+   column's whole argument is that it has room the left one did not. */
+.franchise-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: var(--space-2);
+}
+
+.franchise-field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.franchise-label {
+  flex: 0 0 auto;
+  width: 84px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--ink-dim);
+}
+
+.franchise-field .field { flex: 1 1 auto; min-width: 0; }
+
 .image-rows { display: flex; flex-direction: column; gap: 6px; width: 100%; }
 .image-row { display: flex; align-items: center; gap: 8px; }
 .image-only { display: flex; flex-direction: column; gap: 6px; }

@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="../../assets/carousel.css?v=4">
   <!-- The workspace's own layout, SHARED with the Carousel Builder: this
        is the same application with a brand record on it, not a copy. -->
-  <link rel="stylesheet" href="../social-card/style.css?v=60">
+  <link rel="stylesheet" href="../social-card/style.css?v=61">
 </head>
 <body class="artkit">
   <!-- THE ARTKIT HEADER. One bar on every editing page: the lockup, a way
@@ -51,16 +51,12 @@
   <main class="builder">
 
     <div class="builder-grid">
-      <!-- Left: every card in the carousel. The selected one is live in the
-           centre; the others are the last frame they rendered. -->
-      <!-- Left: what a new card can BE. The thumbnails moved under the
-           canvas, where a carousel reads as the strip it is; this column
-           holds the one decision taken before a card exists. -->
-      <aside class="rail-col panel" aria-label="Card types">
-        <h2 class="col-title">Cards</h2>
-        <p class="col-hint">Choose a card type to start your design.</p>
-        <nav class="style-bar" id="styleBar" aria-label="Card style"></nav>
-      </aside>
+      <!-- NO CARD-TYPE COLUMN HERE. Commercial Break holds FRANCHISES, each
+           with its own card types, and a flat row of tiles cannot say which
+           belongs to which; the two dropdowns at the head of the controls
+           say it in a quarter of the room. The other two workspaces keep
+           their tiles -- the Builder's four styles are one product's own
+           card types, which is what a grid of tiles reads as. -->
 
       <!-- Centre: the card being edited, and the controls that belong to the
            card rather than to the workspace. -->
@@ -145,7 +141,7 @@
                data-placeholder="Eyebrow" hidden>THE ANSWER</div>
           <div class="edit-text on-light" id="edCbqQuote" contenteditable="true" data-rich="1" data-breaks="1"
                role="textbox" aria-label="Quote card quote"
-               data-placeholder="Click to add a quote" hidden>“Your quote goes here. Highlight important words to emphasize the most meaningful part of the answer.”</div>
+               data-placeholder="Click to add a quote" hidden>“Your quote goes here and can extend to several lines. Highlight whichever words carry the most meaning in the answer.”</div>
         </div>
         <!-- Bubble chrome and hit targets. Deliberately an SVG over the canvas
              rather than canvas drawing: selection rings and guides can then
@@ -193,6 +189,11 @@
            every control in the toolbox. -->
       <aside class="card-tools" aria-label="Editing toolbar">
         <h2 class="col-title" id="toolsTitle">Headline controls</h2>
+        <!-- FRANCHISE AND CARD TYPE, built by assets/carousel.js. The rail
+             owns them for the same reason it owns the style tiles they
+             replace: choosing either one starts a card, which is the rail's
+             business and not the engine's. -->
+        <div class="franchise-row" id="franchiseRow"></div>
         <div class="tools-slot" id="toolsSlot">
           <div class="tool-panel layout-panel" id="panelShared" data-style="shared">
           <!-- The controls that belong to the CARD rather than to one style:
@@ -506,16 +507,16 @@
                 </div>
                 <div class="image-only" hidden id="cbqInsetOpts">
                   <div class="image-row">
-                    <label class="slider-label" for="cbqInsetWidth">Width</label>
-                    <input type="range" id="cbqInsetWidth" min="160" max="420" step="2" value="322">
-                  </div>
-                  <div class="image-row">
                     <label class="slider-label" for="cbqInsetZoom">Zoom</label>
                     <input type="range" id="cbqInsetZoom" min="1" max="3" step="0.01" value="1">
                     <button type="button" class="btn-mini" id="cbqInsetReset"
                             title="Back to the whole image, uncropped">Reset</button>
+                    <button type="button" class="btn-mini" id="cbqInsetAdjust" aria-pressed="false"
+                            title="Move the image inside its frame instead of moving the frame"
+                            hidden>Adjust</button>
                   </div>
-                  <p class="image-hint">Drag the image on the card to reposition it.</p>
+                  <p class="image-hint">Drag the frame on the card to move it; click it again to
+                     move the image inside.</p>
                 </div>
               </div>
             </div>
@@ -565,7 +566,13 @@
   <!-- The brand record must load BEFORE the engine, which reads it at
        boot, exactly as the export dialog must sit above these tags. -->
   <script src="brand.js?v=1"></script>
-  <script src="../social-card/app.js?v=77"></script>
+  <!-- THE PLACEMENT TABLE, for one caller: the Quote card's bordered image
+       keeps its whole frame inside the Instagram profile grid's crop, and
+       that number is read from the shared table rather than typed. The
+       Carousel Builder still does not load it, having no Commercial Break
+       cards in its rail, which tests/safe-areas.js asserts. -->
+  <script src="../../assets/safe-areas.js?v=2"></script>
+  <script src="../social-card/app.js?v=78"></script>
   <script src="../../assets/carousel.js?v=4"></script>
   <script src="../social-card/carousel.js?v=15"></script>
 

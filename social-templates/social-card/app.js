@@ -1056,6 +1056,15 @@
   // engine -- see insetAnchorX()'s note. Null means no frame is drawn at
   // all, which is what "do not leave a visible placeholder" asks for.
   let cbqInset = null;
+  // The Quote card's frame has its own selection rather than joining the
+  // two-slot `insets` map: that map's pictures are ANCHORED TO THE TYPE and
+  // have their x derived, a documented invariant this frame is the exception
+  // to. Keeping it separate is what leaves that rule unwidened; the geometry
+  // helpers it uses -- the clamp, `panBy`, the overlay's hit rect -- are the
+  // shared ones.
+  let cbqSel = false;       // the frame is picked up
+  let cbqAdj = false;       // second selection: the picture moves, not the frame
+  let cbqDrag = null;
   // The copy a legacy card held before its frozen breaks were collapsed,
   // kept on the card so the correction is recoverable rather than lossy.
   let cbLegacyText = null;
@@ -1855,7 +1864,14 @@
   function panelImageMetrics(panel, bbox) {
     const bboxW = bbox.maxX - bbox.minX;
     const bboxH = bbox.maxY - bbox.minY;
-    const baseScale = Math.max(bboxW / panel.img.width, bboxH / panel.img.height);
+    // COVER by default, and CONTAIN where a caller asks for it: the Quote
+    // card's frame is a fixed size that the artwork does not share, so the
+    // whole picture has to fit inside rather than fill it. One `Math.min`
+    // against one `Math.max`; every caller that sets no flag evaluates the
+    // expression it always did.
+    const baseScale = panel.contain
+      ? Math.min(bboxW / panel.img.width, bboxH / panel.img.height)
+      : Math.max(bboxW / panel.img.width, bboxH / panel.img.height);
     const effScale = baseScale * panel.scaleMultiplier;
     const drawW = panel.img.width * effScale;
     const drawH = panel.img.height * effScale;
@@ -3207,11 +3223,6 @@
     return measureLine(text, st, size) - measureLine(text.slice(1), st, size);
   }
 
-  // Where the hang puts the line, which depends on what the block's edge IS.
-  // Left-aligned, the edge is the box's left: the whole advance comes off, so
-  // the first letter lands on it and the mark sits in the margin. Centred,
-  // the edge is the centre axis: half comes off, which puts the body's
-  // optical centre on the card's centre. Same rule, two references.
   // DISPLAY TYPE IS ALIGNED BY ITS INK AND BODY COPY BY ITS PEN, which is
   // the Recipe card's rule and `optical()` is its implementation. A pen on
   // the box edge puts each line's INK wherever that line's first glyph
@@ -3247,6 +3258,20 @@
     return -left;
   }
 
+  // The mirror of `opticalLeft`: how far a line's last glyph stops SHORT of
+  // its advance. One caller, and a deliberate exception rather than a second
+  // way of measuring -- see the eyebrow box, which is a label fitted to its
+  // own letterforms rather than a box fitted to a line of display type.
+  function opticalRight(text, st, size) {
+    if (!text) return 0;
+    setStyle(st, size);
+    const was = ctx.textAlign;
+    ctx.textAlign = 'left';
+    const m = ctx.measureText(text);
+    ctx.textAlign = was;
+    return Math.max(0, m.width - m.actualBoundingBoxRight);
+  }
+
   // Where the hang puts the line, which depends on what the block's edge IS.
   // Left-aligned, the edge is the box's left: the whole advance comes off, so
   // the first letter lands on it and the mark sits in the margin. Centred,
@@ -3261,16 +3286,18 @@
   // set, so for every other style the expression is the one it replaced.
   function hangShift(text, st, size, left, flags) {
     const face = flags && flags.length ? variants(st)[(flags[0] || 0) & EM_FACE] : st;
-    // A BLOCK MAY DECLINE THE HANG, and one does: the Commercial Break
-    // quote. Hanging is the TODAY quote card's typographic decision and its
-    // reference asks for it; this card's three references do NOT -- measured,
-    // their five lines ink at x 112..115 with the opening mark on the same
-    // edge as every other line, inside a box whose own edge is 30px further
-    // left. A mark hung there would stand outside the white box entirely.
-    // Guarding the READER rather than the styles that want it is what leaves
-    // every other card's expression the one it always evaluated.
-    const hang = st.noHang ? 0 : leadHang(text, face, size);
-    const ink = (st.inkLeft && left) ? opticalLeft(text, face, size) : 0;
+    const hang = leadHang(text, face, size);
+    // WHEN A LINE HANGS, THE OPTICAL EDGE IS ITS FIRST LETTER, not the mark
+    // that hangs off it -- so the ink correction is measured on the line
+    // WITHOUT that character. Measured on the Commercial Break quote: taken
+    // on the mark, whose own bearing is 4px at 76, the first letter landed
+    // at x 123 where every line under it inked at 128, which is precisely
+    // the alignment the hang exists to produce. Taken on the letter, the
+    // letter's ink lands on the box edge and the mark falls where it falls.
+    // Only a line that both hangs AND is ink-aligned reaches this, which is
+    // this card alone; every other expression is the one it always was.
+    const inkOf = hang && st.inkLeft ? text.slice(1) : text;
+    const ink = (st.inkLeft && left) ? opticalLeft(inkOf, face, size) : 0;
     if (!hang) return -ink;
     return (left ? -hang : -hang / 2) - ink;
   }
@@ -3498,7 +3525,13 @@
   // rejoin to exactly the user's characters. The line count is fixed, which
   // is what makes the chosen font size, the baselines and every gap
   // impossible to disturb.
-  function breakCandidates(text, count, st, size) {
+  // THE MEASURE IS AN ARGUMENT, defaulting to the headline card's own BOX_W,
+  // which is the shape the Food engine's port of this pass already took: this
+  // card's quote is set in 996 and the headline card in 1000, and a hard-coded
+  // measure would let a candidate overrun one of them. Every caller that
+  // passes none evaluates the expression it always did.
+  function breakCandidates(text, count, st, size, maxW) {
+    const box = maxW || BOX_W;
     const ops = breakOps(text);
     if (count - 1 > ops.length) return [];
     const res = [];
@@ -3515,13 +3548,13 @@
       if (capped) return;
       if (--budget < 0 || res.length >= TYPESET.maxCandidates) { capped = true; return; }
       if (left === 1) {
-        if (start < text.length && width(start, text.length) <= BOX_W) res.push([...acc]);
+        if (start < text.length && width(start, text.length) <= box) res.push([...acc]);
         return;
       }
       for (let k = from; k < ops.length; k++) {
         const b = ops[k];
         if (b <= start) continue;
-        if (width(start, b) > BOX_W) break;   // longer prefixes only get wider
+        if (width(start, b) > box) break;     // longer prefixes only get wider
         walk(b + 1, left - 1, [...acc, b], k + 1);
       }
     };
@@ -3536,12 +3569,12 @@
       .filter((c) => c.lines.every((l) => l.trim().length));
   }
 
-  function polishLines(text, lines, st, size) {
+  function polishLines(text, lines, st, size, maxW) {
     if (!typeset || lines.length < 2) return lines;
     const widths = lines.map((t) => measureLine(t, st, size));
     if (!lineFault(lines, widths)) return lines;          // already fine
 
-    const cands = breakCandidates(text, lines.length, st, size);
+    const cands = breakCandidates(text, lines.length, st, size, maxW);
     if (!cands || !cands.length) return lines;            // hit the cap, or none
 
     const clean = cands.filter((c) => !lineFault(c.lines, c.widths));
@@ -3611,6 +3644,20 @@
     };
   }
 
+  // Where a line's BASELINE goes so that the line's OWN ink is centred in a
+  // box of height `h`. The Food card's finding, ported for the Commercial
+  // Break eyebrow: the band a line inks varies by a third of its size between
+  // all caps and a line with descenders, so one baseline cannot sit them all
+  // evenly and the ink is what the eye measures. Falls back to the face's own
+  // band when the line has no ink of its own to measure.
+  function centreInk(text, st, size, h) {
+    setStyle(st, size);
+    const m = ctx.measureText(text || 'Hg');
+    const asc = m.actualBoundingBoxAscent || size * 0.75;
+    const desc = m.actualBoundingBoxDescent || 0;
+    return (h - (asc + desc)) / 2 + asc;
+  }
+
   /* ---------- bubble guard rails ---------- */
 
   // Per-line ink rects for the three text blocks, from the same measurement
@@ -3644,7 +3691,11 @@
         const w = measureFlagged(text, flagsFor(i), st, size);
         const x0 = (left ? boxLeft(st) : CENTRE_X - w / 2)
                  + hangShift(text, st, size, left, flagsFor(i));
-        out.push({ block: b.name, ink: b.ink, x0, x1: x0 + w,
+        // `inkHex` is the colour the canvas ACTUALLY fills this block with,
+        // which the layouts have carried since the Commercial Break card
+        // arrived. The contrast note reads it; nothing else does, and a
+        // layout that sets none falls back to the card's own colour.
+        out.push({ block: b.name, ink: b.ink, inkHex: b.inkHex, x0, x1: x0 + w,
                    y0: baselines[i] - m.ascent, y1: baselines[i] + m.descent });
       }
     };
@@ -4726,45 +4777,63 @@
   const CBQ_SIZE = 76;
   const CBQ_SIZES = [76, 74, 72, 70, 68, 66, 64, 62];
 
-  // THE EYEBROW. Box x 71..564 and y 784..851 in all three, so it hangs 11px
-  // LEFT of the white box and overlaps its top by 5 -- the deliberate
-  // overlap the brief names, and one number rather than two because the box
-  // top follows the quote box's own. Its text inks x 115..461 with a cap of
-  // 38, which is 57px Black (the cap is 0.65em, so 38/0.65 = 58.5, and 57 is
-  // what also reproduces the width at the family's own 0.04 tracking).
-  // The width is a MINIMUM rather than a fixed value: the reference's own
-  // label needs 435 of its 494, so longer copy grows the box rightward
-  // instead of being clipped, which is this card's established answer.
+  // THE EYEBROW. Box x 70..564 and y 784..**878** in all three, and that
+  // height is a CORRECTION: it was first read as 68, because the column the
+  // scan ran down crossed the white quote box, whose top is 847, and stopped
+  // there. Read at x 76 -- left of that box -- the coral runs to 878. So the
+  // box is 95 tall, it is painted OVER the white box rather than above it,
+  // and it overlaps that box's top by 31. With 68 the words sat flush on the
+  // box's own foot, which is exactly the fault the brief reports.
+  //
+  // Its text inks x 115..461 with a cap of 38, which is 57px Black (the cap
+  // is 0.65em, so 38/0.65 = 58.5, and 57 is what also reproduces the width at
+  // the family's own 0.04 tracking).
+  //
+  // THE BOX FITS ITS TEXT, by request, which is the Title card's own rule --
+  // both of its boxes fit their longest line -- rather than the references'
+  // fixed 494. That is a deliberate deviation: the references pad their own
+  // label 45 on the left and 102 on the right, so centring it inside that box
+  // would have taken the words off the single left edge the lockup, the
+  // eyebrow and the quote all share. Fitting gives equal padding AND keeps
+  // the edge.
+  //
+  // The numbers are canvas pixels rather than em factors, as every other
+  // number on this card is: the eyebrow has no size ladder, so there is
+  // nothing for a factor to travel with. 95 is the cap plus 28.5 each side at
+  // 57px, which is what the references measure.
   const CBQ_EYE_X = 71;
-  const CBQ_EYE_MIN_W = 494;
   const CBQ_EYE_PAD_X = 44;
-  const CBQ_EYE_H = 68;
-  const CBQ_EYE_BASE = 66;          // baseline below the box's own top
-  const CBQ_EYE_OVERLAP = 5;        // how far it sits over the white box
+  const CBQ_EYE_H = 95;
+  const CBQ_EYE_OVERLAP = 31;       // how far it sits over the white box
   const CBQ_EYE_SIZE = 57;
 
-  // THE INSET IMAGE's default frame: right edge on the quote box's own 1153,
-  // top on 66, 322 wide. The BORDER is a uniform 20 on all four sides and
-  // the frame is grown from the artwork, so a square or horizontal picture
-  // is framed the same way a book cover is. The references measure 20 at the
-  // sides and 31 at the top and foot; uniform was chosen by request, which
-  // costs this frame 23px of height against the reference and buys a border
-  // that is one number for every shape.
-  const CBQ_INSET_RIGHT = 1154;
+  // THE INSET IMAGE'S FRAME IS ONE FIXED SIZE, 322x485 at (832, 66), which
+  // is the rect all three references draw to the pixel.
+  //
+  // THAT SIZE IS A CORRECTION, and the arithmetic is what makes it one. The
+  // frame was first read as "322 wide with a uniform 20 border grown from
+  // the artwork", because the references measure 20 at the sides and 31 at
+  // the top and foot and the difference looked like a border that was not
+  // uniform. It is not: their artwork is 281x423, which is a 2:3 book cover,
+  // CONTAINED and centred in a fixed 322x485 frame -- (322-281)/2 is 20.5
+  // and (485-423)/2 is 31. One fixed frame with the picture inside it
+  // explains both numbers, and it is what the brief now asks for outright.
+  //
+  // So the artwork is CONTAINED, never cover-cropped: a book's title and its
+  // author's name are the whole point of putting it on the card, and the
+  // letterbox either side is simply more of the border. Zoom above 1 crops
+  // deliberately and Reset undoes it.
+  const CBQ_INSET_X = 832;
   const CBQ_INSET_TOP = 66;
   const CBQ_INSET_W = 322;
+  const CBQ_INSET_H = 485;
   const CBQ_INSET_BORDER = 20;
-  // THE FRAME'S OWN RAILS. Its WIDTH is the one thing there is to set -- a
-  // book cover and a publicity still are not the same shape, and the height
-  // follows the picture -- and these bound it: 160 is where a cover's title
-  // stops being legible at 1200px wide, and 420 is the widest frame that
-  // still leaves the quote box's own left half to the words. The step is
-  // the 6% `fitInset()` already searches in, so a picture that cannot fit
-  // at the reference's width is tried smaller in the engine's own
-  // increments rather than in a second set of them.
-  const CBQ_INSET_MIN = 160;
-  const CBQ_INSET_MAX = 420;
-  const CBQ_INSET_STEP = 0.94;
+  // The least air the frame keeps off the card's edges, and it is DERIVED
+  // rather than chosen: the reference's own right edge is 1154 against the
+  // Instagram grid's cut line at 1162.5, so the design itself leaves 8.5.
+  // The frame may be moved anywhere that keeps the whole of it -- border
+  // included -- inside that crop and clear of the quote's own stack.
+  const CBQ_INSET_EDGE = 8;
 
   // The lockup. The Quote references ink it at x 87 (blue) and x 110 (the
   // other two) -- the transparent-padding difference the brief asks to be
@@ -4823,12 +4892,26 @@
   // them best, which is inside the slop of measuring a JPEG and the same
   // order the Jenna & Sheinelle headline already accepts.
   const CBQ_QUOTE = { family: SANS, weight: 900, size: CBQ_SIZE, leading: 1.00,
-                      tracking: 0.01, wordSpace: 0.210, noHang: true };
+                      tracking: 0.01, wordSpace: 0.210 };
   const CBQ_EYEBROW = { family: SANS, weight: 900, size: CBQ_EYE_SIZE,
                         leading: 1.00, tracking: 0.04, wordSpace: 0.240 };
+  // THE LEFT PAD IS WIDER THAN THE RIGHT, and that is what buys the hang.
+  // Measured at the top of the ladder, the opening mark's advance is 44.84px
+  // and its ink starts 4 inside that, so it reaches 40.84 left of the first
+  // letter's pen -- against a pad of 31, which would put it on the coloured
+  // ground outside the white box entirely. By request the text column moves
+  // in rather than the right pad tightening: the letters start at x 127, the
+  // mark's ink lands about 4px inside the box's own edge, and the measure is
+  // 996 where it was 1010. That cost is recorded rather than hidden.
+  //
+  // One number at every size rather than one per step: the hang shrinks with
+  // the type, so a pad sized for 76 only ever leaves a smaller mark more
+  // room, and a column that moved as the ladder stepped would re-break copy
+  // for no reason the writer could see.
+  const CBQ_PAD_LEFT = 45;
   function cbqQuoteBox() {
-    return { ...CBQ_QUOTE, inkLeft: true, boxLeft: CBQ_BOX_X + CBQ_PAD_X,
-             boxW: CBQ_BOX_W - CBQ_PAD_X * 2 };
+    return { ...CBQ_QUOTE, inkLeft: true, boxLeft: CBQ_BOX_X + CBQ_PAD_LEFT,
+             boxW: CBQ_BOX_W - CBQ_PAD_LEFT - CBQ_PAD_X };
   }
   function cbqEyebrowBox() {
     return { ...CBQ_EYEBROW, inkLeft: true, boxLeft: CBQ_EYE_X + CBQ_EYE_PAD_X,
@@ -4987,7 +5070,7 @@
   // bigger type, and the fixed widths become CEILINGS.
   // The wrapping MEASURE is untouched, so the box follows the type rather
   // than the type following the box.
-  function cbWidest(lines, st, size, flags, extraLast) {
+  function cbWidest(lines, st, size, flags, extraLast, inkRight) {
     setStyle(st, size);
     let wide = 0;
     let at = 0;
@@ -4999,6 +5082,7 @@
       // would go again.
       const w = measureFlagged(lines[i], f, st, size)
         - (st.inkLeft ? opticalLeft(lines[i], st, size) : 0)
+        - (inkRight ? opticalRight(lines[i], st, size) : 0)
         + (i === lines.length - 1 ? (extraLast || 0) : 0);
       at += lines[i].length + 1;
       wide = Math.max(wide, w);
@@ -5363,12 +5447,27 @@
     // Its foot sits CBQ_EYE_OVERLAP inside the white box, so the two move
     // together however tall the box becomes -- one number rather than a
     // second anchor that could fall out of step.
+    // MEASURED ON THE INK AT BOTH ENDS, and this is the one box in the engine
+    // that is. The Title card's pad sits deliberately on the ADVANCE, because
+    // a box fitted to a line of display type should not breathe in and out
+    // with whichever glyph happens to end it. Here the box is a LABEL fitted
+    // to its own letterforms and the brief asks for the two pads to read the
+    // same, so the right bearing comes off as well -- measured, 45 and 48
+    // become 45 and 45.
     const eyeInk = cbWidest(eyeLines, eyeSt, eyeSt.size,
-                            eyeText.trim() ? eyeFlags : null);
-    const eyeW = Math.max(CBQ_EYE_MIN_W, Math.round(eyeInk + CBQ_EYE_PAD_X * 2));
+                            eyeText.trim() ? eyeFlags : null, 0, true);
+    const eyeW = Math.round(eyeInk + CBQ_EYE_PAD_X * 2);
     const eyeRect = { x: CBQ_EYE_X, y: boxRect.y + CBQ_EYE_OVERLAP - CBQ_EYE_H,
                       w: eyeW, h: CBQ_EYE_H };
-    const eyeBaselines = eyeLines.length ? [eyeRect.y + CBQ_EYE_BASE] : [];
+    // THE LINE'S OWN INK IS CENTRED IN THE BOX, which is the Food card's rule
+    // for exactly this shape and what the brief asks for in its own words:
+    // measure the letterforms, do not trust the line box. An all-caps label
+    // inks its cap height and nothing more, where the face's own band
+    // reserves room for ascenders and descenders it has none of -- built from
+    // the band, `THE ANSWER` would sit 5px high in its box.
+    const eyeBaselines = eyeLines.length
+      ? [eyeRect.y + centreInk(eyeLines[0], eyeSt, eyeSt.size, CBQ_EYE_H)]
+      : [];
 
     /* --- the photograph and the ground under it --- */
     // Both FIXED: the picture is what the composition is layered over, so it
@@ -5389,9 +5488,12 @@
     // HELD, never clipped, never drawn over the eyebrow and never shrunk
     // behind the writer's back. It is put down again by itself the moment
     // the copy leaves space, at the size it has.
-    const inset = cbqInsetRect(cbqInset);
-    const insetHeld = !!inset
-      && inset.y + inset.h > cbqInsetFloor({ eyeRect, boxRect });
+    const wanted = cbqInsetRect(cbqInset);
+    const area = wanted
+      ? cbqInsetArea({ eyeRect, boxRect, well })
+      : null;
+    const inset = wanted ? cbqClampInset(wanted, area) : null;
+    const insetHeld = !!wanted && !inset;
 
     const blocks = [
       { name: 'cbqEyebrow', el: EDIT.cbqEyebrow,
@@ -5407,7 +5509,7 @@
     ];
 
     return { style: 'cbquote', blocks, boxRect, eyeRect, well,
-             inset, insetHeld,
+             inset, insetHeld, insetArea: area,
              overflow: !!where, overflowWhere: where, size: quoteSt.size,
              logoTop: CBQ_LOGO_Y, logoH: 0 };
   }
@@ -5422,11 +5524,43 @@
   // but the gain here is FITTING rather than evenness: a quote that does not
   // fit the ceiling takes the next size, and the first that fits wins. The
   // balanced breaks and the writer's own are cbBalanceHard()'s, unchanged.
+  // HOW A QUOTE IS SET: greedily, and then the engine's own GATED editorial
+  // pass. That is deliberately NOT the Title card's `cbBalance()`, and the
+  // difference was measured off the references rather than argued.
+  //
+  // Greedy wrapping of the reference's own copy gives 955 / 1002 / 926 / 862
+  // / **253** -- a one-word last line, exactly the widow the brief names.
+  // The reference itself sets 936 / 987 / 845 / 703 / 441, which is the
+  // greedy setting with one word pulled down: a widow fix, not a rebalance.
+  // The full squared-slack DP gives 955 / 702 / 735 / 824 / 782, which is
+  // more even than the design and reads mechanical.
+  //
+  // `polishLines()` is exactly that fix and it is already here: gated on a
+  // genuine fault -- a one-word last line under 45% of the longest, or any
+  // last line under 30% -- so it does nothing to copy that already sets
+  // well. 253/1002 is 25%, so it fires on this case and stays out of the way
+  // otherwise. A headline is one to four lines of display type in a box
+  // fitted to it, where evenness IS the design; a quote is five lines of
+  // running copy in a box of fixed width, where it is not.
+  //
+  // The writer's own breaks are split off FIRST and each piece is set on its
+  // own, so a manual break is never moved -- `cbWrapHard()`'s shape, for its
+  // reason.
+  function cbqSetLines(text, st, size, flags) {
+    const out = [];
+    for (const sg of cbHardSplit(text, flags)) {
+      if (!sg.text.trim()) { out.push(''); continue; }
+      const greedy = wrap(sg.text, st, size, st.boxW, sg.flags);
+      out.push(...polishLines(sg.text, greedy, st, size, st.boxW));
+    }
+    return out.length ? out : [''];
+  }
+
   function cbqQuoteLines(text, flags, st) {
     let last = null;
     for (const size of CBQ_SIZES) {
       const sized = { ...st, size };
-      const lines = cbBalanceHard(text, sized, size, st.boxW, st.boxW, flags);
+      const lines = cbqSetLines(text, sized, size, flags);
       const band = faceBand(sized, size);
       const inkH = band.asc + band.desc + (lines.length - 1) * size * sized.leading;
       const top = CBQ_BOX_FOOT - Math.round(inkH + CBQ_PAD_TOP + CBQ_PAD_BOT);
@@ -5761,54 +5895,58 @@
     }
   }
 
-  // THE INSET'S FRAME, derived rather than stored. The artwork is shown
-  // WHOLE at its own aspect -- never cropped, which is the brief's point
-  // about book titles and author names -- so the picture's height follows
-  // its width, and the frame is that picture plus one uniform border on all
-  // four sides. One number for every shape: a square or a landscape picture
-  // is framed exactly as a tall cover is.
-  //
-  // The frame is anchored by its RIGHT edge on the quote box's own right,
-  // which is what both the references do and what keeps it off the card's
-  // margin; its y is the writer's, clamped by the rails below.
+  // THE FRAME IS FIXED AND THE POSITION IS THE WRITER'S, which is the other
+  // way round from how this shipped. Its size never changes -- no slider, no
+  // corner handles, no fit-on-arrival -- so the three colour treatments are
+  // geometrically identical by construction rather than by a check. What the
+  // writer sets is where it sits in the photograph, and `cbqInsetArea()` is
+  // the whole of where that may be.
   function cbqInsetRect(rec) {
     if (!rec || !rec.img) return null;
-    const ar = rec.img.naturalWidth && rec.img.naturalHeight
-      ? rec.img.naturalWidth / rec.img.naturalHeight : 0.667;
-    const w = Math.round(cbqInsetW(rec));
-    const inner = w - CBQ_INSET_BORDER * 2;
-    const h = Math.round(inner / ar) + CBQ_INSET_BORDER * 2;
-    return { x: CBQ_INSET_RIGHT - w, y: CBQ_INSET_TOP, w, h };
+    return { x: Math.round(rec.x == null ? CBQ_INSET_X : rec.x),
+             y: Math.round(rec.y == null ? CBQ_INSET_TOP : rec.y),
+             w: CBQ_INSET_W, h: CBQ_INSET_H };
   }
 
-  function cbqInsetW(rec) {
-    const w = rec && rec.w ? rec.w : CBQ_INSET_W;
-    return Math.max(CBQ_INSET_MIN, Math.min(CBQ_INSET_MAX, w));
-  }
-
-  // A PICTURE FITS ITSELF ON ARRIVAL, and never again -- the float's own
-  // rule, for its own reason: a size the writer chose is not altered behind
-  // their back, so a quote that later grows into the frame HOLDS it and says
-  // so rather than quietly shrinking it. The search is the engine's 6% step
-  // down from the reference's width, and the first width with room wins.
+  // WHERE THE FRAME'S TOP-LEFT MAY GO, derived on every render so the quote
+  // box growing upward recalculates it rather than leaving a stale rail.
+  // The whole frame, border included, stays inside the Instagram grid's cut
+  // line and off the card's edges; the floor is whatever the quote's stack
+  // puts under it, and the photograph's own well, whichever is higher.
   //
-  // When nothing fits the reference's width is kept rather than the smallest
-  // tried: the picture is held either way, and shortening the quote should
-  // bring back the composition the references show rather than a thumbnail.
-  function cbqFitInset() {
-    if (!cbqInset || !cbqInset.img) return;
-    for (let w = CBQ_INSET_W; w >= CBQ_INSET_MIN; w = Math.round(w * CBQ_INSET_STEP)) {
-      cbqInset.w = w;
-      if (!layoutCbQuote().insetHeld) return;
-    }
-    cbqInset.w = CBQ_INSET_W;
+  // The grid is read from the shared table rather than typed. The Carousel
+  // Builder does not load that table -- `tests/safe-areas.js` asserts it --
+  // so the reader falls back to the card's own edges there, which is wider
+  // and never the shipping path: Commercial Break cards live on the
+  // Franchises page, which does load it.
+  function cbqInsetArea(l) {
+    const grid = (window.SafeAreas && window.SafeAreas.visible)
+      ? window.SafeAreas.visible('ig-grid', W, H) : { x0: 0, x1: W };
+    const floorY = Math.min(cbqInsetFloor(l), l.well.y + l.well.h) - CBQ_INSET_H;
+    return { x0: Math.ceil(grid.x0 + CBQ_INSET_EDGE),
+             x1: Math.floor(grid.x1 - CBQ_INSET_EDGE - CBQ_INSET_W),
+             y0: CBQ_INSET_EDGE,
+             y1: Math.floor(floorY) };
   }
 
-  // THE LOWEST THE FRAME MAY REACH, read off the stack the card actually
+  // A POSITION THE WRITER CHOSE IS KEPT WHEREVER IT IS STILL LEGAL, and
+  // moved the shortest distance when it is not -- the rescue the float
+  // already does, which here is an exact clamp because the permitted region
+  // is a rectangle. An area with no room at all holds the picture instead,
+  // and the card says so.
+  function cbqClampInset(rect, area) {
+    if (!rect) return null;
+    if (area.x1 < area.x0 || area.y1 < area.y0) return null;
+    return { ...rect,
+             x: clamp(rect.x, area.x0, area.x1),
+             y: clamp(rect.y, area.y0, area.y1) };
+  }
+
+  // THE LOWEST ANYTHING MAY REACH, read off the stack the card actually
   // draws rather than written down as a number: the eyebrow when it is
   // shown, the white box when it is not. Both of those travel as the quote
-  // grows, which is why this is a function of the layout -- the frame's own
-  // top never moves, so this is the whole of what can go wrong.
+  // grows, which is why this is a function of the layout and is read fresh
+  // on every render.
   // The air is the BUBBLE's own clearance, because "keeps off the type"
   // should mean the same number everywhere in this engine.
   function cbqInsetFloor(l) {
@@ -5818,7 +5956,7 @@
 
   function drawQuoteInset(l) {
     const r = l.insetHeld ? null : l.inset;
-    if (!r) return;
+    if (!r || !cbqInset || !cbqInset.img) return;
     // The border is the ground's own colour under every preset, which is
     // what the three references measure and one more thing the colour
     // selector changes without touching a coordinate.
@@ -5830,12 +5968,15 @@
     ctx.beginPath();
     ctx.rect(inner.x, inner.y, inner.w, inner.h);
     ctx.clip();
-    // CONTAIN, not cover: the frame was built from the picture's own aspect,
-    // so at zoom 1 the two agree to a rounded pixel and nothing is cropped.
-    // A zoom crops deliberately, which is the writer's own decision and the
-    // one thing Reset undoes.
-    drawPanelImage(cbqInset, { minX: inner.x, maxX: inner.x + inner.w,
-                               minY: inner.y, maxY: inner.y + inner.h });
+    // CONTAIN, never cover: the frame is a fixed 322x485 and the artwork is
+    // whatever shape it is, so the whole of it is shown and the letterbox
+    // either side is simply more of the border -- which is exactly what the
+    // references measure, 20 at the sides and 31 at the top and foot of a
+    // 2:3 cover. A zoom crops deliberately, which is the writer's own
+    // decision and the one thing Reset undoes.
+    drawPanelImage({ ...cbqInset, contain: true },
+                   { minX: inner.x, maxX: inner.x + inner.w,
+                     minY: inner.y, maxY: inner.y + inner.h });
     ctx.restore();
   }
 
@@ -5889,7 +6030,8 @@
           let j = i2 + 1;
           while (j < line.length && (f[j] || 0) === flag) j++;
           const run = line.slice(i2, j);
-          const w = measureLine(run, variants(b.st)[flag & EM_FACE], b.size);
+          const face = variants(b.st)[flag & EM_FACE];
+          const w = measureLine(run, face, b.size);
           if (flag & EM_MARK) {
             // The run's OWN advance, so the yellow follows the words closely
             // rather than stretching across the box -- the brief's own point.
@@ -5906,8 +6048,22 @@
             // and 56.5 + 25 is the 81 the reference measures. Including the
             // descender would make it 97 and drop the yellow a sixth of a
             // line into the copy below.
-            ctx.fillRect(Math.round(x - padX), Math.round(baseline - band.asc - padY),
-                         Math.round(w + padX * 2), Math.round(band.asc + padY * 2));
+            // THE PAD IS ON THE RUN'S OWN INK, not on its advance, and this is
+            // the one place in the engine that measures a box that way --
+            // the eyebrow's label is the other, and for the same reason. A
+            // highlight is a graphic fitted to letterforms rather than a box
+            // that has to match a line's measure, so what the eye judges is
+            // the white between the yellow and the first and last glyph.
+            // Measured on the reference, the yellow runs x 191..809 where
+            // the marked words ink 201..803 -- about 8 each side, which is
+            // CBQ_MARK_PAD_X. Padded on the ADVANCE instead, the two gaps
+            // differ by each end glyph's own side bearing, up to 6px apart.
+            const lead = opticalLeft(run, face, b.size);
+            const trail = opticalRight(run, face, b.size);
+            ctx.fillRect(Math.round(x + lead - padX),
+                         Math.round(baseline - band.asc - padY),
+                         Math.round(w - lead - trail + padX * 2),
+                         Math.round(band.asc + padY * 2));
           }
           x += w;
           i2 = j;
@@ -6042,9 +6198,6 @@
     // photograph is drawn here -- still under the type, which it can never
     // meet, because the copy was laid out around a band.
     if (isText()) drawCardImage();
-    // Read the backdrop before any type goes on it, or the check would be
-    // measuring the type against itself.
-    syncInkNote(l);
     // The white strips go down in one pass before any type does.
     if (isMeme()) drawMemeStrips(l);
     if (isCommercial()) drawCommercialPlate(l);
@@ -6054,6 +6207,16 @@
     if (isCbQuote()) {
       drawQuotePlate(l); drawQuoteInset(l); drawQuoteBoxes(l); drawQuoteMarks(l);
     }
+    // READ THE BACKDROP AFTER EVERYTHING UNDER THE TYPE AND BEFORE THE TYPE,
+    // which is one line further down than it used to sit and is a fix. The
+    // headline card paints its photograph and scrim before this point, so
+    // the old position worked there; a Commercial Break card paints its own
+    // plate AFTER it, so the quote was being judged against whatever was on
+    // the canvas from the frame before. Measured, the eyebrow came back at
+    // 1.2:1 against its true 2.7. The strips, the plate and the highlight
+    // are all backdrop -- the type is what must not be in the sample, or
+    // the check would be measuring the type against itself.
+    syncInkNote(l);
     // One loop, in the layout's own order. The eyebrow is the only block that
     // can carry a colour of its own, and it still resolves at paint time; a
     // meme caption is charcoal on its strip whatever the card's own ink is.
@@ -6234,8 +6397,107 @@
     return g;
   }
 
+  // THE QUOTE CARD'S FRAME, in the overlay beside the bubbles' circles and
+  // the other frames' rects -- hit-testing belongs to the overlay, not to
+  // the order things were painted in, which is what keeps the frame
+  // reachable however the card is drawn. It stands down while the colour
+  // dropper is armed, the trap the bubbles and the checkboxes both record.
+  let cbqHit = null;
+  function syncCbqLayer() {
+    const l = lastLayout;
+    const show = isCbQuote() && l && l.inset && !l.insetHeld;
+    if (!show) {
+      if (cbqHit) { cbqHit.remove(); cbqHit = null; }
+      return;
+    }
+    if (!cbqHit) {
+      cbqHit = document.createElementNS(SVGNS, 'rect');
+      cbqHit.addEventListener('pointerdown', onCbqDown);
+      cbqHit.addEventListener('pointermove', onCbqMove);
+      cbqHit.addEventListener('pointerup', onCbqUp);
+      cbqHit.addEventListener('pointercancel', onCbqUp);
+      bubbleLayer.appendChild(cbqHit);
+    }
+    const cls = 'image-hit is-photo'
+      + (cbqSel ? (cbqAdj ? ' is-adj' : ' is-sel') : '')
+      + (cbqDrag && cbqDrag.blocked ? ' is-blocked' : '');
+    if (cbqHit.getAttribute('class') !== cls) cbqHit.setAttribute('class', cls);
+    cbqHit.setAttribute('x', String(l.inset.x));
+    cbqHit.setAttribute('y', String(l.inset.y));
+    cbqHit.setAttribute('width', String(l.inset.w));
+    cbqHit.setAttribute('height', String(l.inset.h));
+  }
+
+  // ONE DRAG, TWO MEANINGS, and which one is live is said on screen: the
+  // frame moves while it is merely selected, and the picture moves inside it
+  // once a second click has put the frame in adjust mode. That is the
+  // bubble's own gesture and the Adjust toggle beside it is the label.
+  function onCbqDown(e) {
+    if (!cbqInset || !cbqInset.img || !lastLayout || !lastLayout.inset) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const p = clientToCanvas(e.clientX, e.clientY);
+    const r = lastLayout.inset;
+    cbqDrag = { x0: p.x, y0: p.y, fx: r.x, fy: r.y,
+                panX: cbqInset.panX, panY: cbqInset.panY,
+                pan: cbqAdj || e.shiftKey, wasSelected: cbqSel, moved: false,
+                area: cbqInsetArea(lastLayout), blocked: false };
+    cbqSel = true;
+    syncCbqControls();
+    try { cbqHit.setPointerCapture(e.pointerId); } catch (err) { /* noop */ }
+    render();
+  }
+
+  function onCbqMove(e) {
+    if (!cbqDrag || !cbqInset) return;
+    const p = clientToCanvas(e.clientX, e.clientY);
+    const dx = p.x - cbqDrag.x0;
+    const dy = p.y - cbqDrag.y0;
+    if (!cbqDrag.moved && Math.hypot(dx, dy) < 3) return;
+    cbqDrag.moved = true;
+    if (cbqDrag.pan) {
+      const r = lastLayout.inset;
+      const b = CBQ_INSET_BORDER;
+      panBy(cbqInset, { minX: r.x + b, maxX: r.x + r.w - b,
+                        minY: r.y + b, maxY: r.y + r.h - b },
+            dx, dy, cbqDrag.panX, cbqDrag.panY);
+      render();
+      return;
+    }
+    const a = cbqDrag.area;
+    const nx = clamp(cbqDrag.fx + dx, a.x0, a.x1);
+    const ny = clamp(cbqDrag.fy + dy, a.y0, a.y1);
+    // The rails are a rectangle, so a blocked drag is a clamped one: the
+    // frame follows the hand as far as it legally can and says so rather
+    // than refusing to move at all.
+    cbqDrag.blocked = nx !== cbqDrag.fx + dx || ny !== cbqDrag.fy + dy;
+    cbqInset.x = nx;
+    cbqInset.y = ny;
+    render();
+  }
+
+  function onCbqUp(e) {
+    if (!cbqDrag) return;
+    try { cbqHit.releasePointerCapture(e.pointerId); } catch (err) { /* noop */ }
+    // A SECOND CLICK on a frame already selected is what turns the picture
+    // loose inside it -- one gesture, two meanings, exactly as a bubble.
+    if (!cbqDrag.moved && cbqDrag.wasSelected) cbqAdj = !cbqAdj;
+    cbqDrag = null;
+    syncCbqControls();
+    render();
+  }
+
+  function cbqDeselect() {
+    if (!cbqSel && !cbqAdj) return;
+    cbqSel = false;
+    cbqAdj = false;
+    syncCbqControls();
+    render();
+  }
+
   function syncBubbleLayer() {
     syncImageLayer();
+    syncCbqLayer();
     syncCheckLayer();
     syncMemeLayer();
     if (guideGroup.parentNode !== bubbleLayer) bubbleLayer.appendChild(guideGroup);
@@ -6572,9 +6834,11 @@
           + 'across two cards.');
       } else {
         warnNote('No room for the image.',
-          'The quote has grown up to the frame, so the image is held rather than '
-          + 'drawn over the eyebrow. Shorten the quote, or choose a narrower '
-          + 'image \u2014 it is put back by itself as soon as there is room.');
+          'The quote has grown up the card until there is nowhere left inside the '
+          + 'photograph for the image\u2019s frame, so it is held rather than drawn '
+          + 'over the eyebrow or off the edge. The frame is one approved size and '
+          + 'is never shrunk to fit; shorten the quote and it is put back by '
+          + 'itself, where you left it.');
       }
     } else if (l.overflow && isQuote()) {
       sizeNote.className = 'size-note is-warning';
@@ -6671,8 +6935,12 @@
   // well's photograph IS `cbPhoto`, shared with the Title card, which is why
   // that control is in the shared panel and this one is not.
   function setCbqInset(img) {
-    cbqInset = img ? { img, scaleMultiplier: 1, panX: 0, panY: 0, w: CBQ_INSET_W } : null;
-    cbqFitInset();
+    // It arrives where the references put it, upper right, and there is no
+    // size to fit: the frame is one approved rect.
+    cbqInset = img ? { img, scaleMultiplier: 1, panX: 0, panY: 0,
+                       x: CBQ_INSET_X, y: CBQ_INSET_TOP } : null;
+    cbqSel = !!img;
+    cbqAdj = false;
     syncCbqControls();
     render();
   }
@@ -6685,10 +6953,14 @@
     if (lbl) lbl.textContent = has ? 'Replace' : 'Add image';
     if (rm) rm.hidden = !has;
     if (opts) opts.hidden = !has;
-    const wide = document.getElementById('cbqInsetWidth');
-    if (wide && has) wide.value = String(cbqInsetW(cbqInset));
     const zoom = document.getElementById('cbqInsetZoom');
     if (zoom && has) zoom.value = String(cbqInset.scaleMultiplier || 1);
+    const adj = document.getElementById('cbqInsetAdjust');
+    if (adj) {
+      adj.hidden = !has;
+      adj.setAttribute('aria-pressed', String(!!cbqAdj));
+      adj.classList.toggle('active', !!cbqAdj);
+    }
     const eb = document.getElementById('cbqEyebrowToggle');
     if (eb) eb.checked = shown.cbqEyebrow;
   }
@@ -6706,16 +6978,16 @@
     }
     const rm = document.getElementById('cbqInsetRemove');
     if (rm) rm.addEventListener('click', () => setCbqInset(null));
-    // SHRINKING IS ALWAYS ALLOWED and growing has to earn it, which is the
-    // text card's flow band's rule: a smaller frame can only free space, so
-    // it is never refused, and a larger one simply reads as held until the
-    // copy leaves room for it. The slider is the whole of the resize -- the
-    // frame's position is the template's.
-    const wide = document.getElementById('cbqInsetWidth');
-    if (wide) {
-      wide.addEventListener('input', () => {
+    // THE SECOND EDITING MODE IS SAID OUT LOUD, which is this repository's
+    // own rule: a double-click that silently changes what a drag means was
+    // the fault the inset image was found with. A second click on the frame
+    // does the same thing.
+    const adj = document.getElementById('cbqInsetAdjust');
+    if (adj) {
+      adj.addEventListener('click', () => {
         if (!cbqInset) return;
-        cbqInset.w = +wide.value;
+        cbqAdj = !cbqAdj;
+        syncCbqControls();
         render();
       });
     }
@@ -7245,6 +7517,16 @@
     render();
   });
 
+  // The Quote card's frame, the same way: clicking away finishes editing it,
+  // so the ring does not linger over a card that is done and the next click
+  // on it starts the two-stage gesture from the top again.
+  document.addEventListener('pointerdown', (e) => {
+    if ((!cbqSel && !cbqAdj) || cbqDrag) return;
+    if (e.target.closest && (e.target.closest('.image-hit')
+        || e.target.closest('.ctl-cbq-inset'))) return;
+    cbqDeselect();
+  });
+
   /* ---------- upload ---------- */
 
   function buildUploadSlot() {
@@ -7504,39 +7786,76 @@
   // on it -- ask afterwards and the type is part of its own backdrop, which
   // reads high for dark ink and low for light ink.
   let lastInkRatio = null;
+  let lastInkRows = null;
 
+  // THE BACKDROP IS SAMPLED AT A FIFTH, not a twentieth. At 60x75 the
+  // Commercial Break quote card's eyebrow -- a 95px band whose foot overlaps
+  // the white quote box -- covered three cells, one of them mostly that box,
+  // and white-on-coral read 1.2:1 against its true 2.7. Five times the
+  // resolution is 72k pixels rather than 4.5k, which is still well inside a
+  // keystroke, and it draws nothing, so no card's pixels move.
+  const BACKDROP_SCALE = 5;
   const backdropCanvas = document.createElement('canvas');
-  backdropCanvas.width = 60; backdropCanvas.height = 75;
+  backdropCanvas.width = W / BACKDROP_SCALE; backdropCanvas.height = H / BACKDROP_SCALE;
   const backdropCtx = backdropCanvas.getContext('2d', { willReadFrequently: true });
 
   // Two colours can be in play, so each is judged against the backdrop under
   // the blocks it actually paints: the body against headline and dek, the
   // eyebrow against its own line.
+  // What the note calls a block. Keyed by the block's own name, so a card
+  // with two blocks in two colours names the one that is hard to read
+  // rather than lumping both under "the headline".
+  const INK_LABELS = {
+    eyebrow: 'The eyebrow', headline: 'The headline', dek: 'The dek',
+    quote: 'The quote', source: 'The source', caption: 'The caption',
+    textHead: 'The headline', body: 'The body',
+    cbEyebrow: 'The eyebrow', cbTitle: 'The name', cbHead: 'The headline',
+    cbqEyebrow: 'The eyebrow', cbqQuote: 'The quote',
+  };
+  function blockLabel(name, what) {
+    return INK_LABELS[name]
+      || (what === 'eyebrow' ? 'The eyebrow' : isQuote() ? 'The quote' : 'The headline');
+  }
+
   function inkContrast(l) {
     const boxes = textBoxes(l);
     if (!boxes.length) return null;
-    backdropCtx.clearRect(0, 0, 60, 75);
-    backdropCtx.drawImage(canvas, 0, 0, 60, 75);
-    const d = backdropCtx.getImageData(0, 0, 60, 75).data;
+    const bw = backdropCanvas.width, bh = backdropCanvas.height;
+    backdropCtx.clearRect(0, 0, bw, bh);
+    backdropCtx.drawImage(canvas, 0, 0, bw, bh);
+    const d = backdropCtx.getImageData(0, 0, bw, bh).data;
     const mean = (want) => {
       let r = 0, g = 0, b = 0, n = 0;
       for (const box of boxes) {
         if (!want(box)) continue;
-        const x0 = Math.max(0, Math.floor(box.x0 / W * 60)), x1 = Math.min(59, Math.ceil(box.x1 / W * 60));
-        const y0 = Math.max(0, Math.floor(box.y0 / H * 75)), y1 = Math.min(74, Math.ceil(box.y1 / H * 75));
+        const x0 = Math.max(0, Math.floor(box.x0 / W * bw)), x1 = Math.min(bw - 1, Math.ceil(box.x1 / W * bw));
+        const y0 = Math.max(0, Math.floor(box.y0 / H * bh)), y1 = Math.min(bh - 1, Math.ceil(box.y1 / H * bh));
         for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-          const i = (y * 60 + x) * 4;
+          const i = (y * bw + x) * 4;
           r += d[i]; g += d[i + 1]; b += d[i + 2]; n++;
         }
       }
       return n ? [r / n, g / n, b / n] : null;
     };
+    // GROUPED BY THE COLOUR EACH BLOCK IS ACTUALLY DRAWN IN, which is the
+    // whole of the fix. It used to judge `ink` -- the CARD's colour -- for
+    // every box marked `body`, and a Commercial Break card leaves that at
+    // White while drawing its quote in charcoal on a white box. Measured,
+    // that read 1.2:1 and opened every Quote card with a warning about
+    // type that is in fact 11:1. The Title card's own 7.4:1 was the same
+    // wrong foreground passing by luck.
+    const groups = new Map();
+    for (const b of boxes) {
+      const hex = b.inkHex || (b.ink === 'eyebrow' ? eyebrowResolved() : ink);
+      if (!groups.has(hex)) groups.set(hex, { hex, what: b.ink, block: b.block });
+    }
     const out = [];
-    const body = mean((b) => b.ink === 'body');
-    if (body) out.push({ what: 'body', label: isQuote() ? 'The quote' : 'The headline',
-                         ratio: contrast(hexRGB(ink), body) });
-    const eye = mean((b) => b.ink === 'eyebrow');
-    if (eye) out.push({ what: 'eyebrow', label: 'The eyebrow', ratio: contrast(hexRGB(eyebrowResolved()), eye) });
+    for (const g of groups.values()) {
+      const back = mean((b) => (b.inkHex || (b.ink === 'eyebrow' ? eyebrowResolved() : ink)) === g.hex);
+      if (!back) continue;
+      out.push({ what: g.what, hex: g.hex, label: blockLabel(g.block, g.what),
+                 ratio: contrast(hexRGB(g.hex), back) });
+    }
     if (!out.length) return null;
     out.sort((a, b2) => a.ratio - b2.ratio);
     return out;
@@ -7554,6 +7873,19 @@
   // the genuinely unreadable case -- centred text, or the gradient off, over
   // a bright photo -- and the one this note used to miss entirely.
   function judged(colour) {
+    // A COLOUR THE WRITER DID NOT CHOOSE IS NOT JUDGED, which is the same
+    // rule the white-over-the-gradient exemption rests on: a checker must
+    // never open the tool with a warning about the approved design itself.
+    // Every colour on a Commercial Break card is the preset's -- three
+    // approved combinations, no picker, no free colour anywhere -- and
+    // measured against the fill the canvas actually paints they are white
+    // on coral 2.7:1, yellow on coral 2.2:1, white on blue 7.4:1, coral on
+    // yellow 2.2:1 and charcoal on white 11.6:1. Five of the six would
+    // warn, and the writer has no control to answer them with.
+    // The RATIOS ARE STILL COMPUTED and still on the test API, so the
+    // checking the brief asks for runs and is pinned; what is suppressed is
+    // nagging about a palette that is not the writer's.
+    if (isCbCard()) return false;
     return colour !== TEXT_INKS[0].hex || !gradientOn();
   }
 
@@ -7562,11 +7894,15 @@
     // backdrop it is judged against is the strip rather than the card. There
     // is nothing for the note to warn about and it would be measuring the
     // wrong thing if there were.
-    if (isMeme()) { inkNote.textContent = ''; inkNote.className = 'size-note'; return; }
+    if (isMeme()) {
+      inkNote.textContent = ''; inkNote.className = 'size-note';
+      lastInkRows = null; lastInkRatio = null;
+      return;
+    }
     const rows = inkContrast(l);
+    lastInkRows = rows;
     lastInkRatio = rows ? rows[0].ratio : null;
-    const bad = (rows || []).filter((r) => r.ratio < INK_MIN_CONTRAST
-      && judged(r.what === 'eyebrow' ? eyebrowResolved() : ink));
+    const bad = (rows || []).filter((r) => r.ratio < INK_MIN_CONTRAST && judged(r.hex));
     if (!bad.length) {
       inkNote.textContent = '';
       inkNote.className = 'size-note';
@@ -7574,8 +7910,9 @@
     }
     inkNote.className = 'size-note is-warning';
     inkNote.textContent = bad.length > 1
-      ? `The headline and the eyebrow are both low contrast on this background `
-        + `(${bad.map((r) => r.ratio.toFixed(1)).join(':1 and ')}:1). Readable display text wants 3:1.`
+      ? `${bad.map((r) => r.label.replace(/^The /, '')).join(' and ')} are both low contrast `
+        + `on this background (${bad.map((r) => r.ratio.toFixed(1)).join(':1 and ')}:1). `
+        + 'Readable display text wants 3:1.'
       : `${bad[0].label} is low contrast on this background (${bad[0].ratio.toFixed(1)}:1). `
         + 'Readable display text wants 3:1.';
   }
@@ -8823,7 +9160,11 @@
       // provisional card. `w` travels with it because it is the writer's
       // own; the frame's x and y are the TEMPLATE's and are derived, so
       // storing either would be a second place for them to live.
-      cbqInset: cbqInset ? { ...panelState(cbqInset), w: cbqInsetW(cbqInset) } : null,
+      cbqInset: cbqInset
+        ? { ...panelState(cbqInset),
+            x: Math.round(cbqInset.x == null ? CBQ_INSET_X : cbqInset.x),
+            y: Math.round(cbqInset.y == null ? CBQ_INSET_TOP : cbqInset.y) }
+        : null,
       cbColour,
       // Written by every card this engine produces, so the one-time
       // correction above knows it has nothing to do here.
@@ -8888,7 +9229,12 @@
     if (EDIT.cbqEyebrow) EDIT.cbqEyebrow.innerHTML = st.text.cbqEyebrow || '';
     if (EDIT.cbqQuote) EDIT.cbqQuote.innerHTML = st.text.cbqQuote || '';
     cbPhoto = st.cbPhoto ? { ...st.cbPhoto } : null;
-    cbqInset = st.cbqInset ? { ...st.cbqInset, w: cbqInsetW(st.cbqInset) } : null;
+    // A record saved while the frame still had a width carries one; it is
+    // simply not read, and the frame comes back at its one approved size
+    // wherever the writer had put it.
+    cbqInset = st.cbqInset ? { ...st.cbqInset } : null;
+    cbqSel = false;
+    cbqAdj = false;
     // Validated against the list rather than trusted: a record saved before
     // the presets existed carries none, and falls back to the one the card
     // was always drawn in.
@@ -9048,6 +9394,16 @@
     // geometry be exercised at three aspects without three files.
     setCbqInset,
     cbqInset: () => (cbqInset ? { ...cbqInset, img: !!cbqInset.img } : null),
+    // Where the frame may go, and putting it somewhere: the suite drives the
+    // rails without a pointer, exactly as it drives a bubble's.
+    cbqInsetArea: () => (lastLayout ? cbqInsetArea(lastLayout) : null),
+    setCbqInsetPos: (x, y) => {
+      if (!cbqInset) return;
+      cbqInset.x = x; cbqInset.y = y;
+      render();
+    },
+    cbqSelected: () => ({ selected: cbqSel, adjusting: cbqAdj }),
+    setCbqAdjust: (on) => { cbqAdj = !!on; syncCbqControls(); render(); },
     // The size ladder's own candidates for a piece of copy, so the suite can
     // check WHY a step was or was not taken rather than only which size came
     // out. Read-only: it measures, and changes nothing about the live card.
@@ -9234,6 +9590,11 @@
     eyebrowResolved,
     setEyebrowInk,
     inkRatio: () => lastInkRatio,
+    // The rows from the LAST RENDER, so the suite can assert the numbers on a
+    // card whose palette the note is not allowed to nag about. Recomputing
+    // them here would sample a canvas that already has the type on it --
+    // the trap syncInkNote()'s own placement exists to avoid.
+    inkRows: () => (lastInkRows || []).map((r) => ({ ...r })),
     inkNote: () => inkNote.textContent,
     exportURL: exportData,
     defaults: { ...DEFAULT_HEAD },

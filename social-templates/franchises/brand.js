@@ -37,5 +37,25 @@
       { key: 'commercial', name: 'Title', ready: true },
       { key: 'cbquote', name: 'Quote', ready: true },
     ],
+    // COMMERCIAL BREAK IS A WORKSPACE OF FRANCHISES, and this is the first.
+    // Each one brings its own card types and, in time, its own layouts and
+    // its own contextual controls; what they share is this workspace -- the
+    // carousel, the thumbnails, the store, the export -- rather than a page
+    // each.
+    // `styles` above stays the FLAT list of everything the workspace can
+    // render, because that is what the engine, `setState()`'s validation and
+    // the stub panel read; this is the grouping the controls show. One list
+    // derived from the other would be a second thing to keep in step, so the
+    // flat one is written out and the suite checks the two agree.
+    franchises: [
+      {
+        key: 'our-1-question',
+        name: 'Our 1 Question',
+        styles: [
+          { key: 'commercial', name: 'Title', ready: true },
+          { key: 'cbquote', name: 'Quote', ready: true },
+        ],
+      },
+    ],
   };
 })();

@@ -3131,3 +3131,174 @@ What follows from that, and is implemented rather than aspirational:
 - The card is PROOFREAD as display copy, both blocks: an eyebrow in title
   case and a quote that is a fragment would both be nagged at by the
   sentence-level rules.
+
+### The Quote card's refinements, and four measurements that were wrong
+
+Eleven corrections were asked for after the card shipped. Four of them were
+MY OWN MEASUREMENT ERRORS rather than design changes, and they are recorded
+here as errors so the next reading of these references starts from the right
+numbers.
+
+- THE EYEBROW BOX IS **95** TALL, NOT 68, and it is painted OVER the white
+  quote box rather than above it. The first reading scanned a column that
+  crossed the white box, whose top is 847, and stopped there; read at x 76,
+  left of that box, the coral runs 784..878. So the box is 95 deep, it
+  overlaps the quote box by **31**, and at 68 the words sat flush on its own
+  foot -- which is exactly the fault the brief reported.
+  THE LINE'S OWN INK IS CENTRED IN IT, which is the Food card's rule and
+  what the brief asks for in its own words: measure the letterforms, do not
+  trust the line box. An all-caps label inks its cap height and nothing
+  more, where the face's band reserves room for ascenders and descenders it
+  has none of. Measured after: 29 above and 29 below.
+  THE BOX FITS ITS TEXT, by request, with 45 of padding each side measured
+  on the INK at both ends -- `cbWidest()` gained an `inkRight` option and
+  `opticalRight()` is its one caller. That is a deliberate deviation from
+  the references, which pad their own label 45 left and 102 right: centring
+  the words inside that fixed box would have taken them off the single left
+  edge the lockup, the eyebrow and the quote all share. Measured after:
+  45 and 45.
+  It is the SECOND box in the engine padded on its ink. The Title card's
+  two sit deliberately on the ADVANCE, because a box fitted to a line of
+  display type should not breathe in and out with whichever glyph ends it;
+  a label and a highlight are fitted to letterforms, which is what the eye
+  judges.
+- THE INSET FRAME IS ONE FIXED **322x485** AT (832, 66), and the "uniform
+  20px border grown from the artwork" reading it shipped with was wrong.
+  The references measure 20 at the sides and 31 at the top and foot, which
+  looked like a border that was not uniform; it is not a border at all.
+  Their artwork is **281x423**, a 2:3 book cover, CONTAINED and centred in a
+  fixed frame -- (322-281)/2 is 20.5 and (485-423)/2 is 31. One fixed frame
+  with the picture inside explains both numbers, and it is what the brief
+  then asked for outright. Measured after, with a 2:3 picture: 20/20/31/31.
+  So the artwork is CONTAIN and never cover -- a book's title and its
+  author's name are the point of putting it on the card -- and the
+  letterbox either side is simply more of the border. `panelImageMetrics()`
+  picks `Math.min` instead of `Math.max` on a `contain` flag; every caller
+  that sets none evaluates the expression it always did. Zoom above 1 crops
+  deliberately and Reset undoes it.
+  THERE IS NO SIZE CONTROL. No slider, no corner handles, no fit-on-arrival,
+  so the three treatments are geometrically identical by construction rather
+  than by a check.
+- WHAT THE WRITER SETS IS WHERE IT SITS. The frame moves with the bubble's
+  own two-stage gesture -- the first selection picks up the FRAME and a drag
+  moves it with its size locked, a second click puts it in ADJUST mode where
+  the frame holds still and the picture pans inside -- and an Adjust toggle
+  beside the zoom says which mode is live, the rule this repository already
+  records for the inset image.
+  It keeps its OWN selection rather than joining the two-slot `insets` map:
+  those pictures are ANCHORED TO THE TYPE with their x derived, a documented
+  invariant this frame is the exception to, and keeping it separate is what
+  leaves that rule unwidened. The geometry it uses -- the clamp, `panBy()`,
+  the overlay's hit rect -- is the shared machinery.
+  `cbqInsetArea(l)` IS THE WHOLE OF THE RAILS and is read fresh on every
+  render, so the quote box growing upward recalculates it: the whole frame,
+  border included, stays inside the Instagram grid's cut line
+  (`SafeAreas.visible('ig-grid')`, read from the shared table rather than
+  typed -- the Franchises page loads it now, the Builder still does not and
+  `tests/safe-areas.js` still says so), off the card's edges by the 8px the
+  reference's own right edge leaves, and above whatever the quote's stack
+  puts under it. The permitted region is a RECTANGLE, so a blocked drag is
+  an exact clamp rather than an escape: a position that is still legal is
+  never moved, and one that is not moves the shortest distance. Measured, a
+  drag to (-500, 2000) lands at (46, 258), the area's own corner. With no
+  room at all the picture is HELD and the card says so, and it is never
+  silently resized.
+- THE QUOTE MARK HANGS AGAIN, which reverses this file's own earlier note:
+  `st.noHang` is gone. The references do NOT hang -- their five lines all
+  ink at 112..115 -- so this is a design decision taken OVER the reference
+  match, by request, to match the TODAY Quote card.
+  IT COSTS THE MEASURE 14px, and that is recorded rather than hidden.
+  Measured, the opening mark's advance at 76px is 44.84 and its ink begins
+  4 inside that, so it reaches 40.84 left of the first letter's pen --
+  against a pad of 31, which would have put it on the coloured ground
+  outside the white box. By request the text column moved in rather than
+  the right pad tightening: `CBQ_PAD_LEFT` is **45**, the letters start at
+  x 127, the mark's ink lands inside the box's own edge, and the measure is
+  **996** where it was 1010. One number at every size rather than one per
+  step, because the hang shrinks with the type and a column that moved as
+  the ladder stepped would re-break copy for no reason the writer can see.
+  WHEN A LINE HANGS, THE OPTICAL EDGE IS ITS FIRST LETTER, which
+  `hangShift()` was getting wrong: the ink correction was measured on the
+  MARK, whose own bearing is 4px at 76, so the first letter landed at x 123
+  where every line under it inked at 128 -- precisely the alignment the hang
+  exists to produce. It is measured on the line WITHOUT that character now.
+  Only a line that both hangs AND is ink-aligned reaches it, which is this
+  card alone. Measured after: 128 on all five lines.
+- A QUOTE IS SET GREEDILY AND THEN POLISHED, not balanced, and the
+  difference was measured off the references rather than argued. Greedy
+  wrapping of the reference's own copy gives 955 / 1002 / 926 / 862 / **253**
+  -- a one-word last line, exactly the widow the brief names -- where the
+  reference sets 936 / 987 / 845 / 703 / 441, which is the greedy setting
+  with one word pulled down. The full squared-slack DP gives
+  955 / 702 / 735 / 824 / 782, more even than the design and mechanical with
+  it.
+  `polishLines()` IS that fix and was already here: gated on a genuine fault
+  -- a one-word last line under 45% of the longest, or any last line under
+  30% -- so it does nothing to copy that already sets well. It is
+  deliberately NOT the Title card's `cbBalance()`: a headline is one to four
+  lines of display type in a box fitted to it, where evenness IS the design;
+  a quote is five lines of running copy in a box of fixed width, where it is
+  not.
+  `breakCandidates()` HARD-CODED `BOX_W` and now takes the measure as an
+  argument, defaulting to it -- the same change the Food engine's port of
+  this pass needed, for the same reason: this card sets in 996 and the
+  headline card in 1000, and a hard-coded measure would let a candidate
+  overrun one of them.
+  Measured on a quote whose greedy setting strands `now.”` at 23% of the
+  longest: the pass pulls it back to `single day now.”` at 71%.
+- THE TEMPLATE COPY WAS REPLACED for the same reason the Title card's was:
+  it demonstrated the card's worst case. The old placeholder's longest line
+  filled 80% of the measure where the reference's fills 98%, so the card
+  opened looking like it had a layout fault when it had a copy one. The new
+  copy sets five lines at 95% with the box top on the reference's own 847,
+  and it echoes the Title card's brief-supplied phrasing.
+- THE HIGHLIGHT IS PADDED ON ITS INK, not on its advance, which is the
+  second of the two exceptions above. Padded on the advance the visible gap
+  at the two ends differs by each end glyph's own side bearing, up to 6px
+  apart; measured after, both gaps are 9. The band was already right -- the
+  reference's 81px at 76, the ascent plus one pad above and the same pad
+  below the BASELINE -- and is unchanged.
+- THE CONTRAST NOTE WAS JUDGING THE WRONG FOREGROUND, and this is the fault
+  the brief's screenshot showed: `inkContrast()` measured `ink`, the CARD's
+  colour, for every box marked `body`, and a Commercial Break card leaves
+  that at White while drawing its quote in charcoal on a white box. It read
+  **1.2:1** and opened every Quote card with a warning about type that is in
+  fact 11.3:1. The rows are grouped by each block's own `inkHex` now, which
+  the layouts have carried since the Title card shipped.
+  TWO MORE FAULTS WERE UNDER IT. The backdrop was sampled at 60x75, a
+  twentieth, where the eyebrow's 95px band covered three cells and one of
+  them was mostly the white box -- it is sampled at a FIFTH now, 72k pixels
+  rather than 4.5k, which draws nothing and so moves no card's pixels. And
+  `syncInkNote(l)` ran BEFORE the Commercial Break plate was drawn, so the
+  quote was judged against whatever the previous frame had left on the
+  canvas; it runs after the plate and the highlight and before the type,
+  which is what "the backdrop" means.
+  Measured after, which is the checking the brief asks for: the quote
+  against its white box **11.27:1**, with a highlight in it 10.85, the
+  eyebrow against its coral rectangle **2.72:1**.
+  AND THE NOTE SAYS NOTHING ON THIS CARD, which is the white-over-the-
+  gradient exemption's own rule: a checker must never open the tool with a
+  warning about the approved design itself. Every colour here is the
+  preset's -- three approved combinations, no picker, no free colour -- and
+  measured correctly five of the six pairings fall under 3:1, with no
+  control the writer could answer them with. The RATIOS ARE STILL COMPUTED
+  and are on the test API as `inkRows()`, so the validation runs and is
+  pinned; what is suppressed is the nagging.
+- FRANCHISES ARE A GROUPING, and Commercial Break is the one workspace that
+  has them. `brand.js` gains a `franchises` array -- the first is **Our 1
+  Question**, holding Title and Quote -- while `styles` stays the FLAT list
+  of everything the workspace renders, because that is what the engine,
+  `setState()`'s validation and the stub panel read. A CARD'S FRANCHISE IS
+  DERIVED FROM ITS STYLE KEY and never stored: one lookup, nothing to go
+  stale, and every card saved before this resolves without a migration.
+  The two dropdowns are `assets/carousel.js`'s, opt-in the same way
+  `features: { duplicate, reorder }` is, and they REPLACE the left column's
+  tiles on that workspace -- the column is gone from the page and the grid
+  is two tracks, chosen with `:has(> .rail-col)` so no page needs a class of
+  its own. The other three workspaces are untouched and keep their tiles,
+  which `tests/franchises.js` checks.
+  CHANGING EITHER SELECT STARTS A CARD and never converts the selected one,
+  which is the rule the style buttons already followed: a Title card and a
+  Quote card do not hold the same copy, so converting in place would either
+  throw work away or leave fields the new layout cannot show. Selecting a
+  thumbnail sets both selects from the card you are on.

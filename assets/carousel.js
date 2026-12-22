@@ -45,14 +45,31 @@ window.Carousel = (() => {
     // Cooking Club does. One component, two configurations -- rather than two
     // rails to keep in step.
     const FEAT = { duplicate: false, reorder: false, ...(opts.features || {}) };
+    // FRANCHISES ARE OPT-IN, the same shape as the features above. A
+    // workspace that declares them groups its styles under an editorial
+    // franchise and is given two DROPDOWNS in the controls panel instead of
+    // the left column's tiles; one that does not is exactly what it was.
+    // Commercial Break is the only caller, because it is the only workspace
+    // that will hold more than one franchise -- the Builder's four styles
+    // are one product's own card types and the tiles say that better.
+    //
+    // A CARD'S FRANCHISE IS DERIVED FROM ITS STYLE KEY, never stored: one
+    // lookup, nothing to go stale, and every card saved before this existed
+    // resolves without a migration.
+    const FRANCHISES = opts.franchises || null;
+    const franchiseOf = (key) => (FRANCHISES || []).find(
+      (f) => f.styles.some((st) => st.key === key)) || (FRANCHISES || [])[0] || null;
     const ids = { styleBar: 'styleBar', rail: 'cardRail', addBtn: 'addCard',
-                  newBtn: 'deleteAll',
+                  newBtn: 'deleteAll', franchiseRow: 'franchiseRow',
                   undoRow: 'railUndo', toolsTitle: 'toolsTitle', stubNote: 'stubNote',
                   canvas: 'canvas', builder: '.builder', shared: '#panelShared',
                   ...(opts.ids || {}) };
     const THUMB_BG = opts.thumbBg || '#c9edfa';
 
     const styleBar = document.getElementById(ids.styleBar);
+    const franchiseRow = document.getElementById(ids.franchiseRow);
+    let franchiseSel = null;
+    let typeSel = null;
     const rail = document.getElementById(ids.rail);
     const addBtn = document.getElementById(ids.addBtn);
     const newBtn = document.getElementById(ids.newBtn);
@@ -183,7 +200,71 @@ window.Carousel = (() => {
 
     /* ---------- the style selector ---------- */
 
+    // TWO SELECTS RATHER THAN A ROW OF TILES, where a workspace declares
+    // franchises. The card types offered follow the franchise chosen, so a
+    // franchise added later brings its own list with it and nothing here
+    // enumerates either.
+    function buildFranchiseRow() {
+      if (!FRANCHISES || !franchiseRow) return;
+      franchiseRow.textContent = '';
+      const field = (label, id) => {
+        const wrap = document.createElement('label');
+        wrap.className = 'franchise-field';
+        const span = document.createElement('span');
+        span.className = 'franchise-label';
+        span.textContent = label;
+        const sel = document.createElement('select');
+        sel.className = 'field';
+        sel.id = id;
+        wrap.appendChild(span);
+        wrap.appendChild(sel);
+        franchiseRow.appendChild(wrap);
+        return sel;
+      };
+      franchiseSel = field('Franchise', 'franchiseSelect');
+      typeSel = field('Card type', 'cardTypeSelect');
+      FRANCHISES.forEach((f) => {
+        const o = document.createElement('option');
+        o.value = f.key;
+        o.textContent = f.name;
+        franchiseSel.appendChild(o);
+      });
+      // CHANGING EITHER ONE STARTS A CARD, it never converts the selected
+      // one: a Title card and a Quote card do not hold the same copy, so
+      // converting in place would either throw work away or leave fields
+      // the new layout cannot show. `setStyle()` is the same call the tiles
+      // made, so a provisional card begins beside the one you were on and
+      // joins the carousel only once you edit it.
+      franchiseSel.addEventListener('change', () => {
+        const f = FRANCHISES.find((x) => x.key === franchiseSel.value);
+        if (f && f.styles.length) setStyle(f.styles[0].key);
+      });
+      typeSel.addEventListener('change', () => setStyle(typeSel.value));
+    }
+
+    function syncFranchiseRow(key) {
+      if (!FRANCHISES || !franchiseSel || !typeSel) return;
+      const f = franchiseOf(key);
+      if (!f) return;
+      franchiseSel.value = f.key;
+      const want = f.styles.map((st) => st.key).join();
+      if (typeSel.dataset.keys !== want) {
+        typeSel.textContent = '';
+        f.styles.forEach((st) => {
+          const o = document.createElement('option');
+          o.value = st.key;
+          o.textContent = st.name;
+          o.disabled = st.ready === false;
+          typeSel.appendChild(o);
+        });
+        typeSel.dataset.keys = want;
+      }
+      typeSel.value = key;
+    }
+
     function buildStyleBar() {
+      if (!styleBar) return;
+      if (FRANCHISES) { styleBar.hidden = true; return; }
       styleBar.textContent = '';
       STYLES.forEach((st) => {
         const b = document.createElement('button');
@@ -207,11 +288,16 @@ window.Carousel = (() => {
       const key = temp ? temp.style : (cards[current] ? cards[current].style : FIRST);
       const shell = document.querySelector(ids.builder);
       if (shell) shell.classList.toggle('is-empty', isEmpty());
-      [...styleBar.children].forEach((b) => {
-        const on = b.dataset.style === key;
-        b.classList.toggle('active', on);
-        b.setAttribute('aria-pressed', String(on));
-      });
+      if (styleBar && !FRANCHISES) {
+        [...styleBar.children].forEach((b) => {
+          const on = b.dataset.style === key;
+          b.classList.toggle('active', on);
+          b.setAttribute('aria-pressed', String(on));
+        });
+      }
+      // The selects reflect the card you are ON, so moving between
+      // thumbnails shows what each one is rather than what was last chosen.
+      syncFranchiseRow(key);
       const st = STYLES.find((x) => x.key === key) || STYLES[0];
       toolsTitle.textContent = `${st.name} controls`;
       // Two panels are on screen for a working style: the shared controls --
@@ -817,6 +903,7 @@ window.Carousel = (() => {
     function start() {
       cards = [];
       buildStyleBar();
+      buildFranchiseRow();
       // The workspace opens on a provisional card, for the same reason a style
       // button makes one: it is blank and nobody has worked on it. Starting
       // with a committed card would put something in the carousel that was

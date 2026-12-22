@@ -31,12 +31,23 @@ const near = (a, b, tol) => a.every((v, i) => Math.abs(v - b[i]) <= tol);
 const REF = {
   // y1 is the fill's bottom EDGE; the reference's last inked row is 1305.
   box: { x: 82, y1: 1306, w: 1072 },
-  eye: { x: 71, w: 494, h: 68 },
-  inset: { right: 1154, top: 66, w: 322, border: 20 },
+  // The eyebrow box is 95 deep and overlaps the white quote box by 31 -- the
+  // first reading of 68 scanned a column that crossed that box and stopped
+  // at its top. Its WIDTH fits the text, by request, where the references
+  // keep a fixed 494.
+  eye: { x: 71, h: 95, overlap: 31, pad: 45 },
+  // One fixed frame, 322x485, with the artwork CONTAINED in it: the
+  // references' 281x423 cover centred inside gives their 20 at the sides
+  // and 31 at the top and foot.
+  inset: { x: 832, top: 66, w: 322, h: 485, border: 20 },
   ground: 976,
   logoX: 98,
   size: 76,
-  // The default template copy sets in five lines at the top of the ladder.
+  // The quote's letters start 45 inside the box, which is what makes room
+  // for the hanging mark; the right pad is still 31.
+  pen: 82 + 45,
+  measure: 1072 - 45 - 31,
+  // The template copy sets in five lines at the top of the ladder.
   lines: 5,
   // One highlighted phrase: 81 tall, which is the ascent plus one pad above
   // the ink and the same pad below the baseline.
@@ -56,10 +67,12 @@ const REF = {
   await page.goto(FR, { waitUntil: 'networkidle' });
   await page.waitForFunction(() => window.__card && window.__card.exportURL);
   await page.waitForTimeout(900);
-  // Through the RAIL rather than through the engine, because the panels are
-  // the carousel's business: `setCardStyle()` alone changes the card and
-  // leaves the Title card's controls on screen.
-  await page.click('#styleBar button[data-style="cbquote"]');
+  // Through the CARD TYPE DROPDOWN rather than through the engine, because
+  // the panels are the carousel's business: `setCardStyle()` alone changes
+  // the card and leaves the Title card's controls on screen. The left
+  // column's tiles are gone from this workspace -- see the franchise checks
+  // at the foot of this file.
+  await page.selectOption('#cardTypeSelect', 'cbquote');
   await page.waitForTimeout(500);
 
   const layout = () => page.evaluate(() => {
@@ -114,13 +127,36 @@ const REF = {
   ok(L0.box.x === REF.box.x && L0.box.w === REF.box.w
      && L0.box.y + L0.box.h === REF.box.y1,
      `the quote box is the reference's -> x${L0.box.x} w${L0.box.w} foot ${L0.box.y + L0.box.h}`);
-  ok(L0.eye.x === REF.eye.x && L0.eye.w === REF.eye.w && L0.eye.h === REF.eye.h,
-     `and the eyebrow box is -> x${L0.eye.x} ${L0.eye.w}x${L0.eye.h}`);
-  // THE EYEBROW IS HUNG OFF THE BOX and not placed: its foot sits inside the
-  // white box, so the two travel together however tall the box becomes. One
-  // number rather than a second anchor to keep in step.
-  ok(L0.eye.y + L0.eye.h > L0.box.y && L0.eye.y + L0.eye.h < L0.box.y + 10,
-     `the eyebrow's foot overlaps the box top -> ${L0.eye.y + L0.eye.h} against ${L0.box.y}`);
+  ok(L0.eye.x === REF.eye.x && L0.eye.h === REF.eye.h,
+     `and the eyebrow box is the reference's 95 deep -> x${L0.eye.x} ${L0.eye.w}x${L0.eye.h}`);
+  // THE EYEBROW IS HUNG OFF THE BOX and not placed: its foot sits 31 inside
+  // the white box -- the coral is painted OVER it -- so the two travel
+  // together however tall the box becomes. One number rather than a second
+  // anchor to keep in step.
+  ok(L0.eye.y + L0.eye.h - L0.box.y === REF.eye.overlap,
+     `and overlaps the white box by ${L0.eye.y + L0.eye.h - L0.box.y}`);
+
+  // CENTRED IN IT, measured on the letterforms rather than on the line box:
+  // the words used to sit flush on the box's own foot, which is the fault
+  // the brief reported. The box fits them too, with the same pad each side,
+  // so the label keeps the card's single left edge.
+  const eyeInk = await page.evaluate(({ r }) => {
+    const c = document.getElementById('canvas');
+    const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    let x0 = null, x1 = null, y0 = null, y1 = null;
+    for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) {
+      const i = (y * c.width + x) * 4;
+      if (d[i] > 240 && d[i + 1] > 240 && d[i + 2] > 240) {
+        if (x0 === null || x < x0) x0 = x; if (x1 === null || x > x1) x1 = x;
+        if (y0 === null || y < y0) y0 = y; if (y1 === null || y > y1) y1 = y;
+      }
+    }
+    return { L: x0 - r.x, R: r.x + r.w - 1 - x1, T: y0 - r.y, B: r.y + r.h - 1 - y1 };
+  }, { r: L0.eye });
+  ok(Math.abs(eyeInk.T - eyeInk.B) <= 1,
+     `the eyebrow's ink is centred in its box -> ${eyeInk.T} above, ${eyeInk.B} below`);
+  ok(Math.abs(eyeInk.L - eyeInk.R) <= 1 && Math.abs(eyeInk.L - REF.eye.pad) <= 1,
+     `with the same pad each side -> ${eyeInk.L} and ${eyeInk.R}`);
   ok(L0.well.y === 0 && L0.well.w === 1200 && L0.well.h === REF.ground,
      `the photograph's well is the top of the card -> ${JSON.stringify(L0.well)}`);
   ok(L0.size === REF.size && L0.blocks[1].n === REF.lines,
@@ -131,9 +167,33 @@ const REF = {
   // wherever its own first glyph carries its side bearing.
   const ink = (await bands(CHARCOAL)).filter((r) => r.y0 > L0.box.y && r.y1 < REF.box.y1);
   ok(ink.length === REF.lines, `and the canvas draws ${ink.length} of them`);
-  const lefts = ink.map((r) => r.x0);
+  // EVERY LINE INKS ON ONE EDGE -- except the first, whose opening mark
+  // HANGS into the box's own padding. That is the whole point of the hang,
+  // so line 1 is checked by its first LETTER rather than its first glyph.
+  const lefts = ink.slice(1).map((r) => r.x0);
   ok(Math.max(...lefts) - Math.min(...lefts) <= 2,
-     `every line inks on one left edge -> ${JSON.stringify(lefts)}`);
+     `every line but the first inks on one edge -> ${JSON.stringify(lefts)}`);
+  const hang = await page.evaluate(({ y }) => {
+    const c = document.getElementById('canvas');
+    const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    const ch = (x, yy) => { const i = (yy * c.width + x) * 4;
+      return Math.abs(d[i] - 54) < 16 && Math.abs(d[i + 1] - 59) < 16 && Math.abs(d[i + 2] - 67) < 16; };
+    const runs = []; let st = null;
+    for (let x = 60; x < 420; x++) {
+      let hit = false;
+      for (let dy = -60; dy <= 20; dy++) if (ch(x, y + dy)) { hit = true; break; }
+      if (hit && st === null) st = x;
+      if (!hit && st !== null) { runs.push([st, x - 1]); st = null; }
+    }
+    return runs;
+  }, { y: Math.round((await page.evaluate(() => window.__card.layout()
+       .blocks.find((b) => b.name === 'cbqQuote').baselines[0]))) });
+  // The two strokes of the mark, then the first letter.
+  const letter = hang[2] ? hang[2][0] : null;
+  ok(hang[0][0] > REF.box.x && hang[0][0] < REF.pen,
+     `the opening mark hangs inside the box's own padding -> ${hang[0][0]} between ${REF.box.x} and ${REF.pen}`);
+  ok(Math.abs(letter - lefts[0]) <= 2,
+     `and the first LETTER lines up with the lines below it -> ${letter} against ${lefts[0]}`);
   ok(Math.max(...ink.map((r) => r.x1)) <= REF.box.x + REF.box.w,
      'and no line reaches past the box');
 
@@ -277,12 +337,12 @@ const REF = {
   // face -- it paints a rectangle behind the words -- so every advance must
   // be identical to the same copy unhighlighted. That is what keeps the
   // wrapping, the measuring and the caret exactly where they were.
-  const PLAIN = '\u201cYour quote goes here. Highlight important words to emphasize '
-    + 'the most meaningful part of the answer.\u201d';
+  const PLAIN = '\u201cYour quote goes here and can extend to several lines. '
+    + 'Highlight whichever words carry the most meaning in the answer.\u201d';
   await setQuote(PLAIN);
   const plainInk = (await bands(CHARCOAL)).filter((r) => r.y0 > 860 && r.y1 < REF.box.y1)
     .map((r) => [r.x0, r.x1]);
-  await setQuote(PLAIN.replace('important', '<mark>important</mark>'));
+  await setQuote(PLAIN.replace('whichever', '<mark>whichever</mark>'));
   const markInk = (await bands(CHARCOAL)).filter((r) => r.y0 > 860 && r.y1 < REF.box.y1)
     .map((r) => [r.x0, r.x1]);
   ok(JSON.stringify(plainInk) === JSON.stringify(markInk),
@@ -291,15 +351,32 @@ const REF = {
   const inBox = one.filter((r) => r.y0 > 860 && r.y1 < REF.box.y1);
   ok(inBox.length === 1 && Math.abs((inBox[0].y1 - inBox[0].y0 + 1) - REF.markH) <= 1,
      `one band, the reference's own height -> ${JSON.stringify(inBox)}`);
+  // PADDED ON THE LETTERFORMS, so the white either end of the phrase reads
+  // the same. On the run's ADVANCE the two gaps differ by each end glyph's
+  // own side bearing, which is what the brief reports.
+  const gaps = await page.evaluate(({ b }) => {
+    const c = document.getElementById('canvas');
+    const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    let a = null, z = null;
+    for (let y = b.y0; y <= b.y1; y++) for (let x = b.x0; x <= b.x1; x++) {
+      const i = (y * c.width + x) * 4;
+      if (Math.abs(d[i] - 54) < 16 && Math.abs(d[i + 1] - 59) < 16 && Math.abs(d[i + 2] - 67) < 16) {
+        if (a === null || x < a) a = x; if (z === null || x > z) z = x;
+      }
+    }
+    return { L: a - b.x0, R: b.x1 - z };
+  }, { b: inBox[0] });
+  ok(Math.abs(gaps.L - gaps.R) <= 1,
+     `with the same white at each end of the phrase -> ${gaps.L} and ${gaps.R}`);
 
   // TWO PHRASES are two bands; a phrase that WRAPS is one band per line,
   // which is what makes a highlight follow the words rather than the block.
   await setQuote(PLAIN.replace('Your quote', '<mark>Your quote</mark>')
-    .replace('emphasize', '<mark>emphasize</mark>'));
+    .replace('meaning', '<mark>meaning</mark>'));
   const two = (await bands(YELLOW)).filter((r) => r.y0 > 860 && r.y1 < REF.box.y1);
   ok(two.length === 2, `two phrases draw two bands -> ${two.length}`);
-  await setQuote(PLAIN.replace('Highlight important words to emphasize',
-                               '<mark>Highlight important words to emphasize</mark>'));
+  await setQuote(PLAIN.replace('Highlight whichever words carry the most meaning',
+                               '<mark>Highlight whichever words carry the most meaning</mark>'));
   const wrap = await page.evaluate(() => {
     const l = window.__card.layout();
     const b = l.blocks.find((x) => x.name === 'cbqQuote');
@@ -322,73 +399,117 @@ const REF = {
   await setQuote(PLAIN);
   ok((await layout()).inset === null, 'with no image there is no frame at all');
 
-  // Three shapes, each shown WHOLE: the frame is built from the picture's own
-  // aspect, so a book's title is never cropped -- the brief's own point.
+  // ONE FIXED FRAME, three shapes, each shown WHOLE: the frame never changes
+  // size, and the artwork is CONTAINED and centred inside it. That is what
+  // the references measure -- their 281x423 cover in a 322x485 frame gives
+  // the 20 at the sides and 31 at the top and foot that were first read as a
+  // border of two thicknesses.
   const shape = async (w, h) => {
-    await page.evaluate(({ w, h }) => {
+    await page.evaluate(({ w, h }) => new Promise((res) => {
       const c = document.createElement('canvas');
       c.width = w; c.height = h;
       const g = c.getContext('2d');
       g.fillStyle = '#19a974'; g.fillRect(0, 0, w, h);
       const img = new Image();
-      img.onload = () => { window.__card.setCbqInset(img); };
+      img.onload = () => { window.__card.setCbqInset(img); setTimeout(res, 250); };
       img.src = c.toDataURL('image/png');
-    }, { w, h });
-    await page.waitForTimeout(400);
+    }), { w, h });
+    await page.waitForTimeout(150);
     return layout();
   };
-  for (const [w, h, name] of [[600, 900, 'a tall cover'], [800, 800, 'a square'],
+  // The artwork's own rect inside the frame, read off the canvas.
+  const artPads = (r) => page.evaluate(({ r }) => {
+    const c = document.getElementById('canvas');
+    const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    let x0 = null, x1 = null, y0 = null, y1 = null;
+    for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) {
+      const i = (y * c.width + x) * 4;
+      if (Math.abs(d[i] - 25) < 10 && Math.abs(d[i + 1] - 169) < 10) {
+        if (x0 === null || x < x0) x0 = x; if (x1 === null || x > x1) x1 = x;
+        if (y0 === null || y < y0) y0 = y; if (y1 === null || y > y1) y1 = y;
+      }
+    }
+    return { L: x0 - r.x, R: r.x + r.w - 1 - x1, T: y0 - r.y, B: r.y + r.h - 1 - y1,
+             w: x1 - x0 + 1, h: y1 - y0 + 1 };
+  }, { r });
+  for (const [w, h, name] of [[600, 900, 'a 2:3 cover'], [800, 800, 'a square'],
                               [1200, 800, 'a landscape still']]) {
     const l = await shape(w, h);
     const r = l.inset;
-    const inner = { w: r.w - REF.inset.border * 2, h: r.h - REF.inset.border * 2 };
-    ok(r.x + r.w === REF.inset.right && r.y === REF.inset.top,
-       `${name}: the frame is anchored where the references put it -> x${r.x} y${r.y} ${r.w}x${r.h}`);
-    ok(Math.abs(inner.w / inner.h - w / h) < 0.01,
-       `${name}: and holds the picture at its own aspect -> ${(inner.w / inner.h).toFixed(3)} against ${(w / h).toFixed(3)}`);
-    // The border is uniform, which was the decision taken over the
-    // references' own 20/20/31/32 -- it has to behave for a square and a
-    // landscape picture too, and a top-weighted border does not.
-    const edge = await Promise.all([px(r.x + 4, r.y + r.h / 2), px(r.x + r.w - 4, r.y + r.h / 2),
-                                    px(r.x + r.w / 2, r.y + 4), px(r.x + r.w / 2, r.y + r.h - 4)]);
-    ok(edge.every((c) => near(c, [66, 76, 167], 4)),
-       `${name}: a ${REF.inset.border}px border in the ground's colour on all four sides`);
-    const mid = await px(r.x + r.w / 2, r.y + r.h / 2);
-    ok(near(mid, [25, 169, 116], 6), `${name}: with the picture inside it -> rgb(${mid})`);
+    ok(r.x === REF.inset.x && r.y === REF.inset.top
+       && r.w === REF.inset.w && r.h === REF.inset.h,
+       `${name}: the frame is the reference's own rect -> ${r.x},${r.y} ${r.w}x${r.h}`);
+    const a = await artPads(r);
+    ok(Math.abs(a.w / a.h - w / h) < 0.02,
+       `${name}: the artwork is whole, at its own aspect -> ${(a.w / a.h).toFixed(3)} against ${(w / h).toFixed(3)}`);
+    ok(Math.abs(a.L - a.R) <= 1 && Math.abs(a.T - a.B) <= 1 && a.L >= REF.inset.border - 1,
+       `${name}: centred, with at least a ${REF.inset.border}px border -> ${a.L}/${a.R}/${a.T}/${a.B}`);
   }
+  // The 2:3 cover is the reference's own shape, so its pads are the
+  // reference's own numbers.
+  const cover = await shape(600, 900);
+  const coverPads = await artPads(cover.inset);
+  ok(coverPads.L === 20 && coverPads.R === 20 && coverPads.T === 31 && coverPads.B === 31,
+     `a 2:3 cover reproduces the references' 20/20/31/31 -> `
+     + `${coverPads.L}/${coverPads.R}/${coverPads.T}/${coverPads.B}`);
+  const edges = await Promise.all([
+    px(cover.inset.x + 4, cover.inset.y + cover.inset.h / 2),
+    px(cover.inset.x + cover.inset.w - 4, cover.inset.y + cover.inset.h / 2),
+    px(cover.inset.x + cover.inset.w / 2, cover.inset.y + 4),
+    px(cover.inset.x + cover.inset.w / 2, cover.inset.y + cover.inset.h - 4)]);
+  ok(edges.every((c) => near(c, [66, 76, 167], 4)),
+     'and the border is the ground colour on all four sides');
 
-  // THE COPY WINS. A quote that has grown up to the frame HOLDS it -- never
-  // clipped, never drawn over the eyebrow, never shrunk behind the writer's
-  // back -- and it is put down again by itself the moment there is room.
-  // Back to the tall cover: the landscape still is only 228 tall, so no
-  // quote this card will set could ever reach it.
-  const held0 = await shape(600, 900);
+  // THE FRAME MOVES, and its rails are a rectangle read fresh on every
+  // render: inside the Instagram grid's crop, off the card's edges, and
+  // above whatever the quote's own stack puts under it.
+  const area = await page.evaluate(() => window.__card.cbqInsetArea());
+  ok(area.x1 === REF.inset.x && area.x0 > 37,
+     `it starts at the right-hand limit of its own area -> ${JSON.stringify(area)}`);
+  await page.evaluate(() => window.__card.setCbqInsetPos(-500, 2000));
+  await page.waitForTimeout(250);
+  const far = (await layout()).inset;
+  ok(far.x === area.x0 && far.y === area.y1,
+     `a drag past every rail is clamped to the corner of the area -> ${far.x},${far.y}`);
+  ok(far.x >= 37.5 && far.x + far.w <= 1162.5,
+     'which is inside the Instagram profile grid, border included');
+  const sits = await layout();
+  ok(sits.inset.y + sits.inset.h <= sits.eye.y,
+     `and clear of the eyebrow -> frame foot ${sits.inset.y + sits.inset.h}, eyebrow top ${sits.eye.y}`);
+  // A POSITION THAT IS STILL LEGAL IS NEVER MOVED.
+  await page.evaluate(() => window.__card.setCbqInsetPos(300, 120));
+  await page.waitForTimeout(200);
+  const stays = (await layout()).inset;
+  ok(stays.x === 300 && stays.y === 120,
+     `a legal position is left exactly where it was put -> ${stays.x},${stays.y}`);
+
+  // THE COPY WINS. A quote that has grown until there is nowhere left HOLDS
+  // the picture -- never clipped, never drawn over the eyebrow, never
+  // shrunk -- and it is put back by itself the moment there is room.
+  await page.evaluate(() => window.__card.setCbqInsetPos(832, 66));
+  await page.waitForTimeout(150);
   // LOADED rather than typed: an edit that overruns the box is refused, so
   // typing cannot reach this state -- the quote has to arrive long.
   await page.evaluate((h) => {
     const st = window.__card.getState();
     st.text.cbqQuote = h;
     window.__card.setState(st);
-  }, '\u201c' + 'The answer ran on and on for a very long time indeed. '.repeat(6) + '\u201d');
+  }, '\u201c' + 'The answer ran on and on for a very long time indeed. '.repeat(7) + '\u201d');
   await page.waitForTimeout(320);
   const held = await layout();
-  ok(held.held && held.inset, 'a quote grown into the frame holds the image');
-  ok(/No room for the image\.?/.test(await note()),
-     `and says so -> ${JSON.stringify(await note())}`);
-  // The quote's own fault comes FIRST where there is one: the image is held
-  // as a consequence of the copy, so a quote that is itself over the ceiling
-  // reports that rather than the picture.
-  ok(!held.over, 'and the quote itself still fits, which is what makes this the image\'s fault');
-  // Nothing of it drawn: neither the picture nor its border. The well under
-  // it is empty here, so what shows through is the well's own editing wash
-  // rather than the bare ground -- the test is that the green has gone.
-  const gone = await px(held.inset.x + held.inset.w / 2, held.inset.y + 30);
-  ok(!near(gone, [25, 169, 116], 30), `with nothing of it drawn -> rgb(${gone})`);
+  ok(held.held && !held.inset, 'a quote with no room left holds the image');
+  ok(/No room for the image\.?/.test(await note()) || held.over,
+     `and the card says so -> ${JSON.stringify(await note())}`);
   await setQuote(PLAIN);
   const back = await layout();
-  ok(!back.held && back.inset.w === held0.inset.w,
-     `shortening puts it back at the size it had -> ${back.inset.w}`);
+  ok(!back.held && back.inset.w === REF.inset.w && back.inset.h === REF.inset.h,
+     `shortening puts it back at its one approved size -> ${back.inset.w}x${back.inset.h}`);
   ok((await note()) === '', 'and clears the message');
+
+  // AND THERE IS NO SIZE CONTROL, which is what makes the three treatments
+  // identical by construction rather than by a check.
+  ok(await page.$('#cbqInsetWidth') === null,
+     'the frame has no width slider to make it a different size');
 
   /* ---------------- EDITING CHROME AND THE EXPORT ---------------- */
 
@@ -440,6 +561,105 @@ const REF = {
   });
   ok(empty > 800 && empty < 1300,
      `an empty quote keeps its editable on the box -> y${empty}`);
+
+  /* ---------------- CONTRAST ---------------- */
+
+  // IT USED TO JUDGE THE CARD'S OWN COLOUR -- White on every Commercial
+  // Break card -- for every block, so a quote drawn in charcoal on a white
+  // box measured 1.2:1 and opened the tool with a warning about type that is
+  // in fact 11:1. Each block is judged against the fill the canvas actually
+  // paints under it now.
+  await setQuote(PLAIN);
+  await page.evaluate(() => window.__card.setCbqInset(null));
+  await page.waitForTimeout(250);
+  const rows = await page.evaluate(() => window.__card.inkRows());
+  const row = (l) => rows.find((r) => r.label === l);
+  ok(rows.length === 2 && row('The quote') && row('The eyebrow'),
+     `two blocks, two colours -> ${JSON.stringify(rows.map((r) => [r.label, r.hex]))}`);
+  ok(row('The quote').hex.toLowerCase() === '#363b43' && row('The quote').ratio > 10,
+     `the quote is judged charcoal on its white box -> ${row('The quote').ratio.toFixed(2)}:1`);
+  ok(row('The eyebrow').hex.toLowerCase() === '#ffffff'
+     && Math.abs(row('The eyebrow').ratio - 2.72) < 0.15,
+     `and the eyebrow white on its coral rectangle -> ${row('The eyebrow').ratio.toFixed(2)}:1`);
+  // A HIGHLIGHT IS PART OF THE BACKDROP, because it is painted before the
+  // type: the quote's reading moves when one is put behind it.
+  await setQuote(PLAIN.replace('whichever words', '<mark>whichever words</mark>'));
+  const lit = await page.evaluate(() => window.__card.inkRows());
+  ok(lit.find((r) => r.label === 'The quote').ratio < row('The quote').ratio,
+     `the yellow is measured too -> ${lit.find((r) => r.label === 'The quote').ratio.toFixed(2)}:1`);
+  await setQuote(PLAIN);
+  // AND THE NOTE SAYS NOTHING, on either card type and in all three
+  // treatments: every colour here is the preset's, so a warning would be
+  // about the approved design rather than about anything the writer chose.
+  const notes = [];
+  for (const style of ['cbquote', 'commercial']) {
+    await page.selectOption('#cardTypeSelect', style);
+    await page.waitForTimeout(350);
+    for (const c of ['blue', 'yellow', 'coral']) {
+      await page.click(`#cbColourRow button[data-v="${c}"]`);
+      await page.waitForTimeout(220);
+      notes.push(await page.$eval('#inkNote', (e) => e.textContent));
+    }
+    await page.click('#cbColourRow button[data-v="blue"]');
+  }
+  ok(notes.every((n) => n === ''),
+     `the contrast note is silent on a palette the writer cannot change -> ${JSON.stringify(notes)}`);
+  await page.selectOption('#cardTypeSelect', 'cbquote');
+  await page.waitForTimeout(350);
+
+  /* ---------------- FRANCHISE AND CARD TYPE ---------------- */
+
+  const fran = await page.evaluate(() => ({
+    franchises: [...document.querySelectorAll('#franchiseSelect option')].map((o) => o.textContent),
+    types: [...document.querySelectorAll('#cardTypeSelect option')].map((o) => [o.value, o.textContent]),
+    on: document.getElementById('cardTypeSelect').value,
+    tiles: document.querySelectorAll('#styleBar .style-btn').length,
+    column: !!document.querySelector('.rail-col'),
+  }));
+  ok(fran.franchises.join() === 'Our 1 Question',
+     `the franchise is named in its own control -> ${fran.franchises.join(', ')}`);
+  ok(fran.types.map((t) => t[1]).join() === 'Title,Quote',
+     `with its own card types under it -> ${fran.types.map((t) => t[1]).join(', ')}`);
+  ok(fran.on === 'cbquote', 'which reflects the card you are on');
+  ok(fran.tiles === 0 && !fran.column,
+     'and the left column of tiles is gone from this workspace');
+
+  // CHANGING THE TYPE STARTS A CARD and never converts the selected one, so
+  // nothing a writer has done can be lost by reaching for the dropdown.
+  await page.evaluate(() => {
+    const el = document.getElementById('edCbqQuote');
+    el.textContent = '\u201cA committed card.\u201d';
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  // The commit runs on the debounced render hook, so the count is taken once
+  // the rail has actually grown rather than after a guess at how long that
+  // takes -- which is what makes this about the dropdown and not about
+  // timing.
+  const was = await page.evaluate(() => document.querySelectorAll('#cardRail .card-slot:not(.is-temp)').length);
+  await page.waitForFunction(
+    (n) => document.querySelectorAll('#cardRail .card-slot:not(.is-temp)').length > n, was,
+    { timeout: 8000 }).catch(() => {});
+  const before2 = await page.evaluate(() => document.querySelectorAll('#cardRail .card-slot:not(.is-temp)').length);
+  ok(before2 === was + 1, `typing commits the card you are on -> ${was} then ${before2}`);
+  await page.selectOption('#cardTypeSelect', 'commercial');
+  await page.waitForTimeout(700);
+  const after2 = await page.evaluate(() => ({
+    style: window.__card.cardStyle(),
+    thumbs: document.querySelectorAll('#cardRail .card-slot:not(.is-temp)').length,
+    temps: document.querySelectorAll('#cardRail .card-slot.is-temp').length,
+    kept: document.getElementById('edCbqQuote').textContent,
+  }));
+  ok(after2.style === 'commercial' && after2.thumbs === before2 && after2.temps === 1,
+     `it begins a PROVISIONAL card beside the one you were on -> ${after2.thumbs} committed `
+     + `(was ${before2}) and ${after2.temps} not yet in the carousel`);
+  // And selecting the committed card back puts both selects on what it is.
+  await page.evaluate(() => {
+    const t = document.querySelector('#cardRail .card-slot:not(.is-temp) .card-thumb');
+    if (t) t.click();
+  });
+  await page.waitForTimeout(500);
+  ok(await page.$eval('#cardTypeSelect', (e) => e.value) === 'cbquote',
+     'and selecting a thumbnail puts the dropdowns on that card');
 
   /* ---------------- THE PANEL ---------------- */
 

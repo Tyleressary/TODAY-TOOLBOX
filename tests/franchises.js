@@ -72,12 +72,42 @@ const near = (a, b, tol) => a.every((v, i) => Math.abs(v - b[i]) <= tol);
   ok(boot.names.join() === 'Title,Quote',
      `named Title and Quote on the rail -> ${boot.names.join(', ')}`);
 
+  // FRANCHISES ARE A GROUPING, and the flat `styles` list stays what the
+  // engine reads. The two have to agree or a card type would be offered that
+  // `setState()` refuses, so the suite checks rather than assumes.
+  const fr = await page.evaluate(() => ({
+    keys: (window.__brand.franchises || []).map((f) => f.key),
+    flat: (window.__brand.franchises || []).reduce((a, f) => a.concat(f.styles.map((s) => s.key)), []),
+    styles: window.__brand.styles.map((s) => s.key),
+  }));
+  ok(fr.keys.join() === 'our-1-question',
+     `one franchise so far -> ${fr.keys.join(', ')}`);
+  ok(fr.flat.join() === fr.styles.join(),
+     `and its card types are exactly the workspace's styles -> ${fr.flat.join(', ')}`);
+
   // IT OPENS ON ONE, without being told. The engine's own default is the
   // headline card, so a workspace that does not offer one would otherwise
   // show the Commercial Break panel over a headline card -- which is what it
   // did until this was looked at on screen.
   ok(boot.style === 'commercial',
      `and a commercial card is what it OPENS on -> ${boot.style}`);
+  // THE DROPDOWNS REPLACED THE LEFT COLUMN'S TILES on this workspace, and
+  // only on this one: a flat row of tiles cannot say which card type belongs
+  // to which franchise, and Commercial Break is the only workspace that will
+  // hold more than one.
+  const picker = await page.evaluate(() => ({
+    fran: [...document.querySelectorAll('#franchiseSelect option')].map((o) => o.textContent),
+    types: [...document.querySelectorAll('#cardTypeSelect option')].map((o) => o.textContent),
+    on: document.getElementById('cardTypeSelect').value,
+    tiles: document.querySelectorAll('#styleBar .style-btn').length,
+    column: !!document.querySelector('.rail-col'),
+  }));
+  ok(picker.fran.join() === 'Our 1 Question' && picker.types.join() === 'Title,Quote',
+     `two dropdowns carry the franchise and its card types -> ${picker.fran.join()} / ${picker.types.join()}`);
+  ok(picker.on === 'commercial', 'opening on the card the workspace opens on');
+  ok(picker.tiles === 0 && !picker.column,
+     'and the card-type column is gone from this page');
+
   const panels = await page.evaluate(() => ({
     commercial: !document.getElementById('panelCommercial').hidden,
     headline: !document.getElementById('panelHeadline').hidden,
