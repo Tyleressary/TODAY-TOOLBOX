@@ -3427,3 +3427,164 @@ numbers.
   THE GROUPING IS UNTOUCHED and still does its work unseen -- `franchiseOf()`
   is what decides which card types the type select lists, and a card's
   franchise is still DERIVED from its style key rather than stored.
+
+## Franchises — the Commercial Break Discussion card
+
+- COMMERCIAL BREAK HAS THREE CARD TYPES NOW: **Title** opens a carousel,
+  **Quote** answers, and **Discussion** closes it by asking the audience in.
+  The keys are `commercial`, `cbquote` and `cbdiscussion`; only the LABELS
+  are the team's words, which is this repository's standing rule. It is a
+  LAYOUT AND A SET OF BLOCKS in the one engine, never a franchise, a
+  workspace or a second editor -- `layoutCbDiscussion()` sits beside
+  `layoutCommercial()` and `layoutCbQuote()`, under a name no other layout
+  has, which is the trap that nearly shipped a Commercial Break layout into
+  the TODAY quote card.
+  `isCbDiscussion()` joins `isCbCard()`, and THAT ONE EDIT carries
+  `alignLeft()` (left-set), `gradientOn()` (no scrim), `judged()` (the
+  contrast note stays quiet on a palette the writer cannot change),
+  `guardedStyle()` (the hard floor) and `headlineCard()` (so the hidden TODAY
+  blocks are not proofread). Every one of them already read the predicate
+  rather than the key: guard the reader, never fork the file. The recorded
+  hashes say the seventh layout touched nothing -- `a14fcf56d18e9ea3`,
+  `dadee5dc637029f2`, `3944407463`, `c2fa0c9799848332`, `275844263992ebdb`
+  and the six default exports are all byte-identical.
+- EVERY NUMBER IS MEASURED off the three supplied 1200x1500 references, found
+  by scanning each for runs of colour -- and the three are IDENTICAL TO THE
+  PIXEL on geometry, which is what says a preset here is colours and a lockup
+  and never a layout. The same finding the Quote card's own three gave.
+
+  | | measured (blue) | what ships |
+  |---|---|---|
+  | main white box | x 91..1141, y 315..1226 | **x 100..1100**, the card's own column |
+  | main offset | +47, +51 | one constant, **30** |
+  | CTA white box | x 228..1101, y 1318..1429 | right edge **1100**, fitted to its line |
+  | CTA offset | +21, +29 | the same **30** |
+  | main type | Black, left, pitch 80 | **78**, see below |
+  | CTA type | cap 38 | **`CBQ_EYEBROW` itself** |
+  | lockup ink | x 95..402, y 84..143 | `CB_LOGO_*`, unmoved |
+
+  THE SKETCHES' OWN INCONSISTENCIES are the ones the brief asked to correct,
+  and they are recorded rather than quietly fixed: the two white boxes' right
+  edges disagree (1141 against 1101), the two offsets disagree, and the main
+  box's vertical padding is 50 above against 66 below. The sketch also fills
+  its box with the same sentence twice over.
+- THE GRID IS THE CARD'S OWN, so there is no new margin anywhere on it. The
+  main white box is `CB_PEN` each side -- the 1000px column every other card
+  in this engine sets copy in, and the width the Title card's photograph
+  occupies, so the three card types share one edge in one carousel. The
+  CTA's right edge is that same 1100, which is what makes the brief's "the
+  two right edges align" true BY CONSTRUCTION rather than by a check: the
+  box is placed by its right edge and grows LEFTWARD to fit its line.
+  Measured on the rendered card: both at 1100, the rectangle's left at 70
+  against the Instagram grid's cut at 37.5, and the stack **449 above and
+  449 below** between the lockup's ink and the call to action's rectangle.
+- THE OFFSET RECTANGLE IS THE WHITE BOX TRANSLATED UP AND LEFT, identical in
+  size, for both boxes. So it follows its box's dimensions for nothing --
+  there is one constant and no second place for an offset to live, which is
+  what the brief means by "do not allow the offsets to become inconsistent as
+  text changes". **30** is between the sketch's own two, by request: 48
+  behind the 112px-tall call to action would be nearly half its height.
+- THE SIZE WAS SOLVED, AND THE ANSWER CORRECTS THE OBVIOUS READING. The
+  references' line PITCH is exactly 80 over nine gaps, which at leading 1.00
+  reads as 80px type -- but fitting the six measured ink widths against the
+  real face gives a mean error of **1.8px at 78 against 19.0 at 80**, and the
+  ink BAND heights (56, 57, 59 with no descender) sit nearer 78's 58 than
+  80's 59.5. Two measurements of three say 78, and the pitch is explained
+  without contradiction: Figma's AUTO line height for this face is about
+  1.026em, which over 78px type is exactly the 80 measured. So the reference
+  is 78 on auto leading and the card sets 78 at the engine's own 1.00.
+  THAT MATTERS BEYOND THE ONE NUMBER: 78 is the floor of `CB_HEAD_SIZES`, so
+  **the ladder is that array ITSELF, whole and unmodified** -- 88, 86, 84,
+  82, 80, 78. Not one number is invented, which the brief asks for twice.
+- THE SIZE RESPONDS TO THE AMOUNT OF COPY, AND THAT IS A DIFFERENT RULE FROM
+  "THE LARGEST SIZE THAT FITS" -- which is what it was first built as, and it
+  does not work here. The ladder spans eleven per cent, so a fitting sweep
+  can only ever move copy already within eleven per cent of overflowing:
+  measured, a seven-line statement set at 88 fitted the band comfortably and
+  would never have stepped, where the brief asks for short copy large, medium
+  copy intermediate and long copy at the references' own size.
+  So the step is read off the copy's OWN SETTING AT THE TOP SIZE, which is a
+  rendered measurement rather than a character count, and the rule is one
+  line of arithmetic rather than a table: A STATEMENT OF ONE OR TWO LINES
+  TAKES THE MAXIMUM, AND EVERY TWO FURTHER LINES COST ONE STEP. The TWO is
+  measured rather than picked -- the references' own copy sets in twelve
+  lines at 88, so a step per line would hit the floor at seven and spend the
+  whole ladder on copy half the design's length.
+  Measured across four lengths: a one-line question at **88**, a short prompt
+  at **86**, the template's own placeholder at **82**, the references' own
+  copy at **78**. The band is a LIMIT on that choice and is applied second,
+  so copy is never set smaller than its length asks for.
+- THE STACK IS CENTRED between the lockup and the call to action, by request,
+  so a short statement gets equal air above and below rather than a tall
+  panel with a hole in it. The band's top is `CB_BOX_TOP` ITSELF -- the y the
+  Title card puts its own first element on, which is the 44 this family keeps
+  below a lockup whose ink ends at 146 -- and reading the constant rather
+  than recomputing it from the artwork also means the band does not depend on
+  an image having loaded, which the first layout cannot assume. The band is
+  inset by that same 44 above the call to action's rectangle, which is why
+  centring in the band IS centring between the two things a reader sees.
+- PAST THE FLOOR THE EDIT IS REFUSED, through the mechanism that already
+  exists -- `guardedStyle()`, `guardedBlocks()`, `rememberText()`,
+  `refuseEdit()` -- and the warning asks for shorter copy OR ANOTHER CARD,
+  which is the brief's own wording. Nothing is truncated and the type is
+  never set below 78. A card LOADED past the limit is not an edit and is not
+  refused; it is drawn at the floor and flagged, the rule `tests/card-text.js`
+  already records.
+  The warning reads `textRefused` and NOT `refusedCause`: the cause is the
+  Title card's three-way fault and is null here, so the flag that survives
+  the repaint restoring the card is the one to read -- the meme and text
+  cards' own. Built on `refusedCause` the refusal was silent, which is what
+  the first run of the suite caught.
+- THE CALL TO ACTION IS `CBQ_EYEBROW` ITSELF rather than a copy of its
+  numbers: the brief asks for the Quote card's own eyebrow specification, so
+  a later change to one changes both, and the suite asserts the two records
+  are identical rather than that they happen to match. Its size NEVER enters
+  the main ladder -- measured at 88, 82 and 78 of main text, it is 57 at
+  every one.
+  IT IS MEASURED IN ONE STYLE AND DRAWN IN ANOTHER, differing in `boxLeft`
+  alone, and that is not tidiness: the measure cannot know where the box
+  starts until the box has been sized by that measure, and drawn in the
+  measuring style the line pens on the card's own margin and lands outside
+  its box entirely. Which is exactly what the first render did.
+  TOO LONG IS ASKED ABOUT, NEVER SHRUNK AND NEVER CUT. It wraps, the box
+  grows taller with it and the warning asks for fewer words -- the fault made
+  visible rather than hidden, because nothing this card draws is truncated.
+  A taller call to action eats the band the main block is centred in, so a
+  long one over long copy correctly reports the MAIN block's fault first.
+- THE CONDITIONAL HANG AND THE WRITER'S OWN BREAKS come free and were taken
+  rather than rebuilt: `cbqLeadReach()` is already generic over text, style,
+  size and flags, so an opening quotation mark buys its own room and copy
+  without one reserves none at all -- measured, pad 85.6 quoted against 45
+  bare, with the first visible glyph 45 off the box edge either way. The two
+  blocks carry `data-breaks` and the clean-text model, so `inlineParas()` is
+  untouched, which is exactly what caused the frozen-break regression.
+- BOTH BLOCKS SIT ON A WHITE BOX under every preset, so both are charcoal,
+  both carry `.on-light` and both are excluded from the toggle that follows
+  the coloured box. `ON_WHITE` is that exclusion named once rather than
+  tested in place: it was a hard-coded pair the Quote card left behind, and
+  this card would have had to extend it anyway. The caret, the placeholder
+  and the selection come from `cbInks()`, which gained the two blocks --
+  without them they are the card's own White on a white box, which is the
+  meme caption's recorded bug and had already been repeated twice.
+- THE TOOLBAR IS CARD TYPE, EMPHASIS AND COLOUR AND NOTHING ELSE, and the
+  card needs NO PANEL OF ITS OWN to get that: `syncStyleBar()` hides every
+  style panel whose `data-style` does not match and leaves `shared` showing,
+  so the shared panel's Emphasis pair and Colour row are the whole of it and
+  `toolsTitle` reads `Discussion controls` for free. `ctl-cb-colour` gained
+  the style in its `data-styles` and `ctl-cb-photo` deliberately did NOT --
+  this is a text-only card. No control for size, padding, rectangle position
+  or logo placement exists, which the brief asks for in those words.
+- THE PERMANENT RULES this card is built on, which the brief asked to be
+  written down:
+  - All colour treatments share identical layout geometry; a preset changes
+    five colours and a lockup and never a coordinate.
+  - Related decorative rectangles keep ONE offset, derived from their box so
+    they cannot drift as the text changes.
+  - Main editorial text may scale, within approved typography limits and
+    never outside the family's own sizes.
+  - Call-to-action typography is fixed and independent of that scaling.
+  - Automatic wrapping never modifies canonical user-authored content.
+  - Hanging punctuation responds to the actual presence of a quotation mark.
+  - Optional punctuation reserves no space when it is not there.
+  - Readability, optical balance and hierarchy come before maximum size.
+  - All essential content stays inside the approved social safe areas.

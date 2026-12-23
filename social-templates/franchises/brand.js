@@ -33,9 +33,14 @@
     // mechanical rename churns every file, every saved record and every
     // recorded hash, and buries the change that mattered. `commercial` is
     // still `commercial`; only the label the team reads has moved.
+    // THREE CARD TYPES: Title opens a carousel, Quote answers, and
+    // Discussion closes it by asking the audience in. The keys are
+    // `commercial`, `cbquote` and `cbdiscussion` and only the LABELS are the
+    // team's words, which is this repository's standing rule.
     styles: [
       { key: 'commercial', name: 'Title', ready: true },
       { key: 'cbquote', name: 'Quote', ready: true },
+      { key: 'cbdiscussion', name: 'Discussion', ready: true },
     ],
     // COMMERCIAL BREAK IS A WORKSPACE OF FRANCHISES, and this is the first.
     // Each one brings its own card types and, in time, its own layouts and
@@ -54,6 +59,7 @@
         styles: [
           { key: 'commercial', name: 'Title', ready: true },
           { key: 'cbquote', name: 'Quote', ready: true },
+          { key: 'cbdiscussion', name: 'Discussion', ready: true },
         ],
       },
     ],

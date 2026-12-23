@@ -152,6 +152,19 @@
           <div class="edit-text on-light" id="edCbqQuote" contenteditable="true" data-rich="1" data-breaks="1"
                role="textbox" aria-label="Quote card quote"
                data-placeholder="Click to add a quote" hidden>“Your quote goes here and can extend to several lines. Highlight whichever words carry the most meaning in the answer.”</div>
+          <!-- Commercial Break's DISCUSSION card, the engagement card that
+               closes a carousel. Both blocks are charcoal on a white box
+               under every preset, so both carry .on-light, and both take
+               data-breaks and the clean-text model that keeps the writer's
+               own line breaks apart from the canvas's. The call to action
+               is one line at the Quote card's own eyebrow size and is never
+               set smaller to fit. -->
+          <div class="edit-text on-light" id="edCbdHead" contenteditable="true" data-rich="1" data-breaks="1"
+               role="textbox" aria-label="Discussion card text"
+               data-placeholder="Click to add discussion text" hidden>Your discussion text goes here. Use this space to share a thought, ask a question or encourage your audience to join the conversation.</div>
+          <div class="edit-text on-light" id="edCbdCta" contenteditable="true" data-rich="1" data-breaks="1"
+               role="textbox" aria-label="Discussion card call to action"
+               data-placeholder="Call to action" hidden>Tell us in the comments</div>
         </div>
         <!-- Bubble chrome and hit targets. Deliberately an SVG over the canvas
              rather than canvas drawing: selection rings and guides can then
@@ -356,7 +369,7 @@
            them. Named by the GROUND, which is the thing that changes most
            and what the thumbnail shows; `--select` says which one you are
            on, per the design system's one rule for that. -->
-      <div data-styles="commercial cbquote" class="control-group ctl-cb-colour">
+      <div data-styles="commercial cbquote cbdiscussion" class="control-group ctl-cb-colour">
         <span class="control-label" id="cbColourLabel">Colour</span>
         <div class="segmented" id="cbColourRow" role="group"
              aria-labelledby="cbColourLabel">
@@ -575,7 +588,7 @@
   <!-- The brand record must load BEFORE the engine, which reads it at
        boot, exactly as the export dialog must sit above these tags. -->
   <script src="brand.js?v=2"></script>
-  <script src="../social-card/app.js?v=81"></script>
+  <script src="../social-card/app.js?v=82"></script>
   <script src="../../assets/carousel.js?v=5"></script>
   <script src="../social-card/carousel.js?v=15"></script>
 

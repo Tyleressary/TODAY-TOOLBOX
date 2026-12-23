@@ -30,6 +30,7 @@ node tests/safe-areas.js
 node tests/jenna-sheinelle.js
 node tests/franchises.js
 node tests/card-quote-cb.js
+node tests/card-discussion-cb.js
 node tests/landing.js
 ```
 

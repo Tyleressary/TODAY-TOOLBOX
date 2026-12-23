@@ -821,7 +821,7 @@ const REF = {
   // the two-franchise case.
   ok(!fran.franchiseSelect && fran.grouped.join() === 'our-1-question',
      `one franchise, so no control for it -> ${fran.grouped.join(', ')}`);
-  ok(fran.types.map((t) => t[1]).join() === 'Title,Quote',
+  ok(fran.types.map((t) => t[1]).join() === 'Title,Quote,Discussion',
      `with its own card types under it -> ${fran.types.map((t) => t[1]).join(', ')}`);
   ok(fran.on === 'cbquote', 'which reflects the card you are on');
   ok(fran.tiles === 0 && !fran.column,

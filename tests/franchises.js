@@ -67,9 +67,9 @@ const near = (a, b, tol) => a.every((v, i) => Math.abs(v - b[i]) <= tol);
   // TWO CARD TYPES now, and the order matters as much as the membership:
   // the workspace opens on `styles[0]`, so Title first is what puts a Title
   // card on screen rather than the engine's own default.
-  ok(boot.styles.join() === 'commercial,cbquote',
+  ok(boot.styles.join() === 'commercial,cbquote,cbdiscussion',
      `Title and Quote are the styles it offers -> ${boot.styles.join(', ')}`);
-  ok(boot.names.join() === 'Title,Quote',
+  ok(boot.names.join() === 'Title,Quote,Discussion',
      `named Title and Quote on the rail -> ${boot.names.join(', ')}`);
 
   // FRANCHISES ARE A GROUPING, and the flat `styles` list stays what the
@@ -109,7 +109,7 @@ const near = (a, b, tol) => a.every((v, i) => Math.abs(v - b[i]) <= tol);
       column: !!document.querySelector('.rail-col'),
     };
   });
-  ok(picker.types.join() === 'Title,Quote',
+  ok(picker.types.join() === 'Title,Quote,Discussion',
      `the card-type dropdown carries the franchise's types -> ${picker.types.join()}`);
   // THE FRANCHISE SELECT IS NOT BUILT WHILE THERE IS ONE FRANCHISE, by
   // request: "Our 1 Question" is the only Commercial Break franchise, so the
@@ -162,7 +162,7 @@ const near = (a, b, tol) => a.every((v, i) => Math.abs(v - b[i]) <= tol);
     }));
     ok(two.fran.join() === 'Our 1 Question,Second Franchise' && two.fields === 2,
        `a second franchise brings the control back on its own -> ${two.fran.join()}`);
-    ok(two.types.join() === 'Title,Quote',
+    ok(two.types.join() === 'Title,Quote,Discussion',
        'with the card types still beside it');
     await ctx2.close();
   }

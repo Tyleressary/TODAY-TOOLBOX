@@ -479,10 +479,19 @@
   // on this workspace and the TODAY card is not offered here at all, so
   // there is nothing to confuse on screen.
   const isCbQuote = () => cardStyle === 'cbquote';
-  // The two Commercial Break card types together, for the readers that
+  // Commercial Break's THIRD card type, the engagement card that closes a
+  // carousel: a statement in a white panel over an offset coloured rectangle,
+  // with a fixed call to action under it. Text only -- it takes no
+  // photograph at all, which is the one thing that sets its controls apart
+  // from the other two.
+  const isCbDiscussion = () => cardStyle === 'cbdiscussion';
+  // The three Commercial Break card types together, for the readers that
   // treat them alike -- the left setting, no scrim, the preset's colours
-  // and the proofreader's register.
-  const isCbCard = () => isCommercial() || isCbQuote();
+  // and the proofreader's register. Adding a style HERE is what carries
+  // `alignLeft()`, `gradientOn()`, `judged()`, `guardedStyle()` and
+  // `headlineCard()`, every one of which already reads the predicate rather
+  // than the key: guard the reader, never fork the file.
+  const isCbCard = () => isCommercial() || isCbQuote() || isCbDiscussion();
 
   /* ---------- the MEME card ---------- */
 
@@ -929,6 +938,8 @@
     cbHead: document.getElementById('edCbHead'),
     cbqEyebrow: document.getElementById('edCbqEyebrow'),
     cbqQuote: document.getElementById('edCbqQuote'),
+    cbdHead: document.getElementById('edCbdHead'),
+    cbdCta: document.getElementById('edCbdCta'),
     meme0: document.getElementById('edMeme0'),
     meme1: document.getElementById('edMeme1'),
     meme2: document.getElementById('edMeme2'),
@@ -1020,6 +1031,12 @@
   // them travel with the preset; the headline is charcoal on its white box
   // under every one. Read by syncInkVars() so the caret, the placeholder
   // and the selection can never disagree with the type beside them.
+  // The blocks the canvas draws on a WHITE box whatever the preset is, so
+  // their editing chrome must never follow the coloured one. Named once
+  // rather than tested in place, which is how the Quote card's two came to
+  // be a hard-coded pair that the Discussion card would have had to extend
+  // anyway.
+  const ON_WHITE = new Set(['cbHead', 'cbqQuote', 'cbdHead', 'cbdCta']);
   function cbInks() {
     const p = cbPreset();
     return { cbEyebrow: p.eyebrow, cbTitle: p.title, cbHead: MEME_INK,
@@ -1029,7 +1046,13 @@
              // Without them the caret, the placeholder and the selection are
              // the card's own White on a white box, which is the meme
              // caption's recorded bug and was already repeated once here.
-             cbqEyebrow: p.qEyebrow, cbqQuote: MEME_INK };
+             cbqEyebrow: p.qEyebrow, cbqQuote: MEME_INK,
+             // The Discussion card's two blocks. BOTH sit on a white box
+             // under every preset, so both are charcoal and neither follows
+             // the ground -- the third time this list has had to learn a
+             // block, and every time it was a white caret on a white box
+             // that said so.
+             cbdHead: MEME_INK, cbdCta: MEME_INK };
   }
 
   const shown = { eyebrow: true, dek: true, gradient: true,
@@ -1717,6 +1740,7 @@
     if (isMeme()) return MEME_EDIT.filter(Boolean);
     if (isCommercial()) return [EDIT.cbEyebrow, EDIT.cbTitle, EDIT.cbHead].filter(Boolean);
     if (isCbQuote()) return [EDIT.cbqEyebrow, EDIT.cbqQuote].filter(Boolean);
+    if (isCbDiscussion()) return [EDIT.cbdHead, EDIT.cbdCta].filter(Boolean);
     return [EDIT.textHead, EDIT.body];
   }
   function guardedStyle() {
@@ -5623,6 +5647,323 @@
     return last;
   }
 
+
+  /* ---------- the DISCUSSION card ---------- */
+
+  /* Commercial Break's THIRD card type, and the one that closes a carousel:
+   * a statement in a white panel with a fixed call to action under it,
+   * each over a coloured rectangle offset up and to the left.
+   *
+   * EVERY NUMBER IS MEASURED off the three supplied 1200x1500 references,
+   * found by scanning each for runs of colour -- and the three are IDENTICAL
+   * TO THE PIXEL on geometry, which is what says a preset here is colours
+   * and a lockup and never a layout. The same finding the Quote card's own
+   * three references gave.
+   *
+   *   | element        | measured (blue)              | what ships
+   *   | main white box | x 91..1141, y 315..1226      | x 100..1100
+   *   | main offset    | +47, +51                     | one constant, 30
+   *   | CTA white box  | x 228..1101, y 1318..1429    | right edge 1100
+   *   | CTA offset     | +21, +29                     | the same 30
+   *   | main type      | Black, left, pitch 80        | 78, see below
+   *   | CTA type       | cap 38                       | CBQ_EYEBROW itself
+   *   | lockup ink     | x 95..402, y 84..143         | CB_LOGO_*, unmoved
+   *
+   * THE SKETCH'S OWN INCONSISTENCIES ARE THE ONES THE BRIEF ASKS TO CORRECT
+   * and they are recorded rather than quietly fixed: the two white boxes'
+   * right edges disagree (1141 against 1101), the two offsets disagree, and
+   * the main box's vertical padding is 50 above against 66 below.
+   */
+
+  // THE GRID IS THE CARD'S OWN, so there is no new margin anywhere on it.
+  // The main white box is the 1000px column every other card in this engine
+  // sets copy in -- CB_PEN each side -- which is also the width the Title
+  // card's photograph occupies, so the three card types share one edge in
+  // one carousel. The reference's 91/1141 is sketch slop around it.
+  const CBD_BOX_X = CB_PEN;                 // 100
+  const CBD_BOX_W = W - CB_PEN * 2;         // 1000, right edge on 1100
+  // THE OFFSET RECTANGLE IS THE WHITE BOX TRANSLATED UP AND LEFT, identical
+  // in size, so it follows the box's dimensions for nothing and the two
+  // offsets cannot drift apart -- there is one constant and no second place
+  // for it to live. 30 is between the sketch's own two (about 48 behind the
+  // main box, about 24 behind the call to action), chosen by request: 48
+  // behind the 112px-tall CTA box would be nearly half its height.
+  const CBD_OFFSET = 30;
+  // Padding. HORIZONTAL is one number for both boxes, measured on the INK at
+  // both ends: the sketch pads its main box 43 and its CTA box 47, so 45 is
+  // the pair. VERTICAL is each box's own, because the two are different
+  // scales -- the main box's is the sketch's own 50 made symmetric (it
+  // measures 50 above and 66 below, which cannot both be right), and the
+  // CTA's falls out of the fixed box height below.
+  const CBD_PAD_X = 45;
+  const CBD_PAD_Y = 50;
+  // THE CALL TO ACTION'S BOX IS A FIXED HEIGHT because its type is a fixed
+  // size: 112 is the sketch's own, which at CBQ_EYE_SIZE leaves 29 above and
+  // below the face band. Its LINE's own ink is centred in it, which is the
+  // Food card's rule and the one the Quote card's eyebrow already follows.
+  const CBD_CTA_H = 112;
+  // The card's own margin at the foot, so the outer margins agree: the
+  // sketch leaves 71, which is read as slop against the 100 it keeps at the
+  // sides. Nothing is drawn below this -- the CTA's rectangle is ABOVE its
+  // box, never below.
+  const CBD_CTA_FOOT = H - CB_PEN;          // 1400
+  // The least air anything keeps off the lockup, and it is DERIVED rather
+  // than chosen: the Title card's own coral box tops at CB_BOX_TOP 190
+  // against a lockup whose ink ends at 146, so 44 is the clearance this
+  // family already keeps. The same number is used under the main stack.
+  const CBD_CLEAR = 44;
+
+  // THE TYPE. The main block is Source Sans 3 Black at the TODAY templates'
+  // own spacing, as every Commercial Break block is, and the call to action
+  // is CBQ_EYEBROW ITSELF rather than a copy of its numbers -- the brief
+  // asks for the Quote card's own eyebrow specification, so it is that
+  // record and a later change to one changes both.
+  //
+  // THE SIZE WAS SOLVED, and the answer corrects the obvious reading. The
+  // reference's line PITCH is exactly 80 over nine gaps, which at leading
+  // 1.00 would be 80px type -- but fitting the six measured ink widths
+  // against the real face gives a mean error of 1.8px at 78 against 19.0 at
+  // 80, and the ink BAND heights (56, 57, 59 with no descender) sit nearer
+  // 78's 58 than 80's 59.5. Two measurements of three say 78. The pitch is
+  // explained without contradiction: Figma's AUTO line height for this face
+  // is about 1.026em, which over 78px type is exactly the 80 measured.
+  // So the reference is 78 on auto leading and the card sets 78 at the
+  // engine's own 1.00 -- and 78 is already an approved Commercial Break
+  // size, the floor of the Title card's own ladder.
+  const CBD_HEAD = { family: SANS, weight: 900, size: CB_HEAD_SIZES[0],
+                     leading: 1.00, tracking: 0.01, wordSpace: 0.210 };
+
+  // THE LADDER IS `CB_HEAD_SIZES` ITSELF, whole and unmodified: 88 down to
+  // 78. Not one number is invented, which the brief asks for twice -- 88 is
+  // the Commercial Break maximum (the Title card's headline and its name),
+  // the step of 2 is what both existing ladders use, and 78 is the floor the
+  // references themselves establish. Short copy is set large and expressive;
+  // long copy steps down to the references' own size and no further.
+  const CBD_SIZES = CB_HEAD_SIZES;
+
+  // The main block's style at one candidate size, with the column the
+  // CONDITIONAL HANG asks for: `cbqLeadReach()` is already generic over
+  // text, style, size and flags, so an opening quotation mark buys its own
+  // room and copy without one reserves none at all and keeps the symmetric
+  // box. Recomputed per candidate size, because the reach shrinks with the
+  // type -- the rule the third governing rule in CLAUDE.md states.
+  function cbdHeadBox(reach, size) {
+    const lead = CBD_PAD_X + (reach || 0);
+    return { ...CBD_HEAD, size, inkLeft: true,
+             boxLeft: CBD_BOX_X + lead,
+             boxW: CBD_BOX_W - lead - CBD_PAD_X };
+  }
+  // The call to action does not wrap: it grows its BOX to fit the line, and
+  // the box is then placed by its RIGHT edge on the card's margin, which is
+  // what makes "the two boxes' right edges align" true by construction
+  // rather than by a check.
+  //
+  // So it is measured in one style and drawn in another, and they differ in
+  // `boxLeft` alone: the measure cannot know where the box starts until the
+  // box has been sized by that measure. Drawn in the measuring style the
+  // line pens on the card's own margin and lands outside its box entirely,
+  // which is exactly what the first render did.
+  function cbdCtaBox(left) {
+    return { ...CBQ_EYEBROW, inkLeft: true,
+             boxLeft: left == null ? CBD_BOX_X + CBD_PAD_X : left,
+             boxW: CBD_BOX_W - CBD_PAD_X * 2 };
+  }
+
+  // A DISCUSSION CARD IS TEXT ONLY and its two blocks are both charcoal on
+  // white, so the layout is the two boxes and nothing else. The white box's
+  // height is its content's, and the stack is CENTRED between the lockup and
+  // the call to action, by request: a short statement gets equal air above
+  // and below rather than a tall panel with a hole in it, and a long one
+  // closes symmetrically onto the clearance at each end.
+  function layoutCbDiscussion() {
+    const headRich = blockRich(EDIT.cbdHead);
+    const ctaRich = blockRich(EDIT.cbdCta);
+    const headText = headRich.text;
+    const ctaText = ctaRich.text;
+    const headFlags = emFlags(headRich.flags);
+    const ctaFlags = emFlags(ctaRich.flags);
+
+    /* --- the call to action, anchored to the card's own bottom margin --- */
+    const ctaSt = cbdCtaBox();
+    const ctaLines = ctaText.trim()
+      ? cbWrapHard(ctaText, ctaSt, ctaSt.size, ctaFlags)
+      : placeholderLines(EDIT.cbdCta, ctaSt, ctaSt.size);
+    // ONE LINE BY DEFAULT: the box fits the line it is given, and copy that
+    // needs more room than the main box's width is refused rather than set
+    // smaller -- the brief's own instruction, and the Title card's rule that
+    // the answer to a long line is never a smaller face.
+    const ctaInk = cbWidest(ctaLines, ctaSt, ctaSt.size,
+                            ctaText.trim() ? ctaFlags : null, 0, true);
+    const ctaW = Math.round(Math.min(CBD_BOX_W, ctaInk + CBD_PAD_X * 2));
+    // IT WRAPS AND THE BOX GROWS WITH IT rather than losing the lines that
+    // do not fit. The call to action is one line BY DEFAULT and the warning
+    // asks for fewer words, but nothing this card draws is ever truncated --
+    // so copy that needs two lines is set in two and the box is two lines
+    // tall, which is the fault made visible instead of hidden.
+    const ctaPitch = ctaSt.size * ctaSt.leading;
+    const ctaH = Math.round(CBD_CTA_H + (ctaLines.length - 1) * ctaPitch);
+    const ctaRect = { x: CBD_BOX_X + CBD_BOX_W - ctaW,
+                      y: CBD_CTA_FOOT - ctaH, w: ctaW, h: ctaH };
+    // Now the box is placed, the style that DRAWS it can be built: its
+    // column is the box's own left edge plus the one horizontal pad, so the
+    // line sits inside the box with the same air at both ends.
+    const ctaDraw = cbdCtaBox(ctaRect.x + CBD_PAD_X);
+    // The line's OWN ink centred in the box, not the face's band: an
+    // all-caps or ascender-free label would otherwise sit low in it.
+    // The FIRST line's own ink centred in the first line's own band, and the
+    // rest at the ordinary pitch under it, so a one-line call to action is
+    // centred in its box exactly as the references set it.
+    const ctaTop = centreInk(ctaLines[0] || '', ctaDraw, ctaDraw.size, CBD_CTA_H)
+                 + ctaRect.y;
+    const ctaBases = ctaLines.map((_, i) => ctaTop + i * ctaPitch);
+    const ctaOver = ctaLines.length > 1
+      || ctaInk + CBD_PAD_X * 2 > CBD_BOX_W;
+
+    /* --- the main block, swept and then centred --- */
+    // The band the whole stack may occupy: under the lockup's protected
+    // zone, above the call to action's own rectangle. The RECTANGLE is what
+    // bounds it rather than the white box, because the rectangle is the
+    // topmost thing the call to action draws.
+    //
+    // The top is `CB_BOX_TOP` ITSELF -- the y the Title card puts its own
+    // first element on, which is the 44 this family keeps below a lockup
+    // whose ink ends at 146. Reading the constant rather than recomputing it
+    // from the artwork's height also means the band does not depend on an
+    // image having loaded, which the first layout cannot assume.
+    const bandTop = CB_BOX_TOP;
+    const bandBot = ctaRect.y - CBD_OFFSET - CBD_CLEAR;
+    const pick = headText.trim()
+      ? cbdHeadLines(headText, headFlags, bandBot - bandTop)
+      : null;
+    const headSt = pick ? pick.st : cbdHeadBox(0, CBD_SIZES[0]);
+    const headLines = pick ? pick.lines
+      : placeholderLines(EDIT.cbdHead, headSt, headSt.size);
+
+    const band = faceBand(headSt, headSt.size);
+    const pitch = headSt.size * headSt.leading;
+    const inkH = band.asc + band.desc + (headLines.length - 1) * pitch;
+    const boxH = Math.round(inkH + CBD_PAD_Y * 2);
+    // CENTRED, and the stack is the rectangle's top to the white box's foot
+    // -- the rectangle rides 30 above, so it is what the top half of the
+    // centring has to account for.
+    const stackH = boxH + CBD_OFFSET;
+    const stackTop = Math.round(bandTop + (bandBot - bandTop - stackH) / 2);
+    const boxRect = { x: CBD_BOX_X, y: Math.max(bandTop + CBD_OFFSET, stackTop + CBD_OFFSET),
+                      w: CBD_BOX_W, h: boxH };
+    const baselines = [];
+    for (let i = 0; i < headLines.length; i++) {
+      baselines[i] = boxRect.y + CBD_PAD_Y + band.asc + i * pitch;
+    }
+    const over = boxH + CBD_OFFSET > bandBot - bandTop;
+
+    const inks = cbInks();
+    return {
+      kind: 'cbdiscussion',
+      boxRect, ctaRect,
+      // The two rectangles, each its box translated up-left by the one
+      // constant. Returned rather than derived at paint time, so the suite
+      // and the renderer read the same numbers.
+      boxBack: { x: boxRect.x - CBD_OFFSET, y: boxRect.y - CBD_OFFSET,
+                 w: boxRect.w, h: boxRect.h },
+      ctaBack: { x: ctaRect.x - CBD_OFFSET, y: ctaRect.y - CBD_OFFSET,
+                 w: ctaRect.w, h: ctaRect.h },
+      overflow: over, ctaOver,
+      blocks: [
+        { name: 'cbdHead', el: EDIT.cbdHead, lines: headLines, baselines,
+          st: headSt, size: headSt.size, ink: 'body', inkHex: inks.cbdHead,
+          visible: true, flags: sliceFlags(headText, headFlags, headLines),
+          want: cbWantText(headText, headLines) },
+        { name: 'cbdCta', el: EDIT.cbdCta, lines: ctaLines,
+          baselines: ctaBases, st: ctaDraw, size: ctaDraw.size, ink: 'body',
+          inkHex: inks.cbdCta, visible: true,
+          flags: sliceFlags(ctaText, ctaFlags, ctaLines),
+          want: cbWantText(ctaText, ctaLines) },
+      ],
+      logoTop: CB_LOGO_Y, logoH: 0,
+    };
+  }
+
+  // THE SIZE RESPONDS TO THE AMOUNT OF COPY, and that is a DIFFERENT RULE
+  // from "the largest size that fits" -- which is what this was first built
+  // as, and it does not work here. The ladder spans 88 to 78, eleven per
+  // cent, so a fit test can only ever move copy that is already within
+  // eleven per cent of overflowing: a seven-line statement set at 88 fits
+  // the band comfortably and would never step, where the brief asks for
+  // short copy large, medium copy intermediate and long copy at the
+  // references' own size. A fitting sweep cannot deliver that.
+  //
+  // So the step is read off the copy's OWN SETTING at the top size, which is
+  // a rendered measurement rather than a character count -- the brief's
+  // words -- and the rule is one line of arithmetic rather than a table of
+  // thresholds: A STATEMENT OF ONE OR TWO LINES TAKES THE MAXIMUM, AND EVERY
+  // TWO FURTHER LINES COST ONE STEP until the floor. So 1-2 lines set at 88,
+  // 3-4 at 86, 5-6 at 84, 7-8 at 82, 9-10 at 80 and 11 or more at 78.
+  //
+  // THE TWO IS WHAT SPREADS THE LADDER OVER THE REAL RANGE, and it was
+  // measured rather than picked: the references' own copy sets in twelve
+  // lines at 88, so a step per line would reach the floor at seven and
+  // spend the whole ladder on copy half the length of the design's own. A
+  // step per two lines puts the references at the floor and the template's
+  // own placeholder, seven lines at 88, in the middle at 82.
+  const CBD_FULL_LINES = 2;
+  const CBD_LINES_PER_STEP = 2;
+  function cbdHeadLines(text, flags, room) {
+    const top = CBD_SIZES[0];
+    const topSt = cbdHeadBox(cbqLeadReach(text, CBD_HEAD, top, flags), top);
+    const n = cbdSetLines(text, topSt, top, flags).length;
+    const from = Math.min(CBD_SIZES.length - 1,
+      Math.max(0, Math.ceil((n - CBD_FULL_LINES) / CBD_LINES_PER_STEP)));
+    // FROM THAT SIZE DOWN, the first that also FITS the band. The two rules
+    // are in that order on purpose: the expressive size is chosen first and
+    // the band is a limit on it, never the other way round, so copy is never
+    // set smaller than its length asks for.
+    let last = null;
+    for (let i = from; i < CBD_SIZES.length; i++) {
+      const size = CBD_SIZES[i];
+      const st = cbdHeadBox(cbqLeadReach(text, CBD_HEAD, size, flags), size);
+      const lines = cbdSetLines(text, st, size, flags);
+      const band = faceBand(st, size);
+      const inkH = band.asc + band.desc + (lines.length - 1) * size * st.leading;
+      last = { size, lines, st };
+      if (Math.round(inkH + CBD_PAD_Y * 2) + CBD_OFFSET <= room) return last;
+    }
+    return last;
+  }
+
+  // GREEDY AND THEN POLISHED, which is the Quote card's choice and for its
+  // reason: this is running editorial copy set left in a box of fixed width,
+  // where a natural rag IS the design, rather than display type in a box
+  // fitted to it. `polishLines()` is gated on a genuine fault, so it drives
+  // out a one-word last line and does nothing to copy that already sets
+  // well -- the brief's "automatic widow prevention" and "maintain a natural
+  // rag rather than forcing every line to be the same width" in one pass.
+  // The writer's own breaks are split off FIRST and each piece set on its
+  // own, so a manual break is never moved.
+  function cbdSetLines(text, st, size, flags) {
+    const out = [];
+    for (const sg of cbHardSplit(text, flags)) {
+      if (!sg.text.trim()) { out.push(''); continue; }
+      const greedy = wrap(sg.text, st, size, st.boxW, sg.flags);
+      out.push(...polishLines(sg.text, greedy, st, size, st.boxW));
+    }
+    return out.length ? out : [''];
+  }
+
+  // The plate: ground, the two rectangles, the two white boxes. Painted
+  // before any type, and nothing else is drawn -- no gradient, no border,
+  // no shadow, which the brief asks for in those words.
+  function drawDiscussionPlate(l) {
+    const p = cbPreset();
+    ctx.fillStyle = p.bg;
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = p.box;
+    ctx.fillRect(l.boxBack.x, l.boxBack.y, l.boxBack.w, l.boxBack.h);
+    ctx.fillRect(l.ctaBack.x, l.ctaBack.y, l.ctaBack.w, l.ctaBack.h);
+    ctx.fillStyle = CB_WHITE;
+    ctx.fillRect(l.boxRect.x, l.boxRect.y, l.boxRect.w, l.boxRect.h);
+    ctx.fillRect(l.ctaRect.x, l.ctaRect.y, l.ctaRect.w, l.ctaRect.h);
+  }
+
   // Two conditions make a headline "comfortable": at most three lines, and a
   // block that stays below the card's vertical centre. Take the largest size
   // in 65..90 that satisfies both. Shrinking fits more characters per line, so
@@ -5635,6 +5976,7 @@
   function chooseLayout() {
     if (isCommercial()) return layoutCommercial();
     if (isCbQuote()) return layoutCbQuote();
+    if (isCbDiscussion()) return layoutCbDiscussion();
     if (isMeme()) return chooseMemeLayout();
     if (isText()) return chooseTextLayout();
     if (isQuote()) return chooseQuoteLayout();
@@ -6256,6 +6598,11 @@
     if (isCbQuote()) {
       drawQuotePlate(l); drawQuoteInset(l); drawQuoteBoxes(l); drawQuoteMarks(l);
     }
+    // The Discussion card is ONE pass: ground, the two offset rectangles,
+    // the two white boxes. It carries no photograph at all, so there is
+    // nothing to paint between them. The highlight follows, as it does on
+    // the Quote card, because a band is taller than the pitch.
+    if (isCbDiscussion()) { drawDiscussionPlate(l); drawQuoteMarks(l); }
     // READ THE BACKDROP AFTER EVERYTHING UNDER THE TYPE AND BEFORE THE TYPE,
     // which is one line further down than it used to sit and is a fix. The
     // headline card paints its photograph and scrim before this point, so
@@ -6886,6 +7233,28 @@
           + `card shows. ${ladder} Shorten it, or split it across two cards.`
           + (cause.arrow ? ' The arrow is held while the copy is over \u2014 it is never '
              + 'drawn outside the box.' : ''));
+      }
+    } else if (isCbDiscussion() && (l.overflow || l.ctaOver || textRefused)) {
+      // TWO FAULTS, one note, and they are told apart because the writer can
+      // only act on one of them at a time. The main block's is the band
+      // between the lockup and the call to action; the call to action's is
+      // its own line, which is never set smaller to fit -- the brief asks
+      // for a shorter line instead, because its size is the Quote card's
+      // eyebrow and is fixed by specification.
+      if (l.ctaOver && !(l.overflow || textRefused)) {
+        warnNote('Shorten the call to action.',
+          'The call to action is one line at a fixed size \u2014 the Quote card\u2019s '
+          + 'own eyebrow specification \u2014 and its box has reached the width of '
+          + 'the text box above it. It is never set smaller to fit, so the '
+          + 'answer is fewer words.');
+      } else {
+        warnNote('Shorten text.',
+          `The discussion text is centred between the lockup and the call to `
+          + `action and has filled that band. The ladder steps ${CBD_SIZES[0]} to `
+          + `${CBD_SIZES[CBD_SIZES.length - 1]}px \u2014 the most the type may lose, and `
+          + `${CBD_SIZES[CBD_SIZES.length - 1]} is the size the reference designs `
+          + `set \u2014 and is walked before anything is refused. Shorten the text, `
+          + 'or continue it onto another card.');
       }
     } else if (isCbQuote() && (l.overflow || refusedCause || l.insetHeld)) {
       // THREE FAULTS, one note. The quote's own is the ceiling: the white box
@@ -7822,13 +8191,13 @@
       if (!el) return;
       el.style.setProperty('--card-ink', inks[k]);
       el.style.setProperty('--card-ink-dim', dim(inks[k]));
-      // TWO BLOCKS SIT ON A WHITE BOX under every preset -- the Title
-      // card's headline and the Quote card's quote -- so they keep the
-      // class the markup gives them and only the blocks on the COLOURED
-      // box follow it. Toggling the quote's would turn its charcoal rings
-      // off on the two presets whose box is dark, over a box that is still
-      // white.
-      if (k !== 'cbHead' && k !== 'cbqQuote') el.classList.toggle('on-light', onLight);
+      // FOUR BLOCKS SIT ON A WHITE BOX under every preset -- the Title
+      // card's headline, the Quote card's quote and BOTH of the Discussion
+      // card's -- so they keep the class the markup gives them and only the
+      // blocks on the COLOURED box follow it. Toggling one would turn its
+      // charcoal rings off on the presets whose box is dark, over a box
+      // that is still white.
+      if (!ON_WHITE.has(k)) el.classList.toggle('on-light', onLight);
     });
   }
 
@@ -7879,6 +8248,7 @@
     textHead: 'The headline', body: 'The body',
     cbEyebrow: 'The eyebrow', cbTitle: 'The name', cbHead: 'The headline',
     cbqEyebrow: 'The eyebrow', cbqQuote: 'The quote',
+    cbdHead: 'The discussion text', cbdCta: 'The call to action',
   };
   function blockLabel(name, what) {
     return INK_LABELS[name]
@@ -8914,6 +9284,11 @@
       ['cbqEyebrow', EDIT.cbqEyebrow, 'display',
         () => !isCbQuote() || !shown.cbqEyebrow],
       ['cbqQuote', EDIT.cbqQuote, 'display', () => !isCbQuote()],
+      // The Discussion card's pair, DISPLAY like every other Commercial
+      // Break block: a prompt is a fragment and a call to action is three
+      // words, so the sentence-level rules would nag at both.
+      ['cbdHead', EDIT.cbdHead, 'display', () => !isCbDiscussion()],
+      ['cbdCta', EDIT.cbdCta, 'display', () => !isCbDiscussion()],
     ];
     for (const [name, el, register, hidden] of blocks) {
       window.proofreadUI.attach({
@@ -8999,9 +9374,12 @@
     // HIGHLIGHT belongs to the Commercial Break quote card alone, which is
     // where the yellow is part of the design. It needs no face behind it,
     // so the only thing that can disable it is having no block to act on.
-    set(markBtn, markedSelection(), isCbQuote() && !allow.idle,
-        ['Highlight the selection', isCbQuote() ? 'Click into the card first'
-          : 'Highlighting is a Quote card feature']);
+    // The Discussion card takes it too, by request: a yellow highlight on an
+    // engagement prompt is the same device it is on a quote.
+    const marks = isCbQuote() || isCbDiscussion();
+    set(markBtn, markedSelection(), marks && !allow.idle,
+        ['Highlight the selection', marks ? 'Click into the card first'
+          : 'Highlighting is a Quote and Discussion card feature']);
   }
 
   // Whether the selection is already highlighted. `queryCommandState` has
@@ -9129,7 +9507,7 @@
   // Switching the LIVE card's style. Cards are never converted by the
   // workspace -- a style button makes a new card -- so this exists for
   // setState()'s benefit and for the suite.
-  const CARD_STYLES = ['headline', 'quote', 'text', 'meme', 'commercial', 'cbquote'];
+  const CARD_STYLES = ['headline', 'quote', 'text', 'meme', 'commercial', 'cbquote', 'cbdiscussion'];
   function setCardStyle(key) {
     const next = CARD_STYLES.indexOf(key) > 0 ? key : 'headline';
     if (next === cardStyle) return;
@@ -9198,6 +9576,8 @@
         cbHead: cleanHTML(EDIT.cbHead),
         cbqEyebrow: cleanHTML(EDIT.cbqEyebrow),
         cbqQuote: cleanHTML(EDIT.cbqQuote),
+        cbdHead: cleanHTML(EDIT.cbdHead),
+        cbdCta: cleanHTML(EDIT.cbdCta),
       },
       headPristine,
       headKey,
@@ -9296,6 +9676,8 @@
     EDIT.cbHead.innerHTML = st.text.cbHead || '';
     if (EDIT.cbqEyebrow) EDIT.cbqEyebrow.innerHTML = st.text.cbqEyebrow || '';
     if (EDIT.cbqQuote) EDIT.cbqQuote.innerHTML = st.text.cbqQuote || '';
+    if (EDIT.cbdHead) EDIT.cbdHead.innerHTML = st.text.cbdHead || '';
+    if (EDIT.cbdCta) EDIT.cbdCta.innerHTML = st.text.cbdCta || '';
     cbPhoto = st.cbPhoto ? { ...st.cbPhoto } : null;
     // A record saved while the frame still had a width carries one; it is
     // simply not read, and the frame comes back at its one approved size
