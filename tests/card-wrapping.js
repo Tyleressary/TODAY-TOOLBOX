@@ -670,6 +670,139 @@ const COPY = 'This looks wonky because now it goes to the next line and it';
      `the exported file's headline box is the preview's, corners and outside `
      + `-> deltas ${exported.join(', ')}`);
 
+  /* ======================================================================
+     THE SAME INVARIANT ON THE TODAY HEADLINE
+     ======================================================================
+
+     The eyebrow, the headline and the dek now take the writer's own breaks
+     too, through the same clean-text model -- so this block is exactly the
+     shape the invariant above is written for, and the fault it guards
+     against is the one that would arrive here first.
+
+     Driven on the Carousel Builder, with its own small helpers: the ids and
+     the layout fields differ from the Commercial Break card's, and there is
+     no fitted box to compare, so a TODAY signature is the lines and the size
+     the sweep chose. */
+
+  const SC = `${BASE}/social-templates/social-card/index.html`;
+  const HEAD_COPY = 'A new season\nbegins this week on the show';
+
+  const openSC = async () => {
+    await page.goto(SC, { waitUntil: 'networkidle' });
+    await page.waitForFunction(() => window.__card && window.__card.layout().headBaselines.length);
+    await page.waitForFunction(() => window.__carousel && window.__carousel.whenReady);
+    await page.evaluate(() => window.__carousel.whenReady());
+    await page.waitForTimeout(900);
+  };
+  const readSC = () => page.evaluate(() => {
+    const l = window.__card.layout();
+    return { lines: l.headLines, size: l.size,
+             stored: window.__card.getState().text.headline,
+             model: window.__card.blockRich('headline').text };
+  });
+  const sigSC = (r) => `${JSON.stringify(r.lines)}|${r.size}`;
+  const setHeadSC = (t) => page.evaluate(async (x) => {
+    const st = window.__card.getState();
+    st.text = { ...st.text, headline: x };
+    window.__card.setState(st);
+    await new Promise((r) => setTimeout(r, 440));
+  }, t);
+  const feedSC = (chunks) => page.evaluate(async (list) => {
+    const el = document.getElementById('edHeadline');
+    for (const piece of list) {
+      el.focus();
+      const r = document.createRange(); r.selectNodeContents(el); r.collapse(false);
+      const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+      document.execCommand('insertText', false, piece);
+      await new Promise((x) => setTimeout(x, 60));
+    }
+    await new Promise((x) => setTimeout(x, 300));
+  }, chunks);
+  const typeInSC = async (copy, grain) => {
+    const segs = copy.split('\n');
+    for (let i = 0; i < segs.length; i++) {
+      if (i) {
+        await page.evaluate(() => {
+          const el = document.getElementById('edHeadline');
+          el.focus();
+          const r = document.createRange(); r.selectNodeContents(el); r.collapse(false);
+          const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+        });
+        await page.keyboard.press('Enter');
+        await page.waitForTimeout(260);
+      }
+      const chunks = grain === 'char'
+        ? segs[i].split('')
+        : segs[i].split(' ').map((w, j) => (j ? ' ' : '') + w);
+      await feedSC(chunks);
+    }
+    await page.waitForTimeout(420);
+  };
+  const pasteSC = (t) => page.evaluate(async (x) => {
+    const el = document.getElementById('edHeadline');
+    el.focus();
+    const dt = new DataTransfer(); dt.setData('text/plain', x);
+    el.dispatchEvent(new ClipboardEvent('paste',
+      { clipboardData: dt, bubbles: true, cancelable: true }));
+    await new Promise((r) => setTimeout(r, 520));
+  }, t);
+
+  await openSC();
+
+  const todayRoutes = {};
+  await setHeadSC(''); await typeInSC(HEAD_COPY, 'char');
+  todayRoutes['char by char'] = await readSC();
+  await setHeadSC(''); await typeInSC(HEAD_COPY, 'word');
+  todayRoutes['word by word'] = await readSC();
+  await setHeadSC(''); await pasteSC(HEAD_COPY);
+  todayRoutes.pasted = await readSC();
+  await setHeadSC(HEAD_COPY);
+  todayRoutes.loaded = await readSC();
+  await page.evaluate(() => window.__carousel.flush());
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.waitForFunction(() => window.__card && window.__card.layout().headBaselines.length);
+  await page.evaluate(() => window.__carousel.whenReady());
+  await page.waitForTimeout(900);
+  todayRoutes['saved + reopened'] = await readSC();
+
+  const todayNames = Object.keys(todayRoutes);
+  const todayRef = sigSC(todayRoutes.loaded);
+  todayNames.forEach((k) => {
+    ok(sigSC(todayRoutes[k]) === todayRef,
+       `TODAY ${k.padEnd(17)} -> ${todayRoutes[k].size}px, `
+       + `${todayRoutes[k].lines.length} lines -> ${todayRoutes[k].lines.join(' / ')}`);
+  });
+  ok(new Set(todayNames.map((k) => sigSC(todayRoutes[k]))).size === 1,
+     'ALL FIVE ENTRY ROUTES AGREE ON THE TODAY HEADLINE TOO');
+
+  // And the half the regression corrupts first: the card stores the WRITER'S
+  // break and none of the canvas's. One newline, wherever it was entered.
+  ok(todayNames.every((k) => (todayRoutes[k].stored.match(/\n/g) || []).length === 1),
+     'every route stores exactly the one break the writer made -> '
+     + `${JSON.stringify(todayRoutes['char by char'].stored)}`);
+
+  // A CARD SAVED BY AN OLDER BUILD carries the canvas's soft breaks in its
+  // own copy -- `syncEditableBreaks()` has always written them into the
+  // overlay, and the overlay is what was stored. They are collapsed ONCE.
+  const todayLegacy = await page.evaluate(async () => {
+    const st = window.__card.getState();
+    st.text = { ...st.text, headline: 'Everything we know\nabout the finale so far' };
+    delete st.headBreaksFixed;
+    window.__card.setState(st);
+    await new Promise((r) => setTimeout(r, 440));
+    const first = window.__card.blockRich('headline').text;
+    const again = window.__card.getState();
+    window.__card.setState(JSON.parse(JSON.stringify(again)));
+    await new Promise((r) => setTimeout(r, 440));
+    return { first, second: window.__card.blockRich('headline').text,
+             kept: !!again.headLegacyText, marked: !!again.headBreaksFixed };
+  });
+  ok(!/\n/.test(todayLegacy.first) && todayLegacy.first === todayLegacy.second,
+     `a legacy TODAY card's frozen breaks are collapsed once and stay collapsed `
+     + `-> ${JSON.stringify(todayLegacy.first)}`);
+  ok(todayLegacy.kept && todayLegacy.marked,
+     'with the original kept as a recovery copy and the marker written');
+
   if (errs.length) errs.forEach((e) => ok(false, e));
   console.log(fails ? `\nFAILURES: ${fails}` : '\nall checks passed');
   await br.close();

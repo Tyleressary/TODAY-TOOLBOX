@@ -1091,6 +1091,7 @@
   // The copy a legacy card held before its frozen breaks were collapsed,
   // kept on the card so the correction is recoverable rather than lossy.
   let cbLegacyText = null;
+  let headLegacyText = null;
   // EDITING CHROME NEVER REACHES THE FILE. The empty photo well is drawn
   // with a dashed edge so it reads as a place a photograph goes rather than
   // a hole in the card -- but that is a thing the WRITER is shown, not part
@@ -1606,6 +1607,43 @@
     return true;
   }
 
+  // THE BREAK THE WRITER IS ASKING FOR MAY ALREADY BE DRAWN, and this is the
+  // case the Enter key got wrong on every block that holds the writer's own
+  // breaks. A caret at the END of a wrapped line, or at the START of the one
+  // under it, sits against a newline the CANVAS wrote -- identical on screen
+  // to one the writer typed, which is the entire reason the model is kept
+  // beside the overlay. Pressing Enter there means "break here", and here is
+  // exactly where it already breaks.
+  //
+  // So the soft break is PROMOTED to the writer's own instead of a second
+  // one being inserted beside it. Measured before this existed: with the
+  // caret at the end of "know" on a wrapped line, the model came out as
+  // "...know \nabout..." -- a stranded space in front of the break, because
+  // the splice maps that position back to where the space still lives in
+  // `clean`; and with the caret at the start of the next line the key was
+  // silently refused by the `'\n'` guard, so a writer could not make the
+  // break survive a reflow at all.
+  //
+  // NO CHARACTER IS ADDED OR REMOVED -- only `clean` changes, a space for a
+  // newline at one index -- so `clean` and `display` stay the same length
+  // and every caret offset stays one to one, which is the invariant the
+  // whole overlay rests on.
+  function promoteSoftBreak(el) {
+    if (!el || !el.dataset || !el.dataset.breaks) return false;
+    const m = breakModel(el);
+    const at = caretOffset(el);
+    if (at === null || m.clean.length !== m.display.length) return false;
+    let i = -1;
+    if (m.display[at] === '\n') i = at;
+    else if (at > 0 && m.display[at - 1] === '\n') i = at - 1;
+    // Nothing adjacent, or the break there is already the writer's: the
+    // caller's own guard refuses that second case, which is what keeps a
+    // blank line off the card however hard the key is hit.
+    if (i < 0 || m.clean[i] === '\n') return false;
+    m.clean = m.clean.slice(0, i) + '\n' + m.clean.slice(i + 1);
+    return true;
+  }
+
   // Take the one character behind the caret out, optionally putting
   // another in its place. Used by the two rules that keep Enter and
   // Backspace exact inverses on a block that holds the writer's own breaks.
@@ -1642,6 +1680,59 @@
     back.collapse(true);
     sel.removeAllRanges();
     sel.addRange(back);
+    return true;
+  }
+
+  // The character in FRONT of the caret, and taking it out. Enter absorbs
+  // the one space it stands in for, and that space can be on either side:
+  // a writer who puts the caret at the end of a word and presses Enter is
+  // asking for the same break as one who puts it after the space. Measured
+  // with only the backward half, "Everything we| know about…" came out as
+  // "Everything we" over " know about…" -- the space stranded at the START
+  // of the second line, where it shifts a centred line by half a space and
+  // widens a Commercial Break box past its own ink.
+  function charAfter(el) {
+    const sel = window.getSelection();
+    if (!sel || !sel.rangeCount || !el.contains(sel.anchorNode)) return null;
+    const r = sel.getRangeAt(0);
+    if (!r.collapsed) return null;
+    const fwd = document.createRange();
+    fwd.selectNodeContents(el);
+    fwd.setStart(r.startContainer, r.startOffset);
+    const t = fwd.toString();
+    return t.length ? t[0] : '';
+  }
+
+  function eatSpaceForward(el) {
+    const sel = window.getSelection();
+    if (!sel || !sel.rangeCount || !el.contains(sel.anchorNode)) return false;
+    const r = sel.getRangeAt(0);
+    if (!r.collapsed) return false;
+    const fwd = document.createRange();
+    fwd.setStart(r.startContainer, r.startOffset);
+    try { fwd.setEnd(r.startContainer, r.startOffset + 1); }
+    catch (err) { fwd.setEnd(r.startContainer, r.startOffset); }
+    // A caret at a node boundary has nothing in front of it IN THAT NODE, so
+    // walk on to the next text node and take the character there -- the
+    // mirror of the walk `eatSpaceBack()` does backwards.
+    if (!fwd.toString()) {
+      const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      let node, found = false, next = null;
+      while ((node = walk.nextNode())) {
+        if (found && node.data.length) { next = node; break; }
+        if (node === r.startContainer) found = true;
+      }
+      if (!next) return false;
+      fwd.setStart(next, 0);
+      fwd.setEnd(next, 1);
+    }
+    if (fwd.toString() !== ' ') return false;
+    const keep = document.createRange();
+    keep.setStart(r.startContainer, r.startOffset);
+    keep.collapse(true);
+    fwd.deleteContents();
+    sel.removeAllRanges();
+    sel.addRange(keep);
     return true;
   }
 
@@ -3462,6 +3553,36 @@
     return sliceLines(text, breaks);
   }
 
+  // THE WRITER'S OWN BREAKS ARE SPLIT OUT FIRST and each piece is wrapped
+  // on its own, which is `wrapBalanced()`'s shape in the Food engine's
+  // card-core.js, ported with its reasoning: a hard break is never moved,
+  // and splitting first is also what keeps the newline out of
+  // `breakOps()`, whose `/\s/` matches it and would otherwise treat the
+  // writer's break as an ordinary opportunity -- the bug that made Enter
+  // unusable there.
+  // ONE trailing empty piece is dropped, because under `pre-wrap` a break
+  // at the very END of a block renders no line at all: measured in this
+  // repository already, `"a\n"` is one line box and `"a\n\n"` is two. The
+  // overlay is a character longer than the lines for it, which is what
+  // `want` below carries to syncEditableBreaks().
+  function hardSplit(text, flags) {
+    const segs = [];
+    let at = 0;
+    for (const piece of String(text).split('\n')) {
+      segs.push({ text: piece,
+                  flags: flags ? flags.slice(at, at + piece.length) : null });
+      at += piece.length + 1;
+    }
+    if (segs.length > 1 && segs[segs.length - 1].text === '') segs.pop();
+    return segs;
+  }
+
+  // The wanted overlay string for a block that may hold hard breaks: the
+  // canvas's own lines, plus back the trailing break it just dropped.
+  function wantText(text, lines) {
+    return lines.join('\n') + (/\n$/.test(String(text)) ? '\n' : '');
+  }
+
   /* ---------- editorial line breaking ---------- */
 
   // Greedy wrapping -- take as many words as fit -- is what strands widows.
@@ -3479,6 +3600,54 @@
     // longest), "Downtown" (57%) and "Determined" (59%) while sparing
     // "Transforming" (66%), a long word filling a fair share of the measure.
     isolatedFrac: 0.60,
+    // AND A SHORT INTERIOR LINE OF SEVERAL WORDS IS THE SAME FAULT, which
+    // this pass could not see until it was asked to. The screenshot that
+    // prompted it set "This is your headline / text. Notice / it kerns for
+    // you." -- `text. Notice` is 56% of the longest and TWO words, so
+    // `isolatedCount()` looked straight past it.
+    //
+    // 0.60 IS MEASURED, not carried over from the line above it because the
+    // number looked familiar. Over a twenty-headline corpus the short
+    // interiors that read as faults cluster at 0.47 to 0.58 -- "The recipe
+    // is" 0.47, "A new era" 0.52, "A Decision on" 0.56, "text. Notice" 0.56,
+    // "The best new" 0.58 -- and the ones that read correctly start at 0.66:
+    // "Fifteen of the most" 0.70, "It took nine years to" 0.80, "He said no.
+    // Then he said" 0.86, and every line of all six default cards (worst
+    // interiors 0.91, 0.88, 0.93, 0.97 and 0.67). An eight-point gap with
+    // nothing in it, so one threshold serves both word counts.
+    midFrac: 0.60,
+    // A step of SIZE has to earn itself, which is this repository's second
+    // governing rule: never on a rounding difference, never to fill a line,
+    // never on line count alone. A smaller size is spent only where it cures
+    // a fault the chosen size cannot cure at its own line count AND lifts
+    // the worst interior line by at least this much. The number is the
+    // Commercial Break ladder's own `CB_HEAD_EVEN_GAIN`, because "what an
+    // improvement has to be worth" should mean the same thing on both.
+    // Measured, every step the corpus takes clears it several times over:
+    // 0.56 -> 1.00, 0.52 -> 1.00, 0.58 -> 1.00, 0.47 -> 0.82.
+    stepGain: 0.08,
+    // AND A STEP TAKEN FOR AN EDITORIAL REASON IS BOUNDED, where one taken
+    // to cure a FAULT is not. The difference is what the two are worth: a
+    // short interior line is broken and is worth whatever it costs to fix,
+    // which is why that walk runs to the floor as it always has; a sentence
+    // split across a break merely reads less well than it could, so it may
+    // spend ten points and no more. Ten is the Commercial Break headline's
+    // whole ladder (88 to 78), the approved limit on what display type may
+    // lose, and the same proportion of this card's own 90.
+    //
+    // Measured, that is exactly the line between the two cases in the
+    // corpus. "This is your headline text. Notice it kerns for you." is six
+    // points from its sentence-aligned setting and takes it. "She left the
+    // show in 2019. Here is what she is doing now." is seventeen points from
+    // its own, and at 90 it is already balanced (worst interior 0.88), so it
+    // keeps the larger type and the split -- which is what "preserve the
+    // largest approved font size when the composition is already balanced"
+    // means when the two rules disagree.
+    stepSpan: 10,
+    // How hard a LEFT-aligned block is pushed toward a descending rag. The
+    // term is a tiebreaker between arrangements the rest of the key cannot
+    // separate, never a reason to re-break good copy -- see `raggedness()`.
+    ragRise: 0.5,
     // "Dramatically uneven": no line may fall below this share of the longest.
     evenFloor: 0.45,
     // Enumeration ceiling; hitting it falls back to greedy untouched.
@@ -3537,11 +3706,78 @@
     return n;
   }
 
+  // SHORT INTERIOR LINES OF SEVERAL WORDS, which `isolatedCount()` cannot
+  // see because it counts words before it measures. The two are deliberately
+  // separate rather than one widened function: `isolated` is an existing
+  // FAULT and is left exactly as it was, so every decision this engine has
+  // ever made still stands, and this is the new question asked beside it.
+  function shortMid(lines, widths) {
+    const longest = Math.max(...widths);
+    if (!longest) return 0;
+    let n = 0;
+    for (let i = 0; i < lines.length - 1; i++) {
+      const words = lines[i].trim().split(/\s+/).filter(Boolean).length;
+      if (words > 1 && widths[i] < longest * TYPESET.midFrac) n++;
+    }
+    return n;
+  }
+
+  // THE WIDENED QUESTION, and it is a different thing from `lineFault()` on
+  // purpose. `lineFault()` is the HARD FILTER inside the polish pass -- a
+  // candidate carrying one of its faults is thrown away -- so widening it
+  // would mean that copy with no cure for the new fault lost the cure it
+  // already had for an old one. This is the TRIGGER instead: whether the
+  // pass bothers to look, and whether the sweep considers a smaller size.
+  // Nothing is ever filtered on it.
+  function headFault(lines, widths) {
+    return lineFault(lines, widths) || (shortMid(lines, widths) ? 'short-mid' : null);
+  }
+
+  // PUNCTUATION IS A PREFERRED PLACE TO BREAK, which is an editorial
+  // convention and not a geometric one. No new break OPPORTUNITY is needed
+  // for it -- punctuation attaches to the word in front of it, so `breakOps`
+  // already offers the break after `text.` -- only a cost that prefers it.
+  const SENT_END = /[.!?…]["”’')\]]*$/;
+  function sentenceEnds(lines) {
+    // Interior lines that finish a sentence. A break landing here is the one
+    // a person would choose, so it is counted and MAXIMISED below.
+    let n = 0;
+    for (let i = 0; i < lines.length - 1; i++) if (SENT_END.test(lines[i].trim())) n++;
+    return n;
+  }
+  function splitSentences(lines) {
+    // Lines carrying a sentence end INSIDE them -- the screenshot's own
+    // fault, `text. Notice`, where the full stop sits mid-line and the
+    // sentence it closes runs on into the next one. Minimised.
+    let n = 0;
+    for (const l of lines) if (/[.!?…]["”’')\]]*\s+\S/.test(l.trim())) n++;
+    return n;
+  }
+
   // Summed squared shortfall from the longest line: penalises a short line
   // anywhere, not only at the end.
-  function raggedness(widths) {
+  //
+  // THE SHAPE A BLOCK SHOULD MAKE DEPENDS ON HOW IT IS SET, which this was
+  // blind to -- measured over the corpus, every centred headline and its
+  // left-aligned twin came out with identical lines. Centred type is read as
+  // a SILHOUETTE, so the symmetric shortfall above is right for it and is
+  // left exactly as it was. Left-aligned type is read as a RAG down one
+  // edge, where a line LONGER than the one above it is the thing that reads
+  // badly; so the left case adds a small penalty for each such step, which
+  // tilts the choice toward a descending rag without chasing one.
+  //
+  // It is deliberately small. The brief asks for a natural rag, not a
+  // staircase, and this file already records that minimising variance
+  // wholesale turned a clean descending rag (984/861/638) into a zigzag.
+  function raggedness(widths, left) {
     const longest = Math.max(...widths);
-    return widths.reduce((s, w) => s + ((longest - w) / BOX_W) ** 2, 0);
+    const base = widths.reduce((s, w) => s + ((longest - w) / BOX_W) ** 2, 0);
+    if (!left) return base;
+    let rise = 0;
+    for (let i = 1; i < widths.length; i++) {
+      if (widths[i] > widths[i - 1]) rise += ((widths[i] - widths[i - 1]) / BOX_W) ** 2;
+    }
+    return base + rise * TYPESET.ragRise;
   }
 
   // Every arrangement with the SAME line count whose lines all fit, pruned on
@@ -3596,7 +3832,11 @@
   function polishLines(text, lines, st, size, maxW) {
     if (!typeset || lines.length < 2) return lines;
     const widths = lines.map((t) => measureLine(t, st, size));
-    if (!lineFault(lines, widths)) return lines;          // already fine
+    // THE TRIGGER IS THE WIDENED QUESTION and the filter below is not. A
+    // short interior line of several words is reason enough to look for a
+    // better arrangement; it is never reason to throw away one that cures a
+    // widow. See `headFault()`.
+    if (!headFault(lines, widths)) return lines;          // already fine
 
     const cands = breakCandidates(text, lines.length, st, size, maxW);
     if (!cands || !cands.length) return lines;            // hit the cap, or none
@@ -3609,18 +3849,51 @@
     let pool = clean.filter((c) => evenness(c) >= TYPESET.evenFloor);
     if (!pool.length) pool = clean;
 
-    // Isolated interior lines first, then phrase grouping, then rag.
+    // THE RANKING, worst fault first. Short interior lines of any word count
+    // lead, because that is what reads as broken; then sentences left split
+    // across a break; then sentence ends GAINED, which is the only term that
+    // is maximised and so is carried negated; then the function-word ending
+    // this pass has always ranked on; and the rag last, which is where the
+    // alignment is read.
+    const left = alignLeft();
     let best = null, bestKey = null;
     for (const c of pool) {
       const phrase = c.lines.slice(0, -1).filter((l) => endsPhrase(l.trim().split(/\s+/).pop())).length;
-      const key = [isolatedCount(c.lines, c.widths), phrase, raggedness(c.widths)];
-      const better = !bestKey
-        || key[0] < bestKey[0]
-        || (key[0] === bestKey[0] && key[1] < bestKey[1])
-        || (key[0] === bestKey[0] && key[1] === bestKey[1] && key[2] < bestKey[2]);
+      const key = [
+        isolatedCount(c.lines, c.widths) + shortMid(c.lines, c.widths),
+        splitSentences(c.lines),
+        -sentenceEnds(c.lines),
+        phrase,
+        raggedness(c.widths, left),
+      ];
+      let better = !bestKey;
+      for (let i = 0; !better && i < key.length; i++) {
+        if (key[i] !== bestKey[i]) { better = key[i] < bestKey[i]; break; }
+      }
       if (better) { best = c; bestKey = key; }
     }
     return best ? best.lines : lines;
+  }
+
+  // ONE BLOCK'S LINES, for every block in this engine that may hold the
+  // writer's own breaks: each piece between them is wrapped and polished on
+  // its own, so a hard break is never moved and the copy either side of it
+  // is still set properly. Three layouts asked for this separately and two
+  // of them had written the same six lines out; this is that function, once.
+  //
+  // WITH NO BREAK IN THE TEXT `hardSplit()` returns a single piece and the
+  // result is the expression it replaced, down to the order of the calls --
+  // which is what leaves every card made before this one exactly where it
+  // was, the recorded hashes included.
+  function setLines(text, st, size, flags, box, polish) {
+    const out = [];
+    for (const sg of hardSplit(text, flags)) {
+      if (!sg.text.trim()) { out.push(''); continue; }
+      const greedy = wrap(sg.text, st, size, box, sg.flags);
+      out.push(...(polish === false ? greedy
+                                    : polishLines(sg.text, greedy, st, size, box)));
+    }
+    return out;
   }
 
   // The lockup's drawn box. layout() positions the logo from it and the
@@ -3901,12 +4174,14 @@
     const hs = headStyle();
     // The sweep wraps greedily; only the winning size is polished, so the
     // engine runs once per render rather than at all 26 candidate sizes.
-    const P = (txt, lines, st, sz) => (polish ? polishLines(txt, lines, st, sz) : lines);
-    const headLines = P(headlineText, wrap(headlineText, hs, size, BOX_W, headFlags), hs, size);
-    const dekLines = dekText.trim()
-      ? P(dekText, wrap(dekText, DEK, DEK.size, BOX_W, dekFlags), DEK, DEK.size) : [];
-    const eyeLines = eyebrowText.trim()
-      ? P(eyebrowText, wrap(eyebrowText, EYEBROW, EYEBROW.size, BOX_W, eyeFlags), EYEBROW, EYEBROW.size) : [];
+    //
+    // THE WRITER'S OWN BREAKS ARE SPLIT OFF FIRST, which `setLines()` does
+    // for every block in this engine that takes them. With none in the text
+    // it is the greedy-then-polish it always was.
+    const L = (txt, st, sz, flags) => setLines(txt, st, sz, flags, BOX_W, polish);
+    const headLines = L(headlineText, hs, size, headFlags);
+    const dekLines = dekText.trim() ? L(dekText, DEK, DEK.size, dekFlags) : [];
+    const eyeLines = eyebrowText.trim() ? L(eyebrowText, EYEBROW, EYEBROW.size, eyeFlags) : [];
 
     const { h: logoH, y0: logoTop } = logoRect();
 
@@ -3989,15 +4264,24 @@
     // ones above, not copies, so the shift that moved the baselines has
     // already moved these.
     const blocks = [
+      // `want` is the string the overlay should hold: the canvas's own lines
+      // plus back the trailing break the layout just dropped. Without it a
+      // block ending on the writer's break is a character shorter than the
+      // overlay and `syncEditableBreaks()` refuses every rewrap from then
+      // on, which drifts the caret off the glyphs -- the Commercial Break
+      // card's recorded finding, and the reason these three carry it too.
       { name: 'eyebrow', el: EDIT.eyebrow, lines: eyeLines, baselines: eyeBaselines,
         st: EYEBROW, size: EYEBROW.size, ink: 'eyebrow', visible: shown.eyebrow,
-        flags: sliceFlags(eyebrowText, eyeFlags, eyeLines) },
+        flags: sliceFlags(eyebrowText, eyeFlags, eyeLines),
+        want: wantText(eyebrowText, eyeLines) },
       { name: 'headline', el: EDIT.headline, lines: headLines, baselines: headBaselines,
         st: hs, size, ink: 'body', visible: true,
-        flags: sliceFlags(headlineText, headFlags, headLines) },
+        flags: sliceFlags(headlineText, headFlags, headLines),
+        want: wantText(headlineText, headLines) },
       { name: 'dek', el: EDIT.dek, lines: dekLines, baselines: dekBaselines,
         st: DEK, size: DEK.size, ink: 'body', visible: shown.dek,
-        flags: sliceFlags(dekText, dekFlags, dekLines) },
+        flags: sliceFlags(dekText, dekFlags, dekLines),
+        want: wantText(dekText, dekLines) },
     ];
 
     return { size, blocks, headLines, dekLines, eyeLines, headBaselines, dekBaselines, eyeBaselines,
@@ -5006,40 +5290,10 @@
   // one.
   const CB_PHRASE_FRAC = 0.18;      // a bad break costs a line 18% short
 
-  // THE WRITER'S OWN BREAKS ARE SPLIT OUT FIRST and each piece is wrapped
-  // on its own, which is `wrapBalanced()`'s shape in the Food engine's
-  // card-core.js, ported with its reasoning: a hard break is never moved,
-  // and splitting first is also what keeps the newline out of
-  // `breakOps()`, whose `/\s/` matches it and would otherwise treat the
-  // writer's break as an ordinary opportunity -- the bug that made Enter
-  // unusable there.
-  // ONE trailing empty piece is dropped, because under `pre-wrap` a break
-  // at the very END of a block renders no line at all: measured in this
-  // repository already, `"a\n"` is one line box and `"a\n\n"` is two. The
-  // overlay is a character longer than the lines for it, which is what
-  // `want` below carries to syncEditableBreaks().
-  function cbHardSplit(text, flags) {
-    const segs = [];
-    let at = 0;
-    for (const piece of String(text).split('\n')) {
-      segs.push({ text: piece,
-                  flags: flags ? flags.slice(at, at + piece.length) : null });
-      at += piece.length + 1;
-    }
-    if (segs.length > 1 && segs[segs.length - 1].text === '') segs.pop();
-    return segs;
-  }
-
-  // The wanted overlay string for a block that may hold hard breaks: the
-  // canvas's own lines, plus back the trailing break it just dropped.
-  function cbWantText(text, lines) {
-    return lines.join('\n') + (/\n$/.test(String(text)) ? '\n' : '');
-  }
-
   // Greedy wrapping across the writer's breaks -- the eyebrow and the name.
   function cbWrapHard(text, st, size, flags) {
     const out = [];
-    for (const sg of cbHardSplit(text, flags)) {
+    for (const sg of hardSplit(text, flags)) {
       if (!sg.text.trim()) { out.push(''); continue; }
       out.push(...wrap(sg.text, st, size, st.boxW, sg.flags));
     }
@@ -5049,7 +5303,7 @@
   // And balancing across them -- the headline. The arrow's shortened
   // measure belongs to the LAST line of the LAST piece and nowhere else.
   function cbBalanceHard(text, st, size, maxW, lastW, flags) {
-    const segs = cbHardSplit(text, flags);
+    const segs = hardSplit(text, flags);
     const out = [];
     segs.forEach((sg, i) => {
       const last = i === segs.length - 1;
@@ -5431,17 +5685,17 @@
       { name: 'cbEyebrow', el: EDIT.cbEyebrow,
         lines: eyeText.trim() ? eyeLines : [], baselines: eyeBaselines,
         st: eyeSt, size: eyeSt.size, ink: 'body', inkHex: cbPreset().eyebrow,
-        visible: shown.cbEyebrow, want: cbWantText(eyeText, eyeLines),
+        visible: shown.cbEyebrow, want: wantText(eyeText, eyeLines),
         flags: sliceFlags(eyeText, eyeFlags, eyeLines) },
       { name: 'cbTitle', el: EDIT.cbTitle, lines: titleText.trim() ? titleLines : [],
         baselines: titleBaselines, st: titleSt, size: titleSt.size,
         ink: 'body', inkHex: cbPreset().title, visible: true,
-        want: cbWantText(titleText, titleLines),
+        want: wantText(titleText, titleLines),
         flags: sliceFlags(titleText, titleFlags, titleLines) },
       { name: 'cbHead', el: EDIT.cbHead, lines: headText.trim() ? headLines : [],
         baselines: headBaselines, st: headSt, size: headSt.size,
         ink: 'body', inkHex: MEME_INK, visible: true,
-        want: cbWantText(headText, headLines),
+        want: wantText(headText, headLines),
         flags: sliceFlags(headText, headFlags, headLines) },
     ];
 
@@ -5566,12 +5820,12 @@
       { name: 'cbqEyebrow', el: EDIT.cbqEyebrow,
         lines: eyeText.trim() ? eyeLines : [], baselines: eyeBaselines,
         st: eyeSt, size: eyeSt.size, ink: 'body', inkHex: cbPreset().qEyebrow,
-        visible: shown.cbqEyebrow, want: cbWantText(eyeText, eyeLines),
+        visible: shown.cbqEyebrow, want: wantText(eyeText, eyeLines),
         flags: sliceFlags(eyeText, eyeFlags, eyeLines) },
       { name: 'cbqQuote', el: EDIT.cbqQuote,
         lines: quoteText.trim() ? quoteLines : [], baselines,
         st: quoteSt, size: quoteSt.size, ink: 'body', inkHex: MEME_INK,
-        visible: true, want: cbWantText(quoteText, quoteLines),
+        visible: true, want: wantText(quoteText, quoteLines),
         flags: sliceFlags(quoteText, quoteFlags, quoteLines) },
     ];
 
@@ -5614,12 +5868,7 @@
   // own, so a manual break is never moved -- `cbWrapHard()`'s shape, for its
   // reason.
   function cbqSetLines(text, st, size, flags) {
-    const out = [];
-    for (const sg of cbHardSplit(text, flags)) {
-      if (!sg.text.trim()) { out.push(''); continue; }
-      const greedy = wrap(sg.text, st, size, st.boxW, sg.flags);
-      out.push(...polishLines(sg.text, greedy, st, size, st.boxW));
-    }
+    const out = setLines(text, st, size, flags, st.boxW);
     return out.length ? out : [''];
   }
 
@@ -5872,12 +6121,12 @@
         { name: 'cbdHead', el: EDIT.cbdHead, lines: headLines, baselines,
           st: headSt, size: headSt.size, ink: 'body', inkHex: inks.cbdHead,
           visible: true, flags: sliceFlags(headText, headFlags, headLines),
-          want: cbWantText(headText, headLines) },
+          want: wantText(headText, headLines) },
         { name: 'cbdCta', el: EDIT.cbdCta, lines: ctaLines,
           baselines: ctaBases, st: ctaDraw, size: ctaDraw.size, ink: 'body',
           inkHex: inks.cbdCta, visible: true,
           flags: sliceFlags(ctaText, ctaFlags, ctaLines),
-          want: cbWantText(ctaText, ctaLines) },
+          want: wantText(ctaText, ctaLines) },
       ],
       logoTop: CB_LOGO_Y, logoH: 0,
     };
@@ -5940,12 +6189,7 @@
   // The writer's own breaks are split off FIRST and each piece set on its
   // own, so a manual break is never moved.
   function cbdSetLines(text, st, size, flags) {
-    const out = [];
-    for (const sg of cbHardSplit(text, flags)) {
-      if (!sg.text.trim()) { out.push(''); continue; }
-      const greedy = wrap(sg.text, st, size, st.boxW, sg.flags);
-      out.push(...polishLines(sg.text, greedy, st, size, st.boxW));
-    }
+    const out = setLines(text, st, size, flags, st.boxW);
     return out.length ? out : [''];
   }
 
@@ -5996,6 +6240,22 @@
       if (greedyLayout.rawTop >= limit && p.rawTop < limit) return greedyLayout;
       return p;
     };
+    // THE COMPOSITION A SIZE ACTUALLY PRODUCES, measured rather than
+    // guessed: the fault it still carries after the polish pass has had its
+    // turn, and how short its worst interior line is as a share of its
+    // longest. Both branches below read these, so there is one definition of
+    // "is this setting any good" rather than two that drift.
+    const faultAt = (l) => {
+      const w = l.headLines.map((t) => measureLine(t, hs, l.size));
+      return headFault(l.headLines, w);
+    };
+    const worstAt = (l) => {
+      const w = l.headLines.map((t) => measureLine(t, hs, l.size));
+      if (w.length < 3) return 1;
+      const longest = Math.max(...w);
+      if (!longest) return 1;
+      return Math.min(...w.slice(0, -1).map((x) => x / longest));
+    };
     if (hs.fixed) {
       const atFixed = settle(hs.fixed, layout(hs.fixed));
       // A fixed style holds its design size unless the composition at that
@@ -6004,15 +6264,29 @@
       // fault-free arrangement there at all; those step down, nothing else
       // does. Overflow is deliberately NOT a trigger: copy too long for the
       // area still warns at the design size rather than being shrunk.
-      const faultAt = (l) => {
-        const w = l.headLines.map((t) => measureLine(t, hs, l.size));
-        return lineFault(l.headLines, w);
-      };
+      //
+      // IT LOOKS TWICE, AND THE SECOND PASS IS NOT OPTIONAL. The first asks
+      // for a size with no fault at all, short interior lines included --
+      // the better answer, and the one the widened question is for. But a
+      // headline can have no such size anywhere in a fifteen-point range,
+      // and with only that pass the card fell back to the design size
+      // carrying the very widow the walk exists to cure: measured, "A
+      // Decision on the Downtown Redevelopment System" came out at 100 in
+      // four lines with "System" alone on the last, where it used to step
+      // down and set cleanly. So the second pass asks the ORIGINAL question
+      // -- cure the widow, the short last line, the stranded word -- and
+      // that is exactly the behaviour this branch has always had. Strictly
+      // better in both directions: never worse than before, often better.
       if (typeset && hs.min && faultAt(atFixed)) {
-        for (let size = hs.fixed - 1; size >= hs.min; size--) {
-          const cand = settle(size, layout(size));
-          if (!faultAt(cand) && cand.rawTop >= limit) {
-            return { ...cand, overflow: false, steppedDown: true };
+        for (const test of [faultAt, (l) => {
+          const w = l.headLines.map((t) => measureLine(t, hs, l.size));
+          return lineFault(l.headLines, w);
+        }]) {
+          for (let size = hs.fixed - 1; size >= hs.min; size--) {
+            const cand = settle(size, layout(size));
+            if (!test(cand) && cand.rawTop >= limit) {
+              return { ...cand, overflow: false, steppedDown: true };
+            }
           }
         }
       }
@@ -6021,7 +6295,57 @@
     for (let size = hs.max; size >= hs.min; size--) {
       const g = layout(size);
       if (g.headLines.length <= 3 && g.rawTop >= limit) {
-        return { ...settle(size, g), overflow: false };
+        const at = settle(size, g);
+        // A SMALLER SIZE MAY BUY A BETTER BREAK, and this is the only place
+        // that decision is made: `polishLines()` keeps the line count, so
+        // the sweep stays the one thing in this engine allowed to move the
+        // size, and no baseline or gap can be disturbed from inside the
+        // polish pass.
+        //
+        // IT IS GATED TWICE OVER, because the largest approved size is the
+        // default answer and a step has to earn itself. The copy must still
+        // carry a fault at `size` that the pass could not cure at that line
+        // count; the smaller size must carry NONE; and it must lift the
+        // worst interior line by `TYPESET.stepGain`. The first accepting
+        // size wins, so the drop is always the smallest one that works.
+        //
+        // The measured example is the one this was built for: "This is your
+        // headline text. Notice it kerns for you." sets at 90 as "This is
+        // your headline / text. Notice / it kerns for you." -- a two-word
+        // interior line at 56% with the full stop stranded inside it, and no
+        // three-line arrangement at 90 fixes it. Six points down, at 84, it
+        // is "This is your headline text. / Notice it kerns for you.": the
+        // break lands on the writer's own full stop and the worst interior
+        // goes 0.56 -> 1.00. Copy that is already balanced never reaches
+        // this loop at all, which is what leaves the default card alone.
+        if (!typeset) return { ...at, overflow: false };
+        const before = worstAt(at);
+        const broken = faultAt(at);
+        // THE SECOND REASON TO LOOK, and the one the screenshot needed. The
+        // pass can often cure a short interior line WITHIN the size it was
+        // given -- here 90 goes from "text. Notice" at 0.56 to "text. Notice
+        // it" at 0.66 -- which clears the fault above and leaves the full
+        // stop stranded in the middle of a line all the same. A sentence the
+        // copy could have broken on, and did not, is therefore a reason of
+        // its own; it is simply a cheaper one, so it is bounded.
+        const splitting = !broken && splitSentences(at.headLines) > 0;
+        if (!broken && !splitting) return { ...at, overflow: false };
+        const floor = splitting ? Math.max(hs.min, size - TYPESET.stepSpan) : hs.min;
+        for (let step = size - 1; step >= floor; step--) {
+          const sg = layout(step);
+          if (sg.headLines.length > 3 || sg.rawTop < limit) continue;
+          const cand = settle(step, sg);
+          if (faultAt(cand)) continue;
+          if (splitting) {
+            // An editorial step has to actually land the breaks on the
+            // sentences, and must never buy that with a worse rag.
+            if (splitSentences(cand.headLines)) continue;
+            if (!sentenceEnds(cand.headLines)) continue;
+            if (worstAt(cand) < before) continue;
+          } else if (worstAt(cand) - before < TYPESET.stepGain) continue;
+          return { ...cand, overflow: false, steppedDown: true };
+        }
+        return { ...at, overflow: false };
       }
     }
     const floorG = layout(hs.min);
@@ -8870,6 +9194,15 @@
         // a break already there, which is what keeps an empty line off the
         // card however hard the key is hit.
         if (!el.dataset.paras && el.dataset.breaks) {
+          // THE BREAK MAY ALREADY BE ON SCREEN. A caret against a newline
+          // the canvas wrote asks for the break that is already drawn, so
+          // that one becomes the writer's rather than a second being put
+          // beside it -- see `promoteSoftBreak()`, which is where the
+          // measured fault is recorded.
+          if (promoteSoftBreak(el)) {
+            el.dispatchEvent(new Event('input', { bubbles: true }));
+            return;
+          }
           const at = charBefore(el);
           if (at === null || at === '' || at === '\n') return;
           // ENTER ABSORBS THE SPACE IT STANDS IN FOR, which is the Food
@@ -8877,7 +9210,13 @@
           // box is sized to the line's own ADVANCE, so a trailing space
           // would draw a box wider than the ink inside it. `eatSpaceBack()`
           // is also what makes Enter and Backspace exact inverses.
+          //
+          // ON EITHER SIDE OF THE CARET, because a writer putting it at the
+          // end of a word is asking for the same break as one putting it
+          // after the space -- see `eatSpaceForward()` for what the backward
+          // half alone left behind.
           if (at === ' ') eatSpaceBack(el);
+          else if (charAfter(el) === ' ') eatSpaceForward(el);
           if (insertBreak(el)) el.dispatchEvent(new Event('input', { bubbles: true }));
           return;
         }
@@ -9636,20 +9975,29 @@
       // carry the DOM. Reading innerHTML escapes what the writer typed and
       // setting it puts the same characters back, so the round trip is the
       // text they wrote either way.
+      //
+      // THROUGH `cleanHTML()` FOR EVERY BLOCK, which hands back a plain
+      // `innerHTML` for one that does not take the writer's breaks -- so
+      // this is one rule rather than a list of which blocks are special,
+      // and the list is exactly what went stale. Measured before the
+      // change: the TODAY headline was stored straight from the overlay, so
+      // a card saved after a render carried the CANVAS's soft breaks in its
+      // copy; loading it read them back as the writer's, which is this
+      // file's recorded regression arriving through the store.
       text: {
-        eyebrow: EDIT.eyebrow.innerHTML,
-        headline: EDIT.headline.innerHTML,
-        dek: EDIT.dek.innerHTML,
-        quote: EDIT.quote.innerHTML,
-        source: EDIT.source.innerHTML,
-        caption: EDIT.caption.innerHTML,
-        textHead: EDIT.textHead.innerHTML,
-        body: EDIT.body.innerHTML,
-        meme0: EDIT.meme0.innerHTML,
-        meme1: EDIT.meme1.innerHTML,
-        meme2: EDIT.meme2.innerHTML,
-        meme3: EDIT.meme3.innerHTML,
-        memeCentre: EDIT.memeCentre.innerHTML,
+        eyebrow: cleanHTML(EDIT.eyebrow),
+        headline: cleanHTML(EDIT.headline),
+        dek: cleanHTML(EDIT.dek),
+        quote: cleanHTML(EDIT.quote),
+        source: cleanHTML(EDIT.source),
+        caption: cleanHTML(EDIT.caption),
+        textHead: cleanHTML(EDIT.textHead),
+        body: cleanHTML(EDIT.body),
+        meme0: cleanHTML(EDIT.meme0),
+        meme1: cleanHTML(EDIT.meme1),
+        meme2: cleanHTML(EDIT.meme2),
+        meme3: cleanHTML(EDIT.meme3),
+        memeCentre: cleanHTML(EDIT.memeCentre),
         cbEyebrow: cleanHTML(EDIT.cbEyebrow),
         cbTitle: cleanHTML(EDIT.cbTitle),
         cbHead: cleanHTML(EDIT.cbHead),
@@ -9696,7 +10044,12 @@
       // Written by every card this engine produces, so the one-time
       // correction above knows it has nothing to do here.
       cbBreaksFixed: true,
+      // The same marker for the three TODAY blocks, whose stored markup has
+      // always carried the canvas's own soft breaks -- see
+      // `fixLegacyHeadBreaks()` for why that matters now and did not before.
+      headBreaksFixed: true,
       ...(cbLegacyText ? { cbLegacyText } : {}),
+      ...(headLegacyText ? { headLegacyText } : {}),
       filename: filenameInput.value,
     };
   }
@@ -9733,9 +10086,46 @@
     return { ...st, text, cbBreaksFixed: true, cbLegacyText: was };
   }
 
+  // AND THE SAME CORRECTION FOR THE TODAY BLOCKS, which needs stating
+  // because the reasoning that says it is unnecessary is wrong and is easy
+  // to reach. Enter was inert on the eyebrow, the headline and the dek
+  // until they were given `data-breaks`, so it looks as though no saved card
+  // can carry a break in them -- but `syncEditableBreaks()` has always
+  // written the canvas's chosen SOFT breaks into the overlay as real
+  // newlines, and `getState()` stores the overlay's markup. Every TODAY card
+  // ever saved therefore holds yesterday's wrapping in its copy. It was
+  // harmless while `inlineParas()` collapsed it on the way back in; read
+  // through the model it would come back as the writer's own, which is this
+  // file's recorded regression arriving through the store instead of
+  // through the key.
+  //
+  // So those newlines are collapsed ONCE and the originals kept as
+  // `headLegacyText`; the words, the punctuation and the emphasis are
+  // untouched. The marker rides in the card's own state, so a corrected card
+  // is never corrected twice and a break typed from today survives. NOT
+  // gated on a style, unlike the Commercial Break correction above: these
+  // three blocks exist on every card this engine makes, merely hidden on the
+  // styles that do not draw them.
+  const HEAD_TEXT_KEYS = ['eyebrow', 'headline', 'dek'];
+  function fixLegacyHeadBreaks(st) {
+    if (!st || st.headBreaksFixed) return st;
+    const was = {};
+    let found = false;
+    HEAD_TEXT_KEYS.forEach((k) => {
+      const v = (st.text && st.text[k]) || '';
+      if (/\n/.test(v)) { was[k] = v; found = true; }
+    });
+    if (!found) return { ...st, headBreaksFixed: true };
+    const text = { ...st.text };
+    HEAD_TEXT_KEYS.forEach((k) => {
+      if (was[k] !== undefined) text[k] = was[k].replace(/\n/g, ' ');
+    });
+    return { ...st, text, headBreaksFixed: true, headLegacyText: was };
+  }
+
   function setState(raw) {
     if (!raw) return;
-    const st = cbFixLegacyBreaks(raw);
+    const st = fixLegacyHeadBreaks(cbFixLegacyBreaks(raw));
     cardStyle = CARD_STYLES.indexOf(st.cardStyle) > 0 ? st.cardStyle : 'headline';
     EDIT.eyebrow.innerHTML = st.text.eyebrow || '';
     EDIT.headline.innerHTML = st.text.headline || '';
@@ -9771,10 +10161,17 @@
       ? st.cbColour : CB_PRESETS[0].key;
     // Carried so a corrected card can still be recovered from its record.
     cbLegacyText = st.cbLegacyText || null;
+    headLegacyText = st.headLegacyText || null;
     // Whatever was stored, only emphasis and paragraphs come back out of it.
     Object.values(EDIT).forEach((el) => { if (el) sanitiseRich(el); });
-    [EDIT.cbEyebrow, EDIT.cbTitle, EDIT.cbHead,
-     EDIT.cbqEyebrow, EDIT.cbqQuote].forEach(reseedBreaks);
+    // EVERY BLOCK THAT TAKES THE WRITER'S BREAKS, read off the markup rather
+    // than listed here. A hand-written list is exactly what goes stale when
+    // a block is added, and this one already had: the Discussion card's two
+    // blocks carry `data-breaks` and were never on it, so their models kept
+    // the PREVIOUS card's text across a switch. `reseedBreaks()` ignores an
+    // element without the attribute, so the filter is belt and braces.
+    Object.values(EDIT).filter((el) => el && el.dataset && el.dataset.breaks)
+      .forEach(reseedBreaks);
     headPristine = !!st.headPristine;
     headKey = st.headKey in HEAD_STYLES ? st.headKey : 'sans';
     textRefused = false;
@@ -9975,6 +10372,10 @@
     listGeom: { LIST_GUTTER, MARK_INSET, BULLET_D, MARK_RISE, MARK_GAP,
                 BOX_SIDE, BOX_STROKE, TICK_STROKE, LIST_STYLES },
     polishLines, blockText, lineFault, isolatedCount, raggedness, endsPhrase, TYPESET,
+    // The phrase-aware terms, so the suite can check the REASONING behind a
+    // setting and not only the lines that came out of it -- the shape
+    // `cbLadder()` already takes on the Commercial Break card.
+    headFault, shortMid, sentenceEnds, splitSentences,
     geom: { W, H, BOX_W, BOX_LEFT, QUOTE_BOX_W, SAFE_TOP, TOP_LIMIT, CENTRE_X,
             GAP_QUOTE_SOURCE, GAP_SOURCE_CAPTION, GAP_QUOTE_LOGO,
             TEXT_TOP, GAP_HEAD_BODY, PARA_EXTRA, TEXT_LOGO_CLEAR, CARD_BG,

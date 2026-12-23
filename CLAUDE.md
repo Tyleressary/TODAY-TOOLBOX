@@ -626,6 +626,166 @@ deliberately.
   Typeset checkbox could only ever turn a good break into a widow. `typeset`
   stays `true`, `window.__card.setTypeset()` stays for the suite, and every
   reference to `typesetToggle` guards on the element being absent.
+
+### The headline's phrase-aware typography
+
+- THE DIVISION OF LABOUR IS THE WHOLE OF WHY THIS IS SAFE, and it is one
+  line: **`polishLines()` STAYS LINE-COUNT PRESERVING, and the SWEEP is the
+  only thing allowed to move the size.** Polish ranks arrangements WITHIN a
+  size; `chooseLayout()` compares whole compositions ACROSS sizes. Nothing
+  added below can disturb a baseline or a gap from inside the polish pass,
+  which is what `breakCandidates()`'s own note protects.
+  AND THE PASS IS STILL GATED. Copy whose greedy setting has no fault is
+  returned untouched at the size the sweep already picked, which is what
+  leaves every card made before this one exactly where it was.
+- A SHORT INTERIOR LINE OF SEVERAL WORDS IS A FAULT, and until this was
+  asked for the engine could not see one: `isolatedCount()` counts WORDS
+  before it measures, so a two-word line at 56% of the longest was invisible.
+  The screenshot that prompted the work is exactly that -- `This is your
+  headline / text. Notice / it kerns for you.`
+  `shortMid()` is the question asked beside it, and the two are deliberately
+  separate functions rather than one widened one: `isolated` is an existing
+  fault and is left as it was, so every decision this engine has ever made
+  still stands.
+  **`TYPESET.midFrac` IS 0.60 AND IS MEASURED**, not carried over from
+  `isolatedFrac` because the number looked familiar. Over a twenty-headline
+  corpus the short interiors that read as faults cluster at **0.47 to 0.58**
+  -- `The recipe is` 0.47, `A new era` 0.52, `A Decision on` 0.56,
+  `text. Notice` 0.56, `The best new` 0.58 -- and the ones that read
+  correctly start at **0.66**: `Fifteen of the most` 0.70, `It took nine
+  years to` 0.80, `He said no. Then he said` 0.86. An eight-point gap with
+  nothing in it, so one threshold serves both word counts.
+- `headFault()` IS THE TRIGGER AND NEVER THE FILTER, which is the part that
+  would be easy to get wrong. `lineFault()` is the HARD FILTER inside
+  `polishLines()` -- a candidate carrying one of its faults is thrown away --
+  so widening IT would mean copy with no cure for the new fault losing the
+  cure it already had for an old one. `headFault()` is read in two places
+  only: whether the pass bothers to look, and whether the sweep considers a
+  smaller size. Nothing is ever filtered on it.
+- PUNCTUATION IS A PREFERRED PLACE TO BREAK, and NO NEW BREAK OPPORTUNITY
+  WAS NEEDED for it: punctuation attaches to the word in front of it, so
+  `breakOps()` already offered the break after `text.` -- only a cost that
+  prefers it was missing. `sentenceEnds()` counts interior lines that finish
+  a sentence and is MAXIMISED; `splitSentences()` counts lines carrying a
+  sentence end inside them and is minimised. Both are ranking terms, so no
+  copy that is currently left alone starts being rewrapped.
+- THE RANK KEY, worst fault first: short interior lines of any word count,
+  then sentences left split, then sentence ends gained (the one term carried
+  negated), then the function-word ending this pass has always ranked on,
+  then the rag. Geometry is last, which is this repository's standing rule --
+  where geometry and an editorial preference disagree, geometry wins.
+- THE SHAPE A BLOCK SHOULD MAKE DEPENDS ON HOW IT IS SET, and `raggedness()`
+  was blind to it -- measured over the corpus, every centred headline and its
+  left-aligned twin came out with identical lines. Centred type reads as a
+  SILHOUETTE, so the symmetric squared shortfall is right for it and is
+  unchanged; left-aligned type reads as a RAG down one edge, where a line
+  LONGER than the one above it is what reads badly, so the left case adds a
+  small penalty per rising step (`TYPESET.ragRise` 0.5). It is read from the
+  same `alignLeft()` every other reader uses -- guard the reader, never fork
+  the file.
+  IT IS A TIEBREAKER AND MEASURABLY SO: over a 717-arrangement random search
+  it changes **6** decisions, 0.8%, and over the real twenty-headline corpus
+  it changes NOTHING. That is recorded rather than hidden, because a term
+  that never fires would have no business shipping and this one does fire:
+  the worked example in `tests/card-typeset.js` turns an ascending
+  478/656/794 into a descending 812/611/505.
+- A SMALLER SIZE MAY BUY A BETTER BREAK, which the headline card's sweep
+  could not do: it took the largest size reaching three lines and stopped
+  looking. There are TWO TRIGGERS and they are deliberately unequal, because
+  what they are worth is not the same.
+  A **FAULT** may walk to the floor, which is the shape the serif branch
+  already had: a short interior line is broken and is worth whatever it costs
+  to fix. The candidate must carry no fault at all and must lift the worst
+  interior line by `TYPESET.stepGain` **0.08** -- the Commercial Break
+  ladder's own `CB_HEAD_EVEN_GAIN`, so "what an improvement has to be worth"
+  means the same thing on both cards. Measured, every step the corpus takes
+  clears it several times over: 0.56 -> 1.00, 0.52 -> 1.00, 0.58 -> 1.00,
+  0.47 -> 0.82.
+  A **SPLIT SENTENCE** may spend `TYPESET.stepSpan` **10** points and no
+  more -- the Commercial Break headline's whole ladder (88 to 78), the
+  approved limit on what display type may lose, and the same proportion of
+  this card's own 90. It must land the breaks on the sentences
+  (`splitSentences` 0, `sentenceEnds` at least 1) and must never buy that
+  with a worse rag.
+  THAT BOUND IS WHERE THE TWO CASES DIVIDE, measured: `This is your headline
+  text. Notice it kerns for you.` is SIX points from its sentence-aligned
+  setting and takes it, coming out as `This is your headline text. / Notice
+  it kerns for you.` at 84; `She left the show in 2019. Here is what she is
+  doing now.` is SEVENTEEN points from its own and is already balanced at 90
+  (worst interior 0.88), so it keeps the larger type and the split. That is
+  "preserve the largest approved font size when the composition is already
+  balanced" deciding it when the two rules disagree.
+  The first accepting size wins, so the drop is always the smallest one that
+  works. Cost measured at **8.7ms** worst against the ~37ms keystroke budget,
+  so no further bound was needed; the heaviest case is the one that searches
+  the whole span and declines.
+- WHAT IT COST, over the corpus: SIX of twenty headlines moved and fourteen
+  did not, including the already sentence-aligned question, the good
+  descending rag and the template's own copy. All six default compositions
+  sit at worst interiors of **0.91 / 0.88 / 0.93 / 0.97 / 0.67** -- every one
+  above `midFrac`, which is what says the widened trigger cannot reach a
+  recorded card and why `a14fcf56d18e9ea3`, `dadee5dc637029f2` and the six
+  default exports are byte-identical across all of it.
+- THE EYEBROW, THE HEADLINE AND THE DEK TAKE THE WRITER'S OWN BREAKS now,
+  through `data-breaks` and the clean-text model the Commercial Break card
+  already had. `setLines()` is the one function that splits a block on its
+  hard breaks and wraps and polishes each piece on its own; `hardSplit()` and
+  `wantText()` were the CB card's `cbHardSplit`/`cbWantText` and were renamed
+  and moved beside `wrap()` when they came to serve both families. With no
+  break in the text every one of those evaluates to the expression it
+  replaced.
+- THE BREAK THE WRITER ASKS FOR MAY ALREADY BE DRAWN, and this is the fault
+  the Enter key had on EVERY block that holds the writer's breaks -- the
+  Commercial Break card's included. A caret at the end of a wrapped line, or
+  at the start of the one under it, sits against a newline the CANVAS wrote,
+  which is identical on screen to one the writer typed. Measured: with the
+  caret at the end of `know`, the model came out `...know \nabout...` -- a
+  stranded space in front of the break, because the splice maps that position
+  back to where the space still lives in `clean`; and with the caret at the
+  start of the next line the key was silently refused by the `'\n'` guard, so
+  the writer could not make that break survive a reflow at all.
+  `promoteSoftBreak()` turns the soft break into the writer's own instead:
+  ONE character in `clean` changes from a space to a newline, nothing is
+  added or removed, so `clean` and `display` stay the same length and every
+  caret offset stays one to one.
+- AND ENTER ABSORBS ITS SPACE ON EITHER SIDE OF THE CARET. The backward half
+  was the Food card's rule and was all that existed; measured, a writer
+  putting the caret at the end of a word got `Everything we` over ` know
+  about…`, with the space stranded at the START of the second line, where it
+  shifts a centred line by half a space and widens a Commercial Break box
+  past its own ink. `charAfter()` and `eatSpaceForward()` are the mirror of
+  `charBefore()` and `eatSpaceBack()`.
+- A SAVED TODAY CARD ALREADY CARRIED THE CANVAS'S BREAKS, and the reasoning
+  that says it could not is wrong and is easy to reach -- it is written down
+  here so nobody reaches it twice. Enter was inert on these three blocks
+  before `data-breaks`, so it LOOKS as though no record can hold a newline in
+  them. But `syncEditableBreaks()` has always written the canvas's chosen
+  SOFT breaks into the overlay as real newlines, and `getState()` stored the
+  overlay's markup -- so every TODAY card ever saved holds yesterday's
+  wrapping in its copy. It was harmless while `inlineParas()` collapsed it on
+  the way back in; read through the model it comes back as the writer's own,
+  which is this file's recorded regression arriving through the STORE instead
+  of through the key.
+  `fixLegacyHeadBreaks()` collapses those newlines ONCE, keeps the originals
+  as `headLegacyText` and writes a `headBreaksFixed` marker so a corrected
+  card is never corrected twice and a break typed from today survives. NOT
+  gated on a style, unlike `cbFixLegacyBreaks()`: these three blocks exist on
+  every card this engine makes, merely hidden on the styles that do not draw
+  them.
+- TWO HAND-WRITTEN LISTS WENT STALE and are derived now, which is the mistake
+  this repository has already made twice. `setState()` listed the blocks to
+  reseed and had never included the Discussion card's two, so their models
+  kept the PREVIOUS card's text across a switch; it reads `data-breaks` off
+  the markup instead. And `getState()` stored `innerHTML` for the TODAY
+  blocks while calling `cleanHTML()` only for the Commercial Break ones --
+  which is what let the canvas's breaks reach the store. Every block goes
+  through `cleanHTML()` now, and it hands back a plain `innerHTML` for one
+  that takes no breaks, so it is one rule rather than a list.
+- WIDOWS IN A LIST AND IN A CAPTION ARE STILL NOT CHASED, and this changes
+  nothing about that: `polishLines()` runs on the HEADLINE only. The body,
+  the meme captions and the Commercial Break blocks that wrap themselves are
+  untouched, for the reason recorded under each -- their breaks must be the
+  greedy ones CSS makes or the caret leaves the glyphs.
 - There is no floor of one card. Deleting the last one empties the carousel
   and loads `emptyDoc()` — `blank()` with the text fields cleared — with
   `current` at `-1`. Every path that touches `cards[current]` has to survive
