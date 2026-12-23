@@ -450,6 +450,50 @@ const ok = (c, m) => { console.log((c ? '  PASS  ' : '  FAIL  ') + m); if (!c) f
        `${w}px: the card's top-left corner is the card, not a control (${m.hits}), canvas ${m.canvasW}px wide`);
   }
 
+  /* ---- HIGHLIGHT NEVER PAINTS OUTSIDE THE COMMERCIAL BREAK FAMILY ---- */
+
+  // `RICH_TAG` keeps <mark> on EVERY block in the engine, and `readNode()`
+  // turns it into EM_MARK flags wherever it finds it -- so a paste carrying
+  // one into a TODAY headline sets those flags today. What keeps the yellow
+  // off THIS card is the drawing pass's CALL SITE, `if (isCbCard())`:
+  // confirmed by removing the pass's own per-block gate and watching this
+  // still pass, where the Quote card's white eyebrow then painted a band.
+  // Both halves are asserted here: the flags DO arrive, and not one yellow
+  // pixel does.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.waitForTimeout(300);
+  const stray = await page.evaluate(async () => {
+    const el = document.getElementById('edHeadline');
+    el.innerHTML = 'A headline with <mark>marked words</mark> in it';
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    await new Promise((r) => setTimeout(r, 400));
+    const b = window.__card.layout().blocks.find((x) => x.name === 'headline');
+    const flagged = !!b.flags && b.flags.some((row) => Array.from(row || [])
+      .some((v) => v & 4));
+    const d = document.getElementById('canvas').getContext('2d')
+      .getImageData(0, 0, 1200, 1500).data;
+    let yellow = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      if (Math.abs(d[i] - 255) <= 6 && Math.abs(d[i + 1] - 228) <= 6
+          && Math.abs(d[i + 2] - 119) <= 6) yellow++;
+    }
+    return { flagged, yellow };
+  });
+  ok(stray.flagged && stray.yellow === 0,
+     `a <mark> on a TODAY card sets the flags and paints nothing ->`
+     + ` flags ${stray.flagged}, ${stray.yellow} yellow pixels`);
+  const strayBtn = await page.evaluate(async () => {
+    const el = document.getElementById('edHeadline');
+    el.focus();
+    const sel = getSelection(); const r = document.createRange();
+    r.selectNodeContents(el); sel.removeAllRanges(); sel.addRange(r);
+    await new Promise((x) => setTimeout(x, 160));
+    const b = document.getElementById('markBtn');
+    return { off: b.disabled, why: b.title };
+  });
+  ok(strayBtn.off && /Commercial Break/.test(strayBtn.why),
+     `and the button is off, saying which gate failed -> \u201c${strayBtn.why}\u201d`);
+
   ok(!errs.length, 'no js errors' + (errs.length ? ': ' + errs.join('; ') : ''));
   console.log(fails ? `FAILURES: ${fails}` : 'all checks passed');
   await br.close();

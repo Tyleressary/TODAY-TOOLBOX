@@ -529,6 +529,53 @@ const REF = {
   await page.waitForTimeout(300);
   ok(/<mark>/.test(kept), 'and a highlight survives save and reopen');
 
+  // ON THE CHARCOAL COPY AND NOWHERE ELSE, which NARROWS this card: the gate
+  // was `isCbQuote()` for the whole of it, so the eyebrow could be
+  // highlighted too -- white type on yellow, which measures 1.26:1. The
+  // eligible block is DERIVED from `inkHex`, the colour the canvas actually
+  // fills it with, so this card's own answer comes out of its own layout and
+  // the three presets need no list.
+  await setQuote(PLAIN);
+  const markOn = async (id) => {
+    await page.evaluate((x) => {
+      const el = document.getElementById(x);
+      el.focus();
+      const sel = getSelection(); const r = document.createRange();
+      r.selectNodeContents(el); sel.removeAllRanges(); sel.addRange(r);
+    }, id);
+    await page.waitForTimeout(140);
+    return page.$eval('#markBtn', (b) => ({ off: b.disabled, why: b.title }));
+  };
+  const onQuote = await markOn('edCbqQuote');
+  const onEyebrow = await markOn('edCbqEyebrow');
+  ok(!onQuote.off && onEyebrow.off,
+     'the quote can be highlighted and the eyebrow can no longer be'
+     + ` -> quote ${!onQuote.off}, eyebrow ${!onEyebrow.off}`);
+  ok(/charcoal/.test(onEyebrow.why),
+     `and the button says why -> \u201c${onEyebrow.why}\u201d`);
+
+  // NOTHING IS LOST FROM A CARD THAT ALREADY CARRIES ONE -- RICH_TAG keeps
+  // <mark> on every block regardless, so the markup survives; it simply is
+  // not painted where the yellow would be illegible. The DRAWING PASS reads
+  // the same predicate the button does, which is what makes that true.
+  await page.evaluate(() => {
+    const st = window.__card.getState();
+    st.text.cbqEyebrow = 'The <mark>answer</mark>';
+    window.__card.setState(st);
+  });
+  await page.waitForTimeout(340);
+  const eyeKept = await page.evaluate(() => window.__card.getState().text.cbqEyebrow);
+  const eyeBands = (await bands(YELLOW)).filter((r) => r.y1 < 860);
+  ok(/<mark>/.test(eyeKept) && eyeBands.length === 0,
+     `an eyebrow's own <mark> is kept and never painted -> markup ${/<mark>/.test(eyeKept)},`
+     + ` ${eyeBands.length} bands above the quote box`);
+  await page.evaluate(() => {
+    const st = window.__card.getState();
+    st.text.cbqEyebrow = 'The answer';
+    window.__card.setState(st);
+  });
+  await page.waitForTimeout(320);
+
   /* ---------------- THE BORDERED IMAGE ---------------- */
 
   await setQuote(PLAIN);

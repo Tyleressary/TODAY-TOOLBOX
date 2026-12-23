@@ -6376,6 +6376,12 @@
   // so two highlighted lines overlap and interleaving the passes would paint
   // the second band over the first line's descenders.
   //
+  // ONE PASS FOR ALL THREE COMMERCIAL BREAK CARD TYPES. The numbers below
+  // are the QUOTE card's reference, which is where they were measured and
+  // where the device comes from; they are em factors off the block's own
+  // size, so the Title card's headline and the Discussion card's two blocks
+  // take the same proportions at their own sizes with nothing re-solved.
+  //
   // MEASURED OFF THE REFERENCE, and solved against its own baselines rather
   // than against its ink. Its five quote lines ink at y 904..971, 980..1034,
   // 1055..1111, 1135..1201 and 1209..1265, which at the face's 0.744 ascent
@@ -6397,9 +6403,18 @@
   const CBQ_MARK_PAD = 0.165;       // of the size, above the ascent and below
                                     // the baseline
   const CBQ_MARK_PAD_X = 0.105;     // of the size, each side of the advance
-  function drawQuoteMarks(l) {
+  function drawCbHighlights(l) {
     for (const b of l.blocks) {
       if (!b.flags || !b.lines.length) continue;
+      // THE PASS IS GATED PER BLOCK, with the same predicate the button is,
+      // and that is not belt and braces: RICH_TAG keeps <mark> on EVERY
+      // block in the engine, so a paste carrying one into a TODAY headline
+      // already sets EM_MARK flags today -- they go unpainted only because
+      // this pass was never called there. Gating the pass is what keeps that
+      // true now that it runs for the whole Commercial Break family, and it
+      // is what stops a paste into the Title card's yellow title painting
+      // yellow on yellow.
+      if (!highlightable(b)) continue;
       const band = faceBand(b.st, b.size);
       const padY = b.size * CBQ_MARK_PAD;
       const padX = b.size * CBQ_MARK_PAD_X;
@@ -6596,13 +6611,23 @@
     // the picture and the ground first, then the frame, then the boxes, so a
     // frame can never be painted over the quote.
     if (isCbQuote()) {
-      drawQuotePlate(l); drawQuoteInset(l); drawQuoteBoxes(l); drawQuoteMarks(l);
+      drawQuotePlate(l); drawQuoteInset(l); drawQuoteBoxes(l);
     }
     // The Discussion card is ONE pass: ground, the two offset rectangles,
     // the two white boxes. It carries no photograph at all, so there is
-    // nothing to paint between them. The highlight follows, as it does on
-    // the Quote card, because a band is taller than the pitch.
-    if (isCbDiscussion()) { drawDiscussionPlate(l); drawQuoteMarks(l); }
+    // nothing to paint between them.
+    if (isCbDiscussion()) drawDiscussionPlate(l);
+    // THE HIGHLIGHT IS ONE PASS FOR THE WHOLE FAMILY, after every plate and
+    // before any type. It was called twice, inside the Quote card's branch
+    // and the Discussion card's, and the Title card -- which has a charcoal
+    // headline of its own -- got none. Here it serves all three, and the
+    // position is the one those two calls already had: nothing is drawn
+    // between them and the note below, so the two cards are unmoved to the
+    // byte. It has to precede the type for the reason the meme strips do:
+    // a band is taller than the pitch, so two highlighted lines overlap and
+    // interleaving the passes would paint the second band over the first
+    // line's descenders.
+    if (isCbCard()) drawCbHighlights(l);
     // READ THE BACKDROP AFTER EVERYTHING UNDER THE TYPE AND BEFORE THE TYPE,
     // which is one line further down than it used to sit and is a fix. The
     // headline card paints its photograph and scrim before this point, so
@@ -9335,17 +9360,49 @@
   // The style of the block the buttons are aimed at, read off the layout
   // rather than kept in a second table: the layout already knows which block
   // each editable is and in what face it is drawn.
-  function emphasisStyle() {
+  function emphasisBlock() {
     const el = emphasisTarget();
     if (!el || !lastLayout) return null;
-    const b = lastLayout.blocks.find((x) => x.el === el);
+    return lastLayout.blocks.find((x) => x.el === el) || null;
+  }
+  function emphasisStyle() {
+    const b = emphasisBlock();
     return b ? b.st : null;
   }
 
+  // WHETHER A BLOCK MAY BE HIGHLIGHTED, and the ONE place the question is
+  // answered -- read by the button's state, by the action behind it and by
+  // the drawing pass, which is the whole point. It shipped as two gates
+  // written separately, `isCbQuote() || isCbDiscussion()` on the button and
+  // `isCbQuote()` in the action, and they disagreed: on a Discussion card the
+  // button enabled itself and clicking it did nothing at all. The suite
+  // missed it because it set <mark> markup directly rather than clicking.
+  //
+  // IT IS A COMMERCIAL BREAK FEATURE, where the yellow is part of the design,
+  // and within that family it is offered on CHARCOAL COPY ONLY -- which is
+  // the whole answer to contrast rather than a mechanism for it: a highlight
+  // can then only ever sit behind charcoal type, so nothing flips an ink and
+  // no run is ever drawn white on yellow (measured 1.26:1) or yellow on
+  // yellow (the Title card's own title, on the Blue preset).
+  //
+  // DERIVED FROM `inkHex`, the colour the canvas ACTUALLY fills the block
+  // with, rather than from a list of block names: every Commercial Break
+  // block has carried one since the Title card shipped, so a preset or a
+  // block added later is answered with nothing to keep in step. It comes to
+  // the Title card's headline, the Quote card's quote and both of the
+  // Discussion card's blocks -- which are exactly the four editables the
+  // markup already gives `.on-light`, and that agreement is the confirmation
+  // that this is the card's own distinction and not a new one.
+  function highlightable(b) {
+    return !!b && isCbCard() && b.inkHex === MEME_INK;
+  }
+
   function emphasisAllowed() {
-    const st = emphasisStyle();
-    if (!st) return { bold: false, italic: false, idle: true };
-    return { bold: canBold(st), italic: canItalic(st), idle: false };
+    const b = emphasisBlock();
+    const st = b ? b.st : null;
+    if (!st) return { bold: false, italic: false, mark: false, idle: true };
+    return { bold: canBold(st), italic: canItalic(st),
+             mark: highlightable(b), idle: false };
   }
 
   // The buttons offer what the block under the caret can actually be set in,
@@ -9371,30 +9428,50 @@
     set(italicBtn, state('italic'), allow.italic,
         ['Italicize the selection', allow.idle ? 'Click into the card first'
           : 'This typeface has no italic']);
-    // HIGHLIGHT belongs to the Commercial Break quote card alone, which is
-    // where the yellow is part of the design. It needs no face behind it,
-    // so the only thing that can disable it is having no block to act on.
-    // The Discussion card takes it too, by request: a yellow highlight on an
-    // engagement prompt is the same device it is on a quote.
-    const marks = isCbQuote() || isCbDiscussion();
-    set(markBtn, markedSelection(), marks && !allow.idle,
-        ['Highlight the selection', marks ? 'Click into the card first'
-          : 'Highlighting is a Quote and Discussion card feature']);
+    // HIGHLIGHT needs no face behind it -- it paints a rectangle rather than
+    // changing the type -- so what gates it is highlightable(), and the
+    // DISABLED title says which of its two halves failed rather than giving
+    // one reason for both. A writer on a Title card's yellow title and a
+    // writer on a TODAY headline are being told different things.
+    set(markBtn, markedSelection(), allow.mark,
+        ['Highlight the selection',
+         allow.idle ? 'Click into the card first'
+           : !isCbCard() ? 'Highlighting is a Commercial Break feature'
+           : 'Only this card\u2019s charcoal copy can be highlighted']);
   }
 
   // Whether the selection is already highlighted. `queryCommandState` has
-  // no entry for <mark>, so this walks the selection's own ancestors --
-  // which is also what makes the button able to TOGGLE a highlight off.
+  // no entry for <mark>, so the markup is read directly -- which is also what
+  // makes the button able to TOGGLE a highlight off.
+  //
+  // TWO QUESTIONS, BOTH OF THEM NECESSARY. A caret or a drag INSIDE a
+  // highlighted run answers the first: the ancestor walk. A selection that
+  // CONTAINS one answers only the second, and that case is not exotic --
+  // select-all is where a range's startContainer is the editable itself
+  // rather than a text node under the mark, so the walk sees nothing. With
+  // only the walk, select-all over already-highlighted copy read as unmarked
+  // and the click wrapped a SECOND <mark> around the first: nested marks, and
+  // a highlight that could not be taken off the way it was put on.
+  //
+  // Touching any mark therefore means the click CLEARS, which is what
+  // toggleMark()'s own off-branch already does -- it unwraps every mark the
+  // selection touches -- so the predicate and the action agree, the toggle is
+  // two-state, and nothing can nest.
   function markedSelection() {
     const sel = window.getSelection();
     if (!sel || !sel.rangeCount) return false;
-    let n = sel.getRangeAt(0).startContainer;
+    const range = sel.getRangeAt(0);
+    let n = range.startContainer;
     while (n && n !== document.body) {
       if (n.nodeType === Node.ELEMENT_NODE
           && MARK_TAG.test(n.tagName.toLowerCase())) return true;
       n = n.parentNode;
     }
-    return false;
+    if (range.collapsed) return false;
+    const root = range.commonAncestorContainer;
+    const host = root.nodeType === Node.ELEMENT_NODE ? root : root.parentNode;
+    if (!host || !host.querySelectorAll) return false;
+    return [...host.querySelectorAll('mark')].some((m) => range.intersectsNode(m));
   }
 
   // Wrapping a selection in <mark>, and unwrapping it again. execCommand
@@ -9439,7 +9516,9 @@
     if (document.activeElement !== el) el.focus();
     const allow = emphasisAllowed();
     if (kind === 'mark') {
-      if (!isCbQuote()) { syncEmphasisRow(); return; }
+      // The SAME predicate the button's own state reads. Asking the question
+      // a second way here is what shipped a live button that did nothing.
+      if (!allow.mark) { syncEmphasisRow(); return; }
       toggleMark(el);
       sanitiseRich(el);
       render();

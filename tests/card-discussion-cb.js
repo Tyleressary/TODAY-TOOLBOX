@@ -375,7 +375,7 @@ const REF = {
   await setHead('A prompt with <mark>two highlighted words</mark> and <b>bold</b> in it.');
   const em = await layout();
   ok(em.blocks[0].lines.join(' ').includes('highlighted'),
-     'bold, italic and highlight are the shared pair plus the Quote card\u2019s mark');
+     'bold, italic and highlight are the shared pair plus the family\u2019s mark');
   const plainW = await page.evaluate(() => {
     const l = window.__card.layout();
     return l.blocks[0].lines.length;
@@ -383,6 +383,62 @@ const REF = {
   await setHead('A prompt with two highlighted words and bold in it.');
   ok((await layout()).blocks[0].lines.length === plainW,
      'and a highlight moves no glyph');
+
+  // THROUGH THE BUTTON, not by writing the markup -- which is the route the
+  // checks above take, and exactly why a live button that did nothing shipped
+  // on this card: syncEmphasisRow() allowed it while emphasise() still tested
+  // `isCbQuote()`, so it enabled itself and the click was swallowed. Two
+  // gates, written separately, disagreeing. One predicate answers both now,
+  // and this is the assertion that would have caught it.
+  const clickMark = async (id) => {
+    await page.evaluate((x) => {
+      const el = document.getElementById(x);
+      el.focus();
+      const sel = getSelection(); const r = document.createRange();
+      r.selectNodeContents(el); sel.removeAllRanges(); sel.addRange(r);
+    }, id);
+    await page.waitForTimeout(140);
+    const before = await page.$eval('#markBtn', (b) => b.disabled);
+    await page.click('#markBtn');
+    await page.waitForTimeout(340);
+    const html = await page.$eval(`#${id}`, (e) => e.innerHTML);
+    return { enabled: !before, marked: /<mark>/.test(html) };
+  };
+  // Counted INSIDE the white box: on the Yellow preset the card's own ground
+  // IS this yellow, so a whole-canvas scan says nothing.
+  const yellowInBox = () => page.evaluate(() => {
+    const r = window.__card.layout().boxRect;
+    const d = document.getElementById('canvas').getContext('2d')
+      .getImageData(r.x, r.y, r.w, r.h).data;
+    let n = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      if (Math.abs(d[i] - 255) <= 4 && Math.abs(d[i + 1] - 228) <= 4
+          && Math.abs(d[i + 2] - 119) <= 4) n++;
+    }
+    return n;
+  });
+  await setHead('A prompt a writer would highlight part of.');
+  await page.waitForTimeout(200);
+  const unlit = await yellowInBox();
+  const headClick = await clickMark('edCbdHead');
+  const litHead = await yellowInBox();
+  ok(headClick.enabled && headClick.marked && litHead > unlit + 2000,
+     'clicking the real button highlights the main text'
+     + ` -> enabled ${headClick.enabled}, <mark> written ${headClick.marked},`
+     + ` ${unlit} to ${litHead} yellow pixels in the box`);
+  // And OFF again: the selection is put back after wrapping, so a second
+  // click acts on the same words rather than on nothing.
+  const unmark = await clickMark('edCbdHead');
+  ok(!unmark.marked && (await yellowInBox()) === unlit,
+     `and a second click takes it off again -> back to ${await yellowInBox()}`);
+
+  const ctaClick = await clickMark('edCbdCta');
+  ok(ctaClick.enabled && ctaClick.marked,
+     `the call to action takes one too -> ${ctaClick.marked}`);
+  await clickMark('edCbdCta');
+
+  await setHead(DEFAULT);
+  await page.waitForTimeout(200);
 
   await setHead(DEFAULT);
   // The caret, on every line of both blocks: the overlay follows the boxes,

@@ -3119,6 +3119,60 @@ deliberately.
   would: `<mark>` carries a yellow background and black type in every
   browser's own sheet, so `.edit-text mark` turns both off. Bold and italic
   need no such rule -- they inherit the transparent colour.
+- IT BELONGS TO ALL THREE COMMERCIAL BREAK CARD TYPES, and within each to the
+  CHARCOAL COPY ONLY. It was built here and the drawing pass was called
+  inside this card's own branch of `render()`, so the Title card -- which has
+  a charcoal headline on a white box of its own -- never got one. There is
+  ONE call now, `drawCbHighlights(l)`, placed after every plate and before
+  any type, which is the position the two existing calls already had:
+  nothing is drawn between them and `syncInkNote(l)`, so moving it left the
+  Quote and Discussion cards unmoved to the byte.
+  CHARCOAL ONLY IS THE WHOLE ANSWER TO CONTRAST, rather than a mechanism for
+  it. A highlight can then only ever sit behind charcoal type, so no ink is
+  flipped under the writer and no run is drawn white on yellow (measured
+  1.26:1, which is this card's own eyebrow) or yellow on yellow (the Title
+  card's title, on the Blue preset). `highlightable(b)` is
+  `isCbCard() && b.inkHex === MEME_INK` -- DERIVED from the colour the canvas
+  actually fills the block with, never a list of names, so a preset or a
+  block added later is answered with nothing to keep in step. It comes to
+  `cbHead`, `cbqQuote`, `cbdHead` and `cbdCta`, which are exactly the four
+  editables the markup already gives `.on-light`; that agreement is the
+  confirmation that this is the card's own distinction and not a new one.
+  It NARROWS this card, which is recorded rather than quietly done: the gate
+  was `isCbQuote()` for the whole of it, so the eyebrow could be highlighted
+  too. Nothing is lost from a card that carries one -- `RICH_TAG` keeps
+  `<mark>` on every block regardless, so the markup survives -- it is simply
+  not painted where the yellow would be illegible.
+  THERE ARE TWO GUARDS AND THEY ANSWER DIFFERENT CASES, which was confirmed
+  by removing each in turn and watching which assertion failed rather than
+  reasoned about. `RICH_TAG` keeps `<mark>` on every block in the engine, so
+  a paste carrying one into a TODAY headline sets `EM_MARK` flags today --
+  `tests/card-invariants.js` asserts that the flags DO arrive and that not one
+  yellow pixel does. What keeps THAT card clean is the CALL SITE,
+  `if (isCbCard())`: with the per-block gate removed the TODAY card still
+  painted nothing. The PER-BLOCK gate's own case is a non-charcoal block ON a
+  Commercial Break card -- removed, the Quote card's white eyebrow painted a
+  yellow band behind itself, which is the assertion that bites.
+- TWO GATES ON ONE FEATURE, WRITTEN SEPARATELY, IS THE BUG THIS RECORDS. The
+  Discussion card shipped with `syncEmphasisRow()` testing
+  `isCbQuote() || isCbDiscussion()` and `emphasise()` still testing
+  `isCbQuote()`, so on that card the button ENABLED ITSELF and the click was
+  swallowed: a live control that did nothing at all. The suite missed it
+  because every highlight check in this repository set `<mark>` markup
+  directly rather than clicking the button. The fix is not a second edit to
+  the second gate -- it is ONE predicate all three readers share, the
+  button's state, the action behind it and the drawing pass, and a suite
+  that drives the real control.
+- `markedSelection()` ASKS TWO QUESTIONS AND BOTH ARE NEEDED. A caret or a
+  drag INSIDE a highlighted run is answered by walking the range's
+  ancestors; a selection that CONTAINS one is not, because select-all puts
+  the range's `startContainer` on the editable itself rather than on a text
+  node under the mark. With only the walk, select-all over highlighted copy
+  read as unmarked and the click wrapped a SECOND `<mark>` around the first
+  -- nested marks, and a highlight that could not be taken off the way it was
+  put on. Touching any mark now means the click CLEARS, which is what
+  `toggleMark()`'s own off-branch already did, so the predicate and the
+  action agree and the toggle is two-state.
 - `opticalLeft()` WAS READING THE CANVAS'S LEFTOVER ALIGNMENT, and that is a
   bug this card's highlight exposed rather than introduced.
   `actualBoundingBoxLeft` is measured FROM THE ALIGNMENT POINT, so under

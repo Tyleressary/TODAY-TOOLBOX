@@ -1265,6 +1265,159 @@ const near = (a, b, tol) => a.every((v, i) => Math.abs(v - b[i]) <= tol);
      `the rings take whichever set reads on the box -> `
      + Object.entries(rings).map(([k, v]) => `${k} [${v.join(',')}]`).join(' '));
 
+  /* ---- HIGHLIGHT, ON THE CHARCOAL COPY AND NOWHERE ELSE ---- */
+
+  // The yellow band is the Commercial Break family's third emphasis, and the
+  // Title card has it now: it was built for the Quote card and the pass was
+  // called inside that card's own branch, so this card -- which has a
+  // charcoal headline of its own on a white box -- got none.
+  //
+  // WITHIN THE FAMILY IT IS OFFERED ON CHARCOAL COPY ONLY, which is the whole
+  // answer to contrast rather than a mechanism for it: this card's eyebrow is
+  // white and its title is yellow on the Blue preset, so a highlight behind
+  // either would be unreadable (white on yellow measures 1.26:1) or invisible.
+  // The eligible block is DERIVED from `inkHex`, the colour the canvas
+  // actually fills it with, so the three presets are answered without a list.
+  await page.selectOption('#cardTypeSelect', 'commercial');
+  await page.waitForTimeout(420);
+  const markState = async (id) => {
+    await page.evaluate((x) => {
+      const el = document.getElementById(x);
+      el.focus();
+      const sel = getSelection(); const r = document.createRange();
+      r.selectNodeContents(el); sel.removeAllRanges(); sel.addRange(r);
+    }, id);
+    await page.waitForTimeout(140);
+    return page.$eval('#markBtn', (b) => ({ off: b.disabled, why: b.title }));
+  };
+  const mEyebrow = await markState('edCbEyebrow');
+  const mTitle = await markState('edCbTitle');
+  const mHead = await markState('edCbHead');
+  ok(!mHead.off && mEyebrow.off && mTitle.off,
+     'the headline can be highlighted and the eyebrow and the title cannot'
+     + ` -> head ${!mHead.off}, eyebrow ${!mEyebrow.off}, title ${!mTitle.off}`);
+  // THE REASON IS THE ONE THAT APPLIES, not one message for both gates: a
+  // writer on this card's yellow title and a writer on a TODAY card are being
+  // told different things.
+  ok(/charcoal/.test(mTitle.why),
+     `and the disabled title says which gate failed -> \u201c${mTitle.why}\u201d`);
+
+  // THE BUTTON ACTUALLY DOES IT. Driven through the real control rather than
+  // by writing <mark> into the markup, because that is exactly the route the
+  // Discussion card's own suite took -- and it is why a live button that did
+  // nothing at all shipped: syncEmphasisRow() allowed the card while
+  // emphasise() still tested `isCbQuote()`. One predicate answers both now.
+  const yellowIn = (rect) => page.evaluate((r) => {
+    const d = document.getElementById('canvas').getContext('2d')
+      .getImageData(r.x, r.y, r.w, r.h).data;
+    let n = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      if (Math.abs(d[i] - 255) <= 4 && Math.abs(d[i + 1] - 228) <= 4
+          && Math.abs(d[i + 2] - 119) <= 4) n++;
+    }
+    return n;
+  }, rect);
+
+  await setHead('Who would you cast as the lead in a remake');
+  await page.waitForTimeout(220);
+  const plainL = await layout();
+  const plainBox = await page.evaluate(() => window.__card.layout().headRect);
+  const plainArrow = await page.evaluate(() => window.__card.layout().arrowBaseline);
+  const plainLines = await page.evaluate(() => window.__card.layout()
+    .blocks.find((b) => b.name === 'cbHead').lines.join('|'));
+  const plainYellow = await yellowIn(plainBox);
+
+  await setHead('Who would you cast as <mark>the lead</mark> in a remake');
+  await page.waitForTimeout(220);
+  const markBox = await page.evaluate(() => window.__card.layout().headRect);
+  const markArrow = await page.evaluate(() => window.__card.layout().arrowBaseline);
+  const markLines = await page.evaluate(() => window.__card.layout()
+    .blocks.find((b) => b.name === 'cbHead').lines.join('|'));
+  const markL = await layout();
+  const markYellow = await yellowIn(markBox);
+
+  ok(markYellow > plainYellow + 5000,
+     `the highlight paints the family's yellow behind the words -> ${plainYellow}`
+     + ` to ${markYellow} pixels inside the white box`);
+
+  // A HIGHLIGHT MOVES NO GLYPH, which on THIS card is a stronger statement
+  // than on the Quote card: its boxes FIT THEIR OWN LONGEST LINE and its
+  // arrow is reserved on the last line, so a changed advance would move the
+  // box, re-break the copy or shift the arrow. EM_MARK is masked off every
+  // face lookup with EM_FACE, which is what makes the advance identical.
+  ok(markBox.w === plainBox.w && markBox.x === plainBox.x,
+     `and the headline box is the width it was -> ${plainBox.w} then ${markBox.w}`);
+  ok(markLines === plainLines
+     && markL.blocks.find((b) => b.name === 'cbHead').size
+        === plainL.blocks.find((b) => b.name === 'cbHead').size,
+     `the lines and the chosen size are unchanged -> ${markLines.split('|').length} lines at `
+     + `${markL.blocks.find((b) => b.name === 'cbHead').size}px`);
+  ok(markArrow === plainArrow,
+     `and the arrow sits where it sat -> ${plainArrow} then ${markArrow}`);
+
+  // THE TYPE IS DRAWN OVER THE YELLOW, not hidden under it: the band is one
+  // pass before any type, the meme strips' own shape, because a band is
+  // taller than the pitch and interleaving would paint the second band over
+  // the first line's descenders.
+  const inkOverYellow = await page.evaluate(() => {
+    const r = window.__card.layout().headRect;
+    const d = document.getElementById('canvas').getContext('2d')
+      .getImageData(r.x, r.y, r.w, r.h).data;
+    // the yellow band's own bounding box, then the charcoal inside it
+    let x0 = 1e9, x1 = -1, y0 = 1e9, y1 = -1;
+    for (let y = 0; y < r.h; y++) for (let x = 0; x < r.w; x++) {
+      const o = (y * r.w + x) * 4;
+      if (Math.abs(d[o] - 255) <= 4 && Math.abs(d[o + 1] - 228) <= 4
+          && Math.abs(d[o + 2] - 119) <= 4) {
+        if (x < x0) x0 = x; if (x > x1) x1 = x;
+        if (y < y0) y0 = y; if (y > y1) y1 = y;
+      }
+    }
+    if (x1 < 0) return 0;
+    let ink = 0;
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const o = (y * r.w + x) * 4;
+      if (Math.abs(d[o] - 54) <= 8 && Math.abs(d[o + 1] - 59) <= 8
+          && Math.abs(d[o + 2] - 67) <= 8) ink++;
+    }
+    return ink;
+  });
+  ok(inkOverYellow > 2000,
+     `with the charcoal type over it -> ${inkOverYellow} charcoal pixels inside the band`);
+
+  // IT IS THE CARD'S CONTENT, so it survives the record and reaches the file:
+  // getState() carries each block's innerHTML and the sanitiser keeps <mark>.
+  // The decoded JPG is read back rather than trusted, which is what says the
+  // preview and the export are the same canvas.
+  const keptMark = await page.evaluate(() => {
+    const st = window.__card.getState();
+    window.__card.setState(st);
+    return window.__card.getState().text.cbHead;
+  });
+  await page.waitForTimeout(340);
+  const markInFile = await page.evaluate(async () => {
+    const r = window.__card.layout().headRect;
+    const url = await window.__card.exportURL();
+    const img = new Image();
+    await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = url; });
+    const c = document.createElement('canvas');
+    c.width = img.naturalWidth; c.height = img.naturalHeight;
+    c.getContext('2d').drawImage(img, 0, 0);
+    const d = c.getContext('2d').getImageData(r.x, r.y, r.w, r.h).data;
+    let n = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      if (Math.abs(d[i] - 255) <= 12 && Math.abs(d[i + 1] - 228) <= 12
+          && Math.abs(d[i + 2] - 119) <= 12) n++;
+    }
+    return n;
+  });
+  ok(/<mark>/.test(keptMark) && Math.abs(markInFile - markYellow) / markYellow < 0.02,
+     `it survives save and reopen and reaches the file -> ${markYellow} on the canvas,`
+     + ` ${markInFile} in the decoded JPG`);
+
+  await setHead('Who would you cast as the lead in a remake');
+  await page.waitForTimeout(220);
+
   /* ---- AND THE OTHER WORKSPACES CANNOT SEE IT ---- */
 
   await open(TODAY);
