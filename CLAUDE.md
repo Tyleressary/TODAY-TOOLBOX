@@ -1831,14 +1831,28 @@ deliberately.
   the card keeps its tint and its illustration, loses the arrow, says
   `Coming soon` under the title and cancels its hover lift, because a card
   that rises under the pointer is promising something it cannot do.
-- THE ILLUSTRATIONS ARE `assets/artkit/illustrations/*.svg`, one file per
-  drawing, referenced by the registry: a 200x160 stage, bold black outlines
-  at ONE stroke weight, cream interiors and one brand accent each. Separate
-  assets rather than flattened screenshots, so a new category draws one file
-  and adds one record. Worth knowing, because it was got wrong three times:
-  AN OUTLINE MUST ENCLOSE AT LEAST ABOUT 25px EVERYWHERE at this stroke --
-  the sneaker's vamp was drawn running down to meet its sole and the sliver
-  between them filled solid black on screen.
+- THERE IS NO ARTWORK IN THE INTERFACE AT PRESENT, and that is a DECISION
+  rather than an omission. The library shipped with two sets of drawings --
+  fifteen card illustrations in `assets/artkit/illustrations/` and six
+  sidebar icons drawn inline in `shell.js` -- and BOTH WERE TAKEN OUT BY
+  REQUEST, with the SVG files deleted, while stronger designs are made.
+  IT IS A DEVIATION FROM THE BRIEF, which asks for navigation icons in its
+  section 4 and an illustration system in its section 8. Do not read the
+  brief later and put them back as a missing feature; the next set is being
+  designed and this is where it goes.
+  THE SLOTS STAY AND NO GEOMETRY MOVED, which is what makes this an interim
+  state rather than a redesign: the registry keeps its `art` field, each
+  section keeps its `icon`, `--ui-card-h` keeps the measured 304px, a search
+  result keeps its tinted swatch, and the three-column card keeps the
+  reference's own tighter padding. So the real artwork drops into the space
+  it was measured for, and no column, gutter or card height moves twice.
+  `tests/artkit-ui.js` asserts the ABSENCE now -- no `<img>` on a card, no
+  SVG in a nav item, no request for the deleted folder -- because a stray
+  reference is no longer a missing picture but a 404 on every page.
+  WHAT THE NEXT SET SHOULD KNOW, kept because it cost four attempts on one
+  drawing: at a 7px stroke on a 200x160 stage, AN OUTLINE MUST ENCLOSE AT
+  LEAST ABOUT 25px EVERYWHERE. The sneaker's vamp was drawn running down to
+  meet its sole and the sliver between them filled solid black on screen.
 - THE WORKSPACE BAR MATCHES THE LIBRARY HEADER AND KEEPS ITS OWN DEPTH TO THE
   PIXEL. It was a floating white pill on the lavender ground; it is flat
   white with one rule under it now, so a writer moving between a library page
@@ -1850,19 +1864,24 @@ deliberately.
   it to 71, so the foot padding is a pixel short to put it back on 70.
   Measured before and after: 70px, with the cards still 504x630 and 480x600
   at 1440x900 and every export byte-identical.
-- RESPONSIVE MEANS DROPPING A COLUMN, NEVER SHRINKING THE INTERFACE. Below
-  1180px the sidebar becomes a 76px rail of icons and the three-column grid
-  goes to two; below 820 everything is one column. What is asserted at 1680,
-  1440, 1280 and 1152 is the brief's own list: no sideways scroll, no title
-  running into an illustration, no clipped navigation.
-  THE HEADER'S BRAND COLUMN STOPS MATCHING THE SIDEBAR AT THE RAIL, and that
-  is a fix rather than an inconsistency: the lockup is one piece of artwork at
-  7.25:1, so squeezed into 76px it was CLIPPED -- half of "ARTKIT" cut off,
-  found on screen. Scaling it to fit that column instead puts it at 10px
-  tall, which is not legible. So the column takes its own width there, the
-  divider no longer lines up with the rail's rule, and `tests/artkit-ui.js`
-  checks at every width that the mark's box sits wholly inside the header's
-  and is drawn at the artwork's own proportions.
+- RESPONSIVE MEANS DROPPING A COLUMN, NEVER SHRINKING THE INTERFACE. The
+  three-column grid goes to two below 1180 and everything is one column below
+  820. THE SIDEBAR KEEPS ITS LABELS AT EVERY WIDTH: it was a 76px rail of
+  icons below 1180, and that rail existed ONLY to show an icon once the label
+  was hidden, so it went with the icons. It holds 258px down to 820 -- which
+  leaves 842px of content at 1152 and two cards of 409, comfortable now that
+  no drawing competes for the width -- and narrows to 180 below that.
+  What is asserted at 1680, 1440, 1280, 1152 and 820 is the brief's own list
+  plus the one the rail used to answer: no sideways scroll, no title over its
+  card's edge, no clipped navigation, and every destination still named.
+  THE HEADER'S BRAND COLUMN STOPS MATCHING THE SIDEBAR AT 820, and that is a
+  fix rather than an inconsistency: the lockup is one piece of artwork at
+  7.25:1, so a column narrower than its drawn width CLIPS it -- half of
+  "ARTKIT" was cut off at the old 76px rail, found on screen. Scaling it to
+  fit instead puts it at 10px tall, which is not legible. So the column takes
+  its own width there and `tests/artkit-ui.js` checks at every width that the
+  mark's box sits wholly inside the header's and is drawn at the artwork's
+  own proportions.
 - THE PERMANENT RULES this library is built on:
   - Shared interface components have ONE source of truth: the registry for
     what exists, the shell for how it is framed, the search for finding it.

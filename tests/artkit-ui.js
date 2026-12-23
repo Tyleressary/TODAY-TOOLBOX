@@ -375,32 +375,48 @@ const PAGES = {
   // sidebar becomes a rail of icons. What is asserted at each width is that
   // nothing overlaps, nothing is clipped and the page does not scroll
   // sideways -- the brief's own list.
-  const sizes = [[1680, 950], [1440, 900], [1280, 800], [1152, 720]];
+  const sizes = [[1680, 950], [1440, 900], [1280, 800], [1152, 720], [820, 900]];
   for (const [w, h] of sizes) {
     await page.setViewportSize({ width: w, height: h });
     await open(PAGES.social);
     const m = await page.evaluate(() => {
       const cards = [...document.querySelectorAll('.ui-card')];
       const boxes = cards.map((c) => c.getBoundingClientRect());
-      // Does any title's ink run into its own illustration?
+      // EVERY TITLE STAYS INSIDE ITS CARD. This used to ask whether a title
+      // ran into its own illustration; with the drawings out, what is left
+      // to go wrong is a title overrunning the box, so that is what is
+      // asked.
       let collide = false;
       for (const c of cards) {
         const t = c.querySelector('.ui-card-title').getBoundingClientRect();
-        const a = c.querySelector('.ui-card-art').getBoundingClientRect();
-        if (t.right > a.left + 1) collide = true;
+        const b = c.getBoundingClientRect();
+        if (t.right > b.right + 1 || t.left < b.left - 1) collide = true;
       }
+      const side = document.querySelector('.ui-side').getBoundingClientRect();
       return {
         overflowX: document.documentElement.scrollWidth > window.innerWidth + 1,
         collide,
-        sideW: Math.round(document.querySelector('.ui-side').getBoundingClientRect().width),
+        sideW: Math.round(side.width),
         navClipped: [...document.querySelectorAll('.ui-nav-item')]
-          .some((n) => n.getBoundingClientRect().right
-                       > document.querySelector('.ui-side').getBoundingClientRect().right + 1),
+          .some((n) => n.getBoundingClientRect().right > side.right + 1),
+        // EVERY DESTINATION IS STILL NAMED. The sidebar used to hide its
+        // labels below 1180 and show a rail of icons instead; with the
+        // icons gone that rail would be an empty strip, so the labels stay
+        // at every width and this is what says so.
+        labelled: [...document.querySelectorAll('.ui-nav-item')]
+          .every((n) => {
+            const l = n.querySelector('.ui-nav-label');
+            return l && l.textContent.trim()
+                   && getComputedStyle(l).display !== 'none';
+          }),
+        navItems: document.querySelectorAll('.ui-nav-item').length,
         cols: new Set(boxes.map((b) => Math.round(b.left))).size,
         // THE LOCKUP MUST NOT BE CLIPPED. It is one piece of artwork at
-        // 7.25:1, and squeezing its column to the 76px icon rail cut half of
-        // "ARTKIT" off -- found on screen, not by a check, which is why this
-        // one is here. Its box has to sit wholly inside the header's.
+        // 7.25:1, and squeezing its column to the old 76px icon rail cut
+        // half of "ARTKIT" off -- found on screen, not by a check, which is
+        // why this one is here. Its box has to sit wholly inside the
+        // header's. The rail is gone but the narrow sidebar at 820 is the
+        // same hazard, so the check covers that width too.
         logo: (() => {
           const img = document.querySelector('.ui-brand img');
           const head = document.querySelector('.ui-header').getBoundingClientRect();
@@ -419,10 +435,68 @@ const PAGES = {
        `${w}: the lockup is whole and at its own proportions -> `
        + `${m.logo.w}x${m.logo.h}, ${m.logo.ratio}:1`);
     ok(!m.overflowX && !m.collide && !m.navClipped,
-       `${w}x${h}: no sideways scroll, no title over an illustration, no clipped nav`
-       + ` (sidebar ${m.sideW}px, ${m.cols} columns)`);
+       `${w}x${h}: no sideways scroll, no title over its card's edge, no`
+       + ` clipped nav (sidebar ${m.sideW}px, ${m.cols} columns)`);
+    ok(m.labelled && m.navItems === 6,
+       `${w}: all ${m.navItems} destinations keep their labels`);
   }
   await page.setViewportSize({ width: 1672, height: 941 });
+
+  /* ---------------- NO ARTWORK IS REFERENCED ---------------- */
+
+  // THE CARD ILLUSTRATIONS AND THE SIDEBAR ICONS ARE BOTH OUT, by request,
+  // until stronger designs exist, and the FILES ARE DELETED -- so a stray
+  // reference is not a missing picture, it is a 404 on every page that
+  // carries it. These are the assertions that stop one creeping back.
+  //
+  // The SLOTS stay: the registry keeps its `art` field, each section keeps
+  // its `icon`, and the result row keeps its tinted swatch. That is what
+  // makes putting the real artwork in a file per drawing and one line.
+  const noArt = [];
+  for (const [key, path] of Object.entries(PAGES)) {
+    const asked = [];
+    page.on('request', (r) => { if (/illustrations\//.test(r.url())) asked.push(r.url()); });
+    await open(path);
+    const found = await page.evaluate(() => ({
+      cardImgs: document.querySelectorAll('.ui-card img').length,
+      cardArt: document.querySelectorAll('.ui-card-art').length,
+      navSvg: document.querySelectorAll('.ui-nav-item svg').length,
+      // the swatch itself survives, and is still tinted
+      swatchRule: !!document.querySelector('.ui-result-art, .ui-nav-label'),
+    }));
+    if (found.cardImgs || found.cardArt) noArt.push(`${key}: ${found.cardImgs} card images`);
+    if (found.navSvg) noArt.push(`${key}: ${found.navSvg} nav icons`);
+    if (asked.length) noArt.push(`${key}: requested ${asked.length} illustrations`);
+    page.removeAllListeners('request');
+  }
+  ok(!noArt.length,
+     `no card carries an illustration and no nav item an icon`
+     + `${noArt.length ? ' -> ' + noArt.join('; ') : ''}`);
+
+  // AND NONE IN SEARCH EITHER, where the thumbnail used to sit. The swatch
+  // stays, tinted, because it is the colour cue that ties a result to its
+  // card -- and it is the slot the thumbnail comes back to.
+  await open(PAGES.home);
+  await page.fill('#templateSearch', 'template');
+  await page.waitForTimeout(170);
+  const result = await page.evaluate(() => {
+    const r = document.querySelector('.ui-result');
+    const art = r.querySelector('.ui-result-art');
+    return {
+      imgs: r.querySelectorAll('img').length,
+      swatch: !!art,
+      tinted: art ? getComputedStyle(art).backgroundColor : null,
+    };
+  });
+  ok(result.imgs === 0 && result.swatch
+     && result.tinted !== 'rgba(0, 0, 0, 0)',
+     `a search result keeps its tinted swatch and carries no thumbnail -> `
+     + `${result.imgs} images, swatch ${result.tinted}`);
+
+  // THE FOLDER IS GONE, which is what the references above would 404 on.
+  const dead = await page.request.get(BASE + '/assets/artkit/illustrations/article.svg');
+  ok(dead.status() === 404,
+     `and the illustrations folder is deleted -> ${dead.status()} on a former file`);
 
   /* ---------------- THE INTERFACE IS NOT THE GRAPHICS ---------------- */
 

@@ -279,22 +279,14 @@ a.ui-card:active { transform: translateY(-1px); }
   height: 25px;
 }
 
-.ui-card-art {
-  flex: none;
-  width: 272px;
-  height: 218px;
-  display: block;
-}
-
-/* A THREE-COLUMN CARD IS 438 WIDE, so its own padding, gap and illustration
-   are tighter than a two-column card's -- measured off the Social reference,
-   whose padding is 28 and whose illustration is about 185. At the
-   two-column card's 40/272 the text column came to 146px and names broke
-   INSIDE THE WORD ("Sheinel/le", "Franchi/ses"), which is not the natural
-   wrapping the brief asks for. At these numbers the column is 190 and every
-   name in the registry sets on whole words. */
+/* A THREE-COLUMN CARD IS 438 WIDE and keeps its own tighter padding, which
+   is measured off the Social reference. It mattered most while the cards
+   carried illustrations -- at the two-column card's 40px padding and 272px
+   drawing the text column came to 146 and names broke INSIDE THE WORD
+   ("Sheinel/le", "Franchi/ses") -- and it is kept now that the drawings are
+   out, because it is the reference's own number and because the artwork
+   returns to a card whose proportions have not moved. */
 .ui-grid.is-three .ui-card { padding: 30px 28px; gap: 12px; }
-.ui-grid.is-three .ui-card-art { width: 178px; height: 142px; }
 
 .ui-card-soon {
   display: block;
@@ -314,7 +306,6 @@ a.ui-card:active { transform: translateY(-1px); }
 }
 
 .ui-card.is-soon .ui-card-title { color: var(--ui-ink-dim); }
-.ui-card.is-soon .ui-card-art { opacity: .55; }
 
 /* ---- the tints ---- */
 
@@ -341,46 +332,39 @@ a.ui-card:active { transform: translateY(-1px); }
 /* ===================================================================
    RESPONSIVE
    The interface is not shrunk to fit: the grids drop a column and the
-   sidebar becomes a compact rail of icons, which is what keeps the
-   content's own margins and the card proportions intact.
+   sidebar keeps its labels, which is what keeps the content's own margins
+   and the card proportions intact.
+   IT WAS A 76px RAIL OF ICONS at 1180, and that rail existed ONLY to show
+   an icon once the label was hidden -- with the icons gone it is an empty
+   strip, so it went with them. The sidebar now holds its labels at 258 all
+   the way down to 820, which leaves 842px of content at 1152 and two cards
+   of 409: comfortable, with no drawing competing for the width.
    =================================================================== */
 
 @media (max-width: 1380px) {
   :root { --ui-title-size: 52px; --ui-card-title: 42px; --ui-card-title-3: 36px; }
-  .ui-card-art { width: 232px; height: 186px; }
-  .ui-grid.is-three .ui-card-art { width: 150px; height: 120px; }
 }
 
 @media (max-width: 1180px) {
-  :root { --ui-sidebar: 76px; --ui-card-h: 268px; }
-  .ui-nav-item { justify-content: center; padding: 12px 0; gap: 0; }
-  .ui-nav-label { display: none; }
-  /* THE LOCKUP IS ONE PIECE OF ARTWORK at 7.25:1, so it cannot be fitted
-     into the 76px rail -- squeezed to that column it was CLIPPED on screen,
-     with half of "ARTKIT" cut off. The header's brand column therefore stops
-     matching the sidebar's width here and takes its own: the divider no
-     longer lines up with the rail's rule, which is a smaller loss than a
-     cropped mark, and the rail is already a different thing at this width.
-     The alternative -- scaling the lockup to 76px wide -- puts it at 10px
-     tall, which is not legible. */
-  .ui-header { grid-template-columns: auto minmax(0, 1fr); }
-  .ui-brand { padding: 0 22px; }
-  .ui-brand img { height: 24px; }
+  /* The three-column grid drops to two. The sidebar does not change at all
+     here any more: it is the labels that make it useful and they fit. */
   .ui-grid.is-three { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .ui-grid.is-three .ui-card-title { font-size: var(--ui-card-title-3); }
-  /* A THREE-COLUMN CARD IS 438 WIDE, so its own padding, gap and illustration
-   are tighter than a two-column card's -- measured off the Social reference,
-   whose padding is 28 and whose illustration is about 185. At the
-   two-column card's 40/272 the text column came to 146px and names broke
-   INSIDE THE WORD ("Sheinel/le", "Franchi/ses"), which is not the natural
-   wrapping the brief asks for. At these numbers the column is 190 and every
-   name in the registry sets on whole words. */
-.ui-grid.is-three .ui-card { padding: 30px 28px; gap: 12px; }
-.ui-grid.is-three .ui-card-art { width: 178px; height: 142px; }
+  .ui-grid.is-three .ui-card-title { font-size: var(--ui-card-title); }
+  .ui-grid.is-three .ui-card { padding: 30px 40px; gap: 16px; }
 }
 
 @media (max-width: 820px) {
-  :root { --ui-header: 84px; }
+  /* THE SIDEBAR NARROWS RATHER THAN LOSING ITS LABELS, and the lockup is
+     scaled to fit the column it now shares with it. The mark is one piece
+     of artwork at 7.25:1, so a column narrower than its drawn width CLIPS
+     it -- half of "ARTKIT" was cut off at the old 76px rail, found on
+     screen -- and the header's brand column therefore takes its own width
+     here rather than matching the sidebar. tests/artkit-ui.js measures that
+     the mark's box sits wholly inside the header's at every width. */
+  :root { --ui-header: 84px; --ui-sidebar: 180px; }
+  .ui-header { grid-template-columns: auto minmax(0, 1fr); }
+  .ui-brand { padding: 0 20px; }
+  .ui-brand img { height: 22px; }
   .ui-grid,
   .ui-grid.is-three { grid-template-columns: minmax(0, 1fr); }
   :root { --ui-title-size: 40px; }

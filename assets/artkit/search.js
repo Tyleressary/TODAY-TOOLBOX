@@ -98,11 +98,10 @@
       n.setAttribute('aria-selected', 'false');
       n.dataset.index = String(i);
 
+      // THE SWATCH STAYS, the thumbnail does not: it is the colour cue that
+      // ties a result to its card, and it is the slot the illustration
+      // returns to when there is one to put in it.
       const art = el('span', 'ui-result-art t-' + (t.tint || 'peach'));
-      const img = el('img');
-      img.src = root + 'assets/artkit/illustrations/' + t.art + '.svg';
-      img.alt = '';
-      art.appendChild(img);
 
       const text = el('span', 'ui-result-text');
       text.appendChild(el('span', 'ui-result-name', t.name));

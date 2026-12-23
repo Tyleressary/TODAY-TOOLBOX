@@ -30,42 +30,20 @@
 
   const SVGNS = 'http://www.w3.org/2000/svg';
 
-  /* ---------- icons ----------
-     ONE VISUAL SYSTEM: every icon is drawn on the same 24x24 stage at the
-     same 1.9 stroke, round caps and joins, so the rail reads as one set
-     rather than as five drawings that happen to sit together. */
-  const ICONS = {
-    home: 'M3.6 10.2 12 3.6l8.4 6.6M5.7 8.8V19a1.2 1.2 0 0 0 1.2 1.2h10.2A1.2 1.2 0 0 0 18.3 19V8.8',
-    article: 'M6 3h7.5L18 7.5V21H6zM13.2 3v5h4.6M9 12h6M9 15.6h6M9 19.2h3.5',
-    phone: 'M8.2 2.8h7.6a1.6 1.6 0 0 1 1.6 1.6v15.2a1.6 1.6 0 0 1-1.6 1.6H8.2a1.6 1.6 0 0 1-1.6-1.6V4.4a1.6 1.6 0 0 1 1.6-1.6zM10.6 18.4h2.8',
-    pulse: 'M2.5 12h3.6l2.2-6.4 3.6 12.8 2.4-8 1.6 3.2h5.6',
-    mic: 'M12 3.2a2.9 2.9 0 0 1 2.9 2.9v5a2.9 2.9 0 1 1-5.8 0v-5A2.9 2.9 0 0 1 12 3.2zM6.4 11.2a5.6 5.6 0 0 0 11.2 0M12 16.8v4M9.2 20.8h5.6',
-    help: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.6 9.4a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 1.9-2.4 3.5',
-    helpDot: 'M12 17.1h.01',
-  };
-
-  function icon(name) {
-    const svg = document.createElementNS(SVGNS, 'svg');
-    svg.setAttribute('width', '22');
-    svg.setAttribute('height', '22');
-    svg.setAttribute('viewBox', '0 0 24 24');
-    svg.setAttribute('fill', 'none');
-    svg.setAttribute('stroke', 'currentColor');
-    svg.setAttribute('stroke-width', '1.9');
-    svg.setAttribute('stroke-linecap', 'round');
-    svg.setAttribute('stroke-linejoin', 'round');
-    svg.setAttribute('aria-hidden', 'true');
-    svg.setAttribute('focusable', 'false');
-    const d = document.createElementNS(SVGNS, 'path');
-    d.setAttribute('d', ICONS[name] || ICONS.home);
-    svg.appendChild(d);
-    if (name === 'help') {
-      const dot = document.createElementNS(SVGNS, 'path');
-      dot.setAttribute('d', ICONS.helpDot);
-      svg.appendChild(dot);
-    }
-    return svg;
-  }
+  /* ---------- the artwork slots, empty for now ----------
+     THE SIDEBAR'S ICONS AND THE CARDS' ILLUSTRATIONS ARE BOTH OUT, by
+     request, until stronger designs exist for them. This is an INTERIM
+     state and is built as one: every slot stays and no geometry moves, so
+     the real artwork drops into the space it was measured for rather than
+     making every column, gutter and card height move twice.
+     What is kept: the `icon` field on each section record, the `art` field
+     on each template, `--ui-card-h` at its measured 304px, and the result
+     row's tinted swatch. What is gone: the `ICONS` map with its six paths,
+     `icon()`, the `<img>` on a card and the one in a search result.
+     IT IS A DEVIATION FROM THE BRIEF, which asks for sidebar icons in its
+     section 4 and an illustration system in its section 8. It was asked
+     for and is recorded in CLAUDE.md as a decision, so do not read the
+     brief later and "fix" it back. */
 
   function arrow() {
     const svg = document.createElementNS(SVGNS, 'svg');
@@ -166,7 +144,6 @@
       node.setAttribute('aria-disabled', 'true');
       node.title = s.name + ' \u2014 coming soon';
     }
-    node.appendChild(icon(s.icon));
     node.appendChild(el('span', 'ui-nav-label', s.name));
     return node;
   }
@@ -239,13 +216,7 @@
     if (soon) text.appendChild(el('span', 'ui-card-soon', 'Coming soon'));
     else text.appendChild(arrow());
 
-    const art = el('img', 'ui-card-art');
-    art.src = ROOT + 'assets/artkit/illustrations/' + t.art + '.svg';
-    art.alt = '';
-    art.setAttribute('aria-hidden', 'true');
-
     card.appendChild(text);
-    card.appendChild(art);
     li.appendChild(card);
     return li;
   }
