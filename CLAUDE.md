@@ -1831,28 +1831,48 @@ deliberately.
   the card keeps its tint and its illustration, loses the arrow, says
   `Coming soon` under the title and cancels its hover lift, because a card
   that rises under the pointer is promising something it cannot do.
-- THERE IS NO ARTWORK IN THE INTERFACE AT PRESENT, and that is a DECISION
-  rather than an omission. The library shipped with two sets of drawings --
-  fifteen card illustrations in `assets/artkit/illustrations/` and six
-  sidebar icons drawn inline in `shell.js` -- and BOTH WERE TAKEN OUT BY
-  REQUEST, with the SVG files deleted, while stronger designs are made.
-  IT IS A DEVIATION FROM THE BRIEF, which asks for navigation icons in its
-  section 4 and an illustration system in its section 8. Do not read the
-  brief later and put them back as a missing feature; the next set is being
-  designed and this is where it goes.
-  THE SLOTS STAY AND NO GEOMETRY MOVED, which is what makes this an interim
-  state rather than a redesign: the registry keeps its `art` field, each
-  section keeps its `icon`, `--ui-card-h` keeps the measured 304px, a search
-  result keeps its tinted swatch, and the three-column card keeps the
-  reference's own tighter padding. So the real artwork drops into the space
-  it was measured for, and no column, gutter or card height moves twice.
-  `tests/artkit-ui.js` asserts the ABSENCE now -- no `<img>` on a card, no
-  SVG in a nav item, no request for the deleted folder -- because a stray
-  reference is no longer a missing picture but a 404 on every page.
-  WHAT THE NEXT SET SHOULD KNOW, kept because it cost four attempts on one
-  drawing: at a 7px stroke on a 200x160 stage, AN OUTLINE MUST ENCLOSE AT
-  LEAST ABOUT 25px EVERYWHERE. The sneaker's vamp was drawn running down to
-  meet its sole and the sliver between them filled solid black on screen.
+- THE CARD ILLUSTRATIONS ARE SUPPLIED ARTWORK, in
+  `assets/artkit/illustrations/`, one flat SVG per template on a shared
+  **240x200** stage, and every box the interface draws one in is that 6:5 so
+  nothing is ever stretched: 264x220 on a two-column card, **180x150** on a
+  three-column one, and 228x190 / 156x130 below 1380. They are the SECOND
+  set. The library shipped with two sets of drawings of mine -- fifteen card
+  illustrations and six sidebar icons drawn inline in `shell.js` -- and both
+  were taken out by request, with the SVG files deleted, while stronger
+  designs were made. These are those designs, delivered and dropped into the
+  space the first set was measured for, which is why no column, gutter or
+  card height moved twice.
+  THE SIDEBAR ICONS ARE STILL OUT, and that is still a DEVIATION FROM THE
+  BRIEF, whose section 4 asks for navigation icons. Each section record keeps
+  its `icon` field as the slot they come back to. Do not read the brief later
+  and draw a set to fill it; the next set is being designed and this is where
+  it goes. The compact 76px icon rail that existed only to show them is also
+  still gone -- see the responsive note below, which says why the sidebar
+  keeps its labels at every width instead.
+  `art` IS OPTIONAL, and that is the mechanism rather than a tolerance:
+  `cardFor()` and the search row both guard on the field, so a record without
+  one renders NO IMAGE rather than a broken one, and its card simply takes
+  the full width for its title. Fourteen drawings arrived against fifteen
+  records -- the **Challenge calendar** under Start TODAY has none -- so that
+  case is live today and is tested today. Adding its drawing is a file and
+  one `art` key.
+  THE THREE-COLUMN CARD'S TIGHTER PADDING IS ARITHMETIC, not taste: 438 less
+  2x28 of padding, 12 of gap and the 180px drawing leaves a 190px text
+  column, and at 190 every name in the registry sets on WHOLE WORDS. Give it
+  the two-column card's 40/264 and the column falls to 146, where names broke
+  INSIDE THE WORD -- "Sheinel/le", "Franchi/ses".
+  `tests/artkit-ui.js` ASSERTS THEY ARRIVE, which is the only thing that
+  catches the fault that matters: a name mismatch between the registry and
+  the folder renders as nothing at all and looks exactly like the interim
+  state this replaced. So it watches the responses for anything but 200 or
+  304, checks every `<img>` reports a `naturalWidth`, checks each is drawn at
+  240:200 within 2%, checks the count of images equals the count of records
+  with `art`, and checks no SVG has crept into a nav item.
+  WHAT A FUTURE SET SHOULD KNOW, kept because it cost four attempts on one
+  drawing of mine: at a 7px stroke on a 200x160 stage, AN OUTLINE MUST
+  ENCLOSE AT LEAST ABOUT 25px EVERYWHERE. The sneaker's vamp was drawn
+  running down to meet its sole and the sliver between them filled solid
+  black on screen.
 - THE WORKSPACE BAR MATCHES THE LIBRARY HEADER AND KEEPS ITS OWN DEPTH TO THE
   PIXEL. It was a floating white pill on the lavender ground; it is flat
   white with one rule under it now, so a writer moving between a library page
@@ -1868,9 +1888,11 @@ deliberately.
   three-column grid goes to two below 1180 and everything is one column below
   820. THE SIDEBAR KEEPS ITS LABELS AT EVERY WIDTH: it was a 76px rail of
   icons below 1180, and that rail existed ONLY to show an icon once the label
-  was hidden, so it went with the icons. It holds 258px down to 820 -- which
-  leaves 842px of content at 1152 and two cards of 409, comfortable now that
-  no drawing competes for the width -- and narrows to 180 below that.
+  was hidden, so it went with the icons and has not come back with the card
+  illustrations, which are a different set in a different place. It holds
+  258px down to 820 -- which leaves 842px of content at 1152 and two cards of
+  409, each carrying a 228x190 drawing beside a title that still sets on
+  whole words -- and narrows to 180 below that.
   What is asserted at 1680, 1440, 1280, 1152 and 820 is the brief's own list
   plus the one the rail used to answer: no sideways scroll, no title over its
   card's edge, no clipped navigation, and every destination still named.

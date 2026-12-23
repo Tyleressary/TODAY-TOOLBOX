@@ -9,6 +9,10 @@
 // themselves -- their grids drift, their tints drift -- the refinement is
 // asserted and the reference reading is recorded beside it.
 const { chromium } = require('playwright');
+const fs = require('fs');
+const path = require('path');
+
+const ROOT = path.join(__dirname, '..');
 
 const BASE = process.env.BASE || 'http://localhost:8000';
 
@@ -382,15 +386,20 @@ const PAGES = {
     const m = await page.evaluate(() => {
       const cards = [...document.querySelectorAll('.ui-card')];
       const boxes = cards.map((c) => c.getBoundingClientRect());
-      // EVERY TITLE STAYS INSIDE ITS CARD. This used to ask whether a title
-      // ran into its own illustration; with the drawings out, what is left
-      // to go wrong is a title overrunning the box, so that is what is
-      // asked.
+      // EVERY TITLE STAYS INSIDE ITS CARD AND CLEAR OF ITS ILLUSTRATION.
+      // Both halves are needed: the first is the box overrunning, the
+      // second is the fault that broke names mid-word when a three-column
+      // card was given a two-column card's padding and drawing.
       let collide = false;
       for (const c of cards) {
         const t = c.querySelector('.ui-card-title').getBoundingClientRect();
         const b = c.getBoundingClientRect();
         if (t.right > b.right + 1 || t.left < b.left - 1) collide = true;
+        const a = c.querySelector('.ui-card-art');
+        if (a) {
+          const r = a.getBoundingClientRect();
+          if (t.right > r.left + 1) collide = true;
+        }
       }
       const side = document.querySelector('.ui-side').getBoundingClientRect();
       return {
@@ -442,61 +451,111 @@ const PAGES = {
   }
   await page.setViewportSize({ width: 1672, height: 941 });
 
-  /* ---------------- NO ARTWORK IS REFERENCED ---------------- */
+  /* ---------------- THE SUPPLIED ILLUSTRATIONS ---------------- */
 
-  // THE CARD ILLUSTRATIONS AND THE SIDEBAR ICONS ARE BOTH OUT, by request,
-  // until stronger designs exist, and the FILES ARE DELETED -- so a stray
-  // reference is not a missing picture, it is a 404 on every page that
-  // carries it. These are the assertions that stop one creeping back.
+  // THE DRAWINGS ARE SUPPLIED ARTWORK in assets/artkit/illustrations/, one
+  // SVG per template, and what is asserted is that each one actually
+  // ARRIVES: a card's <img> that 404s renders as nothing and looks exactly
+  // like the interim state this replaced, so a name mismatch between the
+  // registry and the folder has to fail here.
   //
-  // The SLOTS stay: the registry keeps its `art` field, each section keeps
-  // its `icon`, and the result row keeps its tinted swatch. That is what
-  // makes putting the real artwork in a file per drawing and one line.
-  const noArt = [];
+  // THE SIDEBAR ICONS ARE STILL OUT, by request, so no nav item carries an
+  // SVG. Each section keeps its `icon` field, which is the slot they come
+  // back to.
+  const artFaults = [];
   for (const [key, path] of Object.entries(PAGES)) {
-    const asked = [];
-    page.on('request', (r) => { if (/illustrations\//.test(r.url())) asked.push(r.url()); });
+    const missed = [];
+    page.on('response', (r) => {
+      // 304 is a hit on a file the browser already holds, which is a
+      // SERVED drawing and not a missing one.
+      if (/illustrations\//.test(r.url()) && ![200, 304].includes(r.status())) {
+        missed.push(`${r.url().split('/').pop()} ${r.status()}`);
+      }
+    });
     await open(path);
-    const found = await page.evaluate(() => ({
-      cardImgs: document.querySelectorAll('.ui-card img').length,
-      cardArt: document.querySelectorAll('.ui-card-art').length,
-      navSvg: document.querySelectorAll('.ui-nav-item svg').length,
-      // the swatch itself survives, and is still tinted
-      swatchRule: !!document.querySelector('.ui-result-art, .ui-nav-label'),
-    }));
-    if (found.cardImgs || found.cardArt) noArt.push(`${key}: ${found.cardImgs} card images`);
-    if (found.navSvg) noArt.push(`${key}: ${found.navSvg} nav icons`);
-    if (asked.length) noArt.push(`${key}: requested ${asked.length} illustrations`);
-    page.removeAllListeners('request');
+    const found = await page.evaluate(() => {
+      const cards = [...document.querySelectorAll('.ui-card')];
+      const arts = [...document.querySelectorAll('.ui-card-art')];
+      return {
+        cards: cards.length,
+        arts: arts.length,
+        // A RECORD WITH NO `art` RENDERS NO IMAGE AT ALL, never a broken
+        // one: the Challenge calendar is that case until a drawing for it
+        // arrives, and `cardFor()` guards on the field for it.
+        broken: arts.filter((a) => !a.complete || a.naturalWidth === 0).length,
+        // and each is drawn at the artwork's own 6:5, never stretched
+        skewed: arts.filter((a) => {
+          const r = a.getBoundingClientRect();
+          return Math.abs(r.width / r.height - 240 / 200) > 0.02;
+        }).length,
+        navSvg: document.querySelectorAll('.ui-nav-item svg').length,
+      };
+    });
+    if (found.broken) artFaults.push(`${key}: ${found.broken} did not load`);
+    if (found.skewed) artFaults.push(`${key}: ${found.skewed} drawn off-aspect`);
+    if (found.navSvg) artFaults.push(`${key}: ${found.navSvg} nav icons`);
+    if (missed.length) artFaults.push(`${key}: ${missed.join(', ')}`);
+    page.removeAllListeners('response');
   }
-  ok(!noArt.length,
-     `no card carries an illustration and no nav item an icon`
-     + `${noArt.length ? ' -> ' + noArt.join('; ') : ''}`);
+  ok(!artFaults.length,
+     `every card illustration loads at its own aspect and no nav item`
+     + ` carries an icon${artFaults.length ? ' -> ' + artFaults.join('; ') : ''}`);
 
-  // AND NONE IN SEARCH EITHER, where the thumbnail used to sit. The swatch
-  // stays, tinted, because it is the colour cue that ties a result to its
-  // card -- and it is the slot the thumbnail comes back to.
-  await open(PAGES.home);
-  await page.fill('#templateSearch', 'template');
-  await page.waitForTimeout(170);
-  const result = await page.evaluate(() => {
-    const r = document.querySelector('.ui-result');
-    const art = r.querySelector('.ui-result-art');
+  // THE ONE RECORD WITHOUT A DRAWING is the Challenge calendar, and the card
+  // it makes has no <img> rather than a broken one. Asserted by COUNTING
+  // rather than by naming it, so adding its drawing later simply makes the
+  // numbers equal and nothing here has to be edited.
+  await open(PAGES.start);
+  const gap = await page.evaluate(() => {
+    const cards = [...document.querySelectorAll('.ui-card')];
     return {
-      imgs: r.querySelectorAll('img').length,
-      swatch: !!art,
-      tinted: art ? getComputedStyle(art).backgroundColor : null,
+      cards: cards.length,
+      imgs: document.querySelectorAll('.ui-card img').length,
+      arts: document.querySelectorAll('.ui-card-art').length,
     };
   });
-  ok(result.imgs === 0 && result.swatch
-     && result.tinted !== 'rgba(0, 0, 0, 0)',
-     `a search result keeps its tinted swatch and carries no thumbnail -> `
-     + `${result.imgs} images, swatch ${result.tinted}`);
+  ok(gap.imgs === gap.arts && gap.arts <= gap.cards,
+     `a template with no illustration carries no image -> ${gap.arts} drawings`
+     + ` on ${gap.cards} cards, ${gap.imgs} images in all`);
 
-  // THE FOLDER IS GONE, which is what the references above would 404 on.
-  const dead = await page.request.get(BASE + '/assets/artkit/illustrations/article.svg');
-  ok(dead.status() === 404,
-     `and the illustrations folder is deleted -> ${dead.status()} on a former file`);
+  // AND A SEARCH RESULT CARRIES ITS THUMBNAIL beside the tinted swatch,
+  // which is the colour cue that ties a result to its card. The swatch is
+  // unconditional and the thumbnail is not, for the same reason as above.
+  await open(PAGES.home);
+  await page.fill('#templateSearch', 'today');
+  await page.waitForTimeout(170);
+  const result = await page.evaluate(() => {
+    const rows = [...document.querySelectorAll('.ui-result')];
+    const swatches = rows.map((r) => r.querySelector('.ui-result-art'));
+    const first = swatches[0];
+    return {
+      rows: rows.length,
+      swatches: swatches.filter(Boolean).length,
+      thumbs: rows.filter((r) => r.querySelector('img')).length,
+      broken: rows.filter((r) => {
+        const i = r.querySelector('img');
+        return i && (!i.complete || i.naturalWidth === 0);
+      }).length,
+      tinted: first ? getComputedStyle(first).backgroundColor : null,
+    };
+  });
+  ok(result.rows > 0 && result.swatches === result.rows && result.thumbs > 0
+     && result.broken === 0 && result.tinted !== 'rgba(0, 0, 0, 0)',
+     `a search result keeps its tinted swatch and carries its thumbnail -> `
+     + `${result.rows} rows, ${result.thumbs} thumbnails, swatch ${result.tinted}`);
+
+  // THE DRAWINGS ARE FLAT SVG and nothing else: no script, no external
+  // reference and no embedded raster, which is what makes them safe to
+  // serve from the interface at all.
+  const artFiles = fs.readdirSync(path.join(ROOT, 'assets/artkit/illustrations'))
+    .filter((f) => f.endsWith('.svg'));
+  const unsafe = artFiles.filter((f) => {
+    const svg = fs.readFileSync(path.join(ROOT, 'assets/artkit/illustrations', f), 'utf8');
+    return /<script|xlink:href|data:image|<image\b|href\s*=\s*["']https?:/i.test(svg);
+  });
+  ok(artFiles.length > 0 && !unsafe.length,
+     `all ${artFiles.length} illustrations are flat SVG`
+     + `${unsafe.length ? ' -> ' + unsafe.join(', ') : ''}`);
 
   /* ---------------- THE INTERFACE IS NOT THE GRAPHICS ---------------- */
 

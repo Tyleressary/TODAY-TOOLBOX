@@ -98,10 +98,17 @@
       n.setAttribute('aria-selected', 'false');
       n.dataset.index = String(i);
 
-      // THE SWATCH STAYS, the thumbnail does not: it is the colour cue that
-      // ties a result to its card, and it is the slot the illustration
-      // returns to when there is one to put in it.
+      // The swatch is the colour cue that ties a result to its card, and it
+      // carries that card's own drawing when there is one. GUARDED on the
+      // record: a template with no supplied artwork keeps the tint alone
+      // rather than requesting a file that is not there.
       const art = el('span', 'ui-result-art t-' + (t.tint || 'peach'));
+      if (t.art) {
+        const img = el('img');
+        img.src = root + 'assets/artkit/illustrations/' + t.art + '.svg';
+        img.alt = '';
+        art.appendChild(img);
+      }
 
       const text = el('span', 'ui-result-text');
       text.appendChild(el('span', 'ui-result-name', t.name));

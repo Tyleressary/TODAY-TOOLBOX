@@ -279,14 +279,27 @@ a.ui-card:active { transform: translateY(-1px); }
   height: 25px;
 }
 
+/* THE SUPPLIED DRAWINGS ARE 240x200, so every box here is that 6:5 and the
+   artwork is never stretched. A card with no `art` in its record simply has
+   no second column, which is what the Challenge calendar is until a
+   calendar arrives. */
+.ui-card-art {
+  flex: none;
+  width: 264px;
+  height: 220px;
+  display: block;
+}
+
 /* A THREE-COLUMN CARD IS 438 WIDE and keeps its own tighter padding, which
-   is measured off the Social reference. It mattered most while the cards
-   carried illustrations -- at the two-column card's 40px padding and 272px
-   drawing the text column came to 146 and names broke INSIDE THE WORD
-   ("Sheinel/le", "Franchi/ses") -- and it is kept now that the drawings are
-   out, because it is the reference's own number and because the artwork
-   returns to a card whose proportions have not moved. */
+   is measured off the Social reference, with a drawing to match. The
+   arithmetic is what matters: 438 less 2x28 of padding, 12 of gap and a
+   180px drawing leaves a 190px text column, and at 190 every name in the
+   registry sets on WHOLE WORDS. Give it the two-column card's 40/264 and
+   the column falls to 146, where names broke inside the word --
+   "Sheinel/le", "Franchi/ses" -- which is not the natural wrapping the
+   brief asks for. */
 .ui-grid.is-three .ui-card { padding: 30px 28px; gap: 12px; }
+.ui-grid.is-three .ui-card-art { width: 180px; height: 150px; }
 
 .ui-card-soon {
   display: block;
@@ -306,6 +319,7 @@ a.ui-card:active { transform: translateY(-1px); }
 }
 
 .ui-card.is-soon .ui-card-title { color: var(--ui-ink-dim); }
+.ui-card.is-soon .ui-card-art { opacity: .55; }
 
 /* ---- the tints ---- */
 
@@ -343,6 +357,8 @@ a.ui-card:active { transform: translateY(-1px); }
 
 @media (max-width: 1380px) {
   :root { --ui-title-size: 52px; --ui-card-title: 42px; --ui-card-title-3: 36px; }
+  .ui-card-art { width: 228px; height: 190px; }
+  .ui-grid.is-three .ui-card-art { width: 156px; height: 130px; }
 }
 
 @media (max-width: 1180px) {
@@ -351,6 +367,7 @@ a.ui-card:active { transform: translateY(-1px); }
   .ui-grid.is-three { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ui-grid.is-three .ui-card-title { font-size: var(--ui-card-title); }
   .ui-grid.is-three .ui-card { padding: 30px 40px; gap: 16px; }
+  .ui-grid.is-three .ui-card-art { width: 228px; height: 190px; }
 }
 
 @media (max-width: 820px) {

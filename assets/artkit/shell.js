@@ -30,20 +30,16 @@
 
   const SVGNS = 'http://www.w3.org/2000/svg';
 
-  /* ---------- the artwork slots, empty for now ----------
-     THE SIDEBAR'S ICONS AND THE CARDS' ILLUSTRATIONS ARE BOTH OUT, by
-     request, until stronger designs exist for them. This is an INTERIM
-     state and is built as one: every slot stays and no geometry moves, so
-     the real artwork drops into the space it was measured for rather than
-     making every column, gutter and card height move twice.
-     What is kept: the `icon` field on each section record, the `art` field
-     on each template, `--ui-card-h` at its measured 304px, and the result
-     row's tinted swatch. What is gone: the `ICONS` map with its six paths,
-     `icon()`, the `<img>` on a card and the one in a search result.
-     IT IS A DEVIATION FROM THE BRIEF, which asks for sidebar icons in its
-     section 4 and an illustration system in its section 8. It was asked
-     for and is recorded in CLAUDE.md as a decision, so do not read the
-     brief later and "fix" it back. */
+  /* ---------- the sidebar carries no icons ----------
+     THE CARD ILLUSTRATIONS ARE BACK -- a supplied set, drawn properly and
+     named by destination -- and the SIDEBAR'S ICONS ARE NOT. The six I drew
+     came out with them and nothing has replaced them, so the navigation is
+     its labels alone and the `icon` field stays on each section record as
+     the slot a supplied set would fill.
+     IT IS A DEVIATION FROM THE BRIEF, whose section 4 asks for an icon
+     beside each destination. It was asked for and is recorded in CLAUDE.md
+     as a decision, so do not read the brief later and "fix" it back by
+     drawing six more. */
 
   function arrow() {
     const svg = document.createElementNS(SVGNS, 'svg');
@@ -217,6 +213,18 @@
     else text.appendChild(arrow());
 
     card.appendChild(text);
+    // GUARDED ON THE RECORD CARRYING ONE. The supplied set is fourteen
+    // drawings against fifteen cards, so a record without `art` renders a
+    // card with no illustration rather than requesting a file that is not
+    // there -- and the same guard is what let the whole set be out at once
+    // while stronger designs were being made.
+    if (t.art) {
+      const art = el('img', 'ui-card-art');
+      art.src = ROOT + 'assets/artkit/illustrations/' + t.art + '.svg';
+      art.alt = '';
+      art.setAttribute('aria-hidden', 'true');
+      card.appendChild(art);
+    }
     li.appendChild(card);
     return li;
   }

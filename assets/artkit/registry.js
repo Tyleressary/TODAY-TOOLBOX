@@ -53,62 +53,66 @@
   // `keywords` is what search matches beyond the name -- the words a writer
   // would actually type, including the brand, the franchise and the thing
   // they are trying to make.
+  // `art` NAMES A SUPPLIED FILE and is OPTIONAL: the drawings are named by
+  // destination by whoever drew them, and the registry takes those names
+  // verbatim so a resupplied file drops in with nothing edited. A record
+  // with no `art` renders a card with no illustration.
   const TEMPLATES = [
     /* ---- the four category cards on the home page ---- */
     { id: 'today', name: 'TODAY.com', parent: 'home', order: 1,
-      href: 'editorial-templates/index.html', tint: 'peach', art: 'article',
+      href: 'editorial-templates/index.html', tint: 'peach', art: 'today-com',
       keywords: ['editorial', 'article', 'web', 'dotcom', 'today.com'] },
     { id: 'social', name: 'Social', parent: 'home', order: 2,
-      href: 'social-templates/index.html', tint: 'yellow', art: 'phone',
+      href: 'social-templates/index.html', tint: 'yellow', art: 'social',
       keywords: ['instagram', 'post', 'story', 'carousel', 'feed'] },
     { id: 'start', name: 'Start TODAY', parent: 'home', order: 3,
-      href: 'start-today/index.html', tint: 'mint', art: 'sneaker',
+      href: 'start-today/index.html', tint: 'mint', art: 'start-today',
       keywords: ['fitness', 'health', 'challenge', 'walk', 'workout'] },
     { id: 'podcasts', name: 'TODAY Podcasts', parent: 'home', order: 4,
-      status: 'soon', tint: 'lavender', art: 'mic',
+      status: 'soon', tint: 'lavender', art: 'today-podcasts',
       keywords: ['audio', 'episode', 'show', 'listen'] },
 
     /* ---- TODAY.com ---- */
     { id: 'split-image', name: 'Split image template', parent: 'today', order: 1,
-      href: 'split-image/index.html', tint: 'lavender', art: 'split',
+      href: 'split-image/index.html', tint: 'lavender', art: 'split-image',
       keywords: ['split', 'two', 'side by side', 'compare', 'before after'] },
     { id: 'trivia', name: 'Trivia template', parent: 'today', order: 2,
       href: 'editorial-templates/trivia-tease/index.html', tint: 'blue',
-      art: 'question',
+      art: 'trivia',
       keywords: ['quiz', 'question', 'answer', 'tease', 'game'] },
     { id: 'word', name: 'Word template', parent: 'today', order: 3,
       href: 'editorial-templates/word-explain/index.html', tint: 'coral',
-      art: 'type',
+      art: 'word',
       keywords: ['word', 'definition', 'explain', 'glossary', 'meaning'] },
     { id: 'tease-kit', name: 'Tease image branding kit', parent: 'today', order: 4,
       href: 'editorial-templates/tease-image-branding-kit/index.html',
-      tint: 'mint', art: 'landscape',
+      tint: 'mint', art: 'tease-image',
       keywords: ['tease', 'branding', 'kit', 'thumbnail', 'image'] },
 
     /* ---- Social ---- */
     { id: 'social-today', name: 'TODAY', parent: 'social', order: 1,
       href: 'social-templates/social-card/index.html', tint: 'blue',
-      art: 'tv',
+      art: 'today',
       keywords: ['carousel', 'builder', 'headline', 'quote', 'text', 'meme',
                  'card', 'show'] },
     { id: 'food', name: 'TODAY Food', parent: 'social', order: 2,
-      href: 'social-templates/food/index.html', tint: 'coral', art: 'plate',
+      href: 'social-templates/food/index.html', tint: 'coral', art: 'today-food',
       keywords: ['food', 'recipe', 'cooking club', 'ingredients', 'cook',
                  'meal', 'dish', 'cover'] },
     { id: 'jenna', name: 'Jenna & Sheinelle', parent: 'social', order: 3,
       href: 'social-templates/jenna-sheinelle/index.html', tint: 'lavender',
-      art: 'bubbles',
+      art: 'jenna-sheinelle',
       keywords: ['jenna', 'sheinelle', 'hoda', 'talk', 'conversation'] },
     { id: 'franchises', name: 'Franchises', parent: 'social', order: 4,
       href: 'social-templates/franchises/index.html', tint: 'yellow',
-      art: 'stack',
+      art: 'franchises',
       keywords: ['commercial break', 'franchise', 'our 1 question', 'title',
                  'quote', 'discussion', 'series'] },
     { id: 'read-jenna', name: 'Read with Jenna', parent: 'social', order: 5,
-      status: 'soon', tint: 'mint', art: 'book',
+      status: 'soon', tint: 'mint', art: 'read-with-jenna',
       keywords: ['book', 'club', 'reading', 'jenna bush hager'] },
     { id: 'parents', name: 'TODAY Parents', parent: 'social', order: 6,
-      status: 'soon', tint: 'cream', art: 'family',
+      status: 'soon', tint: 'cream', art: 'today-parents',
       keywords: ['parents', 'family', 'kids', 'children'] },
 
     /* ---- Start TODAY ---- */
@@ -116,9 +120,13 @@
     // which is also what gives the section a card. Its URL is unchanged --
     // it still lives under editorial-templates/ -- because moving the folder
     // would break every link anyone has saved.
+    // NO `art`: the supplied set is fourteen drawings and this is the
+    // fifteenth card, so it renders without one until a calendar arrives.
+    // `art` is optional everywhere it is read, which is what makes that a
+    // clean card rather than a request for a file that does not exist.
     { id: 'calendar', name: 'Challenge calendar template', parent: 'start',
       order: 1, href: 'editorial-templates/calendar/index.html',
-      tint: 'mint', art: 'calendar',
+      tint: 'mint',
       keywords: ['challenge', 'calendar', 'walk', 'month', 'plan', 'fitness',
                  'start today', 'workout'] },
   ];
