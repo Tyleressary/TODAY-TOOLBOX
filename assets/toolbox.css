@@ -877,8 +877,28 @@ body.artkit {
    THE ARTKIT HEADER — one bar on every editing page
    =================================================================== */
 
+/* THE BAR MATCHES THE LIBRARY'S HEADER and keeps its own depth to the
+   pixel. It was a floating white pill -- a radius, a border all round and a
+   soft lift -- on the lavender ground; the library's header is flat white
+   with one rule under it, and a writer moving between the two should not
+   feel they have changed product. So the surface, the border and the lift
+   move from the INNER element to this one.
+   THE DEPTH IS WHAT MUST NOT MOVE. The editing canvas's height budget is
+   measured against this bar, so a pixel here is a pixel off every card.
+   `.app-header-inner` keeps its 58px min-height and its 10px of padding,
+   and this rule's own padding is halved from 12/0 to 6/6 -- the same 70 in
+   total, measured before and after, with the cards still 504x630 and
+   480x600 at 1440x900. */
 .app-header {
-  padding: var(--space-2) var(--gutter) 0;
+  /* 6 + 58 + 5 + the 1px rule = the 70 this bar has always measured. The
+     padding is a pixel short at the foot BECAUSE the rule is new: without
+     that the bar would stand at 71. The canvases are provably unmoved
+     either way -- their budget is a constant rather than this height -- but
+     a bar that measures what it always measured is one fewer thing for the
+     next change to trip over. */
+  padding: 6px var(--gutter) 5px;
+  background: #ffffff;
+  border-bottom: 1px solid #e6e8eb;
 }
 
 .app-header-inner {
@@ -898,10 +918,11 @@ body.artkit {
   max-width: 1600px;
   margin: 0 auto;
   padding: 10px var(--space-3);
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow);
+  /* The surface, the border and the lift are the BAR's now -- see above. */
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
 }
 
 /* THE SUPPLIED LOCKUP, one piece of artwork. It was the TODAY mark with
@@ -916,7 +937,7 @@ body.artkit {
   min-width: 0;
   margin: 0;
   padding-right: var(--space-3);
-  border-right: 1px solid var(--line);
+  border-right: 1px solid #e6e8eb;
 }
 
 .app-logo {
@@ -955,8 +976,9 @@ body.artkit {
 .app-home:hover { background: var(--select-tint); }
 
 /* The export sits hard right, which is the only thing in the bar that is
-   not navigation. */
-.app-export { margin-left: auto; }
+   not navigation. The search takes the `auto` now and Export a fixed gap
+   after it, so the pair is right-aligned and Export is still last. */
+.app-export { margin-left: var(--space-3); }
 .btn-icon { width: 17px; height: 17px; display: block; }
 .btn img.btn-icon { flex: 0 0 auto; }
 

@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Help | TODAY Artkit</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700;900&display=swap">
+<link rel="stylesheet" href="../assets/artkit/search.css?v=1">
+<link rel="stylesheet" href="../assets/artkit/shell.css?v=1">
+<style>
+  /* Help is the one page that is prose rather than a shelf of templates, so
+     it carries its own narrow measure. Nothing else here needs a rule. */
+  .help-body { max-width: 62ch; }
+  .help-body h3 {
+    font: 900 26px/1.2 'Source Sans 3', system-ui, sans-serif;
+    margin: 34px 0 10px;
+  }
+  .help-body p,
+  .help-body li {
+    font: 400 18px/1.55 'Source Sans 3', system-ui, sans-serif;
+    color: var(--ui-ink);
+  }
+  .help-body ul { padding-left: 1.2em; }
+  .help-body li { margin: 6px 0; }
+  .help-body a { color: var(--ui-ink); }
+</style>
+</head>
+<!-- A page that is NOT a shelf of templates carries its own content in an
+     element marked `data-ui-content`; the shell moves it into the main
+     column in place of the card grid. That is what lets one shell serve a
+     page like this without forking it or inventing a card for something that
+     is not a tool. -->
+<body class="artkit-ui" data-root="../" data-section="help">
+<div class="help-body" data-ui-content hidden>
+  <p>Artkit is the TODAY team&rsquo;s own library of graphic templates. Pick a
+     brand from the left, choose a template, make the graphic and export it.</p>
+
+  <h3>Finding a template</h3>
+  <p>The sidebar holds one section per brand, and each section&rsquo;s page shows
+     the templates it offers. If you already know roughly what you want, the
+     search at the top of every page is quicker: it matches template names,
+     brands, franchises and the words people actually use, so
+     <em>recipe</em> finds TODAY Food and <em>Commercial Break</em> finds
+     Franchises.</p>
+
+  <h3>Coming soon</h3>
+  <p>A card marked <strong>Coming soon</strong> is a template the team has
+     planned but not built. It is deliberately not clickable &mdash; there is
+     nothing behind it yet.</p>
+
+  <h3>Making a graphic</h3>
+  <ul>
+    <li>Click into the copy on the card itself to type. The text you see is
+        the text that exports.</li>
+    <li>Straight quotes, three-period ellipses and double hyphens are
+        converted to proper typography as you paste and as you leave a
+        field.</li>
+    <li>The type sizes, spacing and layout are the template&rsquo;s. Where copy
+        will not fit, the card says so rather than shrinking the type past
+        what the design allows.</li>
+    <li><strong>Export</strong> sits at the top right of a workspace. The
+        file name format is <code>subject-initials-YYMMDD</code>, and the
+        date is filled in for you.</li>
+  </ul>
+
+  <h3>Your work is saved on this computer</h3>
+  <p>Each workspace remembers the cards you have made, in this browser on this
+     machine. It is not synced, so a card made on one computer will not appear
+     on another, and two tabs open on the same workspace will overwrite each
+     other.</p>
+
+  <h3>Something wrong?</h3>
+  <p>If a template renders incorrectly, exports the wrong size, or a tool you
+     need is missing, tell the team that maintains Artkit &mdash; include the
+     template, what you typed and what you expected.</p>
+</div>
+<script src="../assets/artkit/registry.js?v=1"></script>
+<script src="../assets/artkit/search.js?v=1"></script>
+<script src="../assets/artkit/shell.js?v=1"></script>
+</body>
+</html>

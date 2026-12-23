@@ -7,6 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Bodoni:ital,wght@0,400..700;1,400..700&family=Source+Sans+3:wght@400;600;700;900&display=swap">
+<link rel="stylesheet" href="../../assets/artkit/search.css?v=1">
 <link rel="stylesheet" href="../../assets/toolbox.css?v=21">
 <link rel="stylesheet" href="style.css?v=12">
 </head>
@@ -31,12 +32,13 @@
       <a class="app-home" href="../../index.html" aria-label="Artkit home" title="Artkit home">
         <img src="../../assets/artkit/icon-home.png?v=1" alt="" aria-hidden="true">
       </a>
+      <div class="app-search-slot" id="appSearch" data-root="../../"></div>
       <button type="button" class="btn btn-export app-export" id="exportBtn">
         <img src="../../assets/artkit/icon-download.png?v=1" alt="" aria-hidden="true"
              class="btn-icon">
         Export
       </button>
-    </div>
+      </div>
   </header>
   <main class="tool-main">
     <section class="upload-row" id="uploadRow" aria-label="Image uploads"></section>
@@ -76,6 +78,10 @@
       </div>
     </form>
   </dialog>
+
+  <script src="../../assets/artkit/registry.js?v=1"></script>
+
+  <script src="../../assets/artkit/search.js?v=1"></script>
 
   <script src="../../assets/export-ui.js?v=1"></script>
   <script src="app.js?v=12"></script>

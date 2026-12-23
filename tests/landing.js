@@ -33,47 +33,56 @@ const LABEL = `(el) => el.innerHTML.replace(/<br\\s*\\/?>/g, ' ')
     await page.waitForTimeout(400);
   };
 
-  /* ---- the Social Templates page ---- */
+  /* ---- the Social library ---- */
+
+  // THE PAGE IS THE APPLICATION SHELL NOW, built from the registry, and the
+  // tiles are illustrated cards -- so the selectors here moved with it. What
+  // did NOT move is the requirement this file exists for: a template that is
+  // announced but not built must have no way in. The mechanism is the same
+  // one the tiles used, which is why the checks below read almost as they
+  // did. The grid, the search and the breadcrumbs are tests/artkit-ui.js's.
 
   await open('/social-templates/index.html');
-  const tiles = await page.evaluate((src) => {
-    const label = eval(src);
-    return [...document.querySelectorAll('.card-grid > li')].map((li) => {
-      const t = li.querySelector('.template-tile');
+  await page.waitForFunction(() => document.body.dataset.shell === 'ready');
+  const tiles = await page.evaluate(() => {
+    return [...document.querySelectorAll('.ui-grid > li')].map((li) => {
+      const t = li.querySelector('.ui-card');
       const cs = getComputedStyle(t);
       const r = t.getBoundingClientRect();
-      const note = li.querySelector('.tile-soon');
+      const note = li.querySelector('.ui-card-soon');
+      const name = li.querySelector('.ui-card-title');
       return {
         tag: t.tagName, href: t.getAttribute('href'),
         soon: t.classList.contains('is-soon'),
-        name: label(li.querySelector('.tile-label')),
+        name: name.textContent.replace(/\s+/g, ' ').trim(),
         note: note ? note.textContent.trim() : null,
         inAnchor: t.tagName !== 'A' && !!t.closest('a'),
         w: Math.round(r.width), h: Math.round(r.height),
-        bg: cs.backgroundColor, cursor: cs.cursor, select: cs.userSelect,
-        ink: getComputedStyle(li.querySelector('.tile-label')).color,
+        bg: cs.backgroundColor, cursor: cs.cursor,
+        arrow: !!li.querySelector('.ui-card-arrow'),
+        ink: getComputedStyle(name).color,
       };
     });
-  }, LABEL);
+  });
 
   const live = tiles.filter((t) => !t.soon);
   const soon = tiles.filter((t) => t.soon);
 
   ok(tiles.length === 6 && live.length === 4 && soon.length === 2,
-     `six tiles, four live and two announced -> ${tiles.length} / ${live.length} / ${soon.length}`);
-  ok(live[0].name === 'TODAY' && live[0].href === 'social-card/index.html',
-     `the Carousel Builder is TODAY now and its link is untouched -> "${live[0].name}" `
+     `six cards, four live and two announced -> ${tiles.length} / ${live.length} / ${soon.length}`);
+  // THE DESTINATIONS ARE UNTOUCHED BY THE REDESIGN, which is the point: the
+  // folders did not move, only what the interface calls them. They are
+  // root-relative now, because the registry stores them that way.
+  ok(live[0].name === 'TODAY' && /social-card\/index\.html$/.test(live[0].href),
+     `the Carousel Builder is TODAY and its link is untouched -> "${live[0].name}" `
      + `-> ${live[0].href}`);
-  ok(live[1].name === 'TODAY Food' && live[1].href === 'food/index.html',
+  ok(live[1].name === 'TODAY Food' && /food\/index\.html$/.test(live[1].href),
      `Cooking Club is TODAY Food and its link is untouched -> "${live[1].name}" `
      + `-> ${live[1].href}`);
-  // Jenna & Sheinelle was announced and is built: the tile is an anchor now,
-  // which is the whole of opening one -- the is-soon rule is the mechanism,
-  // so dropping the class and giving it an href is the entire change.
   ok(live[2].name === 'Jenna & Sheinelle'
-     && live[2].href === 'jenna-sheinelle/index.html',
+     && /jenna-sheinelle\/index\.html$/.test(live[2].href),
      `Jenna & Sheinelle is live -> "${live[2].name}" -> ${live[2].href}`);
-  ok(live[3].name === 'Franchises' && live[3].href === 'franchises/index.html',
+  ok(live[3].name === 'Franchises' && /franchises\/index\.html$/.test(live[3].href),
      `and Franchises opens its own workspace -> "${live[3].name}" -> ${live[3].href}`);
   ok(soon.map((t) => t.name).join(' | ') === 'Read with Jenna | TODAY Parents',
      `the two still announced, in order -> ${soon.map((t) => t.name).join(' | ')}`);
@@ -84,21 +93,21 @@ const LABEL = `(el) => el.innerHTML.replace(/<br\\s*\\/?>/g, ' ')
      + 'open in a tab or drag to the address bar');
   ok(soon.every((t) => /coming soon/i.test(t.note || '')),
      `each says so out loud -> "${soon[0].note}"`);
-  ok(soon.every((t) => t.cursor === 'default' && t.select === 'none'),
-     `no pointer and no text selection -> ${soon[0].cursor} / ${soon[0].select}`);
+  ok(soon.every((t) => t.cursor === 'default' && !t.arrow),
+     `no pointer and no arrow -> ${soon[0].cursor}, arrow ${soon[0].arrow}`);
 
   // ... and it still has to look like part of the page.
   ok(soon.every((t) => t.w === live[0].w && t.h === live[0].h),
-     `the same tile at the same size -> ${soon[0].w}x${soon[0].h} against `
+     `the same card at the same size -> ${soon[0].w}x${soon[0].h} against `
      + `${live[0].w}x${live[0].h}`);
-  ok(soon.every((t) => t.bg !== live[0].bg && t.bg !== live[1].bg && t.ink !== live[0].ink),
-     `pale rather than saturated, with the name in the body ink -> ${soon[0].bg} / ${soon[0].ink}`);
+  ok(soon.every((t) => t.ink !== live[0].ink),
+     `with the name in the dimmed ink -> ${soon[0].ink} against ${live[0].ink}`);
   ok(new Set(soon.map((t) => t.bg)).size === soon.length,
-     'each in its own colour, as the live tiles are');
+     'each in its own tint, as the live cards are');
 
   // Tab must walk straight past them.
   const stops = [];
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < 14; i++) {
     await page.keyboard.press('Tab');
     stops.push(await page.evaluate(() => {
       const a = document.activeElement;
@@ -110,7 +119,7 @@ const LABEL = `(el) => el.innerHTML.replace(/<br\\s*\\/?>/g, ' ')
      `the keyboard never lands on one -> ${[...new Set(stops)].join(', ')}`);
 
   const was = page.url();
-  await page.locator('.is-soon').first().click({ force: true });
+  await page.locator('.ui-card.is-soon').first().click({ force: true });
   await page.waitForTimeout(300);
   ok(page.url() === was, 'and a click on one navigates nowhere at all');
 
@@ -118,7 +127,8 @@ const LABEL = `(el) => el.innerHTML.replace(/<br\\s*\\/?>/g, ' ')
 
   for (const [i, title] of [[0, 'TODAY | TODAY Artkit'], [1, 'TODAY Food | TODAY Artkit']]) {
     await open('/social-templates/index.html');
-    await page.locator('.card-grid .template-tile[href]').nth(i).click();
+    await page.waitForFunction(() => document.body.dataset.shell === 'ready');
+    await page.locator('.ui-grid .ui-card[href]').nth(i).click();
     await page.waitForLoadState('networkidle');
     await page.waitForTimeout(1200);
     const r = await page.evaluate(() => {
@@ -152,6 +162,11 @@ const LABEL = `(el) => el.innerHTML.replace(/<br\\s*\\/?>/g, ' ')
         // the two supplied icons, and no drawn glyph left behind
         iconFiles: icons.map((i) => i.src.split('/').pop().split('?')[0]).sort(),
         iconsLoaded: icons.every((i) => i.complete && i.naturalWidth > 0),
+        // ONE drawn glyph is expected now and exactly one: the search
+        // field's magnifier. The point of this count was that no HAND-DRAWN
+        // substitute for the two supplied PNG icons was left behind, and
+        // that still holds -- the glass belongs to a control that did not
+        // exist when the count was written.
         drawnGlyphs: h ? h.querySelectorAll('svg').length : -1,
         // the workspace itself must still be there
         canvas: !!document.getElementById('canvas'),
@@ -173,8 +188,9 @@ const LABEL = `(el) => el.innerHTML.replace(/<br\\s*\\/?>/g, ' ')
     ok(Math.abs(r.aspect - 7.252) < 0.005 && r.logo > 0,
        `at the artwork's own proportions -> ${r.aspect}:1, drawn ${r.logo}px tall`);
     ok(r.iconFiles.join() === 'icon-download.png,icon-home.png' && r.iconsLoaded
-       && r.drawnGlyphs === 0,
-       `and the two supplied icons, with no drawn glyph left -> ${r.iconFiles.join(', ')}`);
+       && r.drawnGlyphs === 1,
+       `and the two supplied icons, with only the search's glass drawn -> `
+       + `${r.iconFiles.join(', ')}, ${r.drawnGlyphs} svg`);
     ok(r.exportBtn && /index\.html$/.test(r.home || ''),
        `an Export button and a way home -> ${r.home}`);
     ok(/index\.html$/.test(r.brandHref || '') && r.brandHref === r.home,
@@ -189,10 +205,13 @@ const LABEL = `(el) => el.innerHTML.replace(/<br\\s*\\/?>/g, ' ')
     await page.click('.app-brand-link');
     await page.waitForLoadState('networkidle');
     await page.waitForTimeout(300);
-    // The home page's band is gone -- its lockup is the bar's now -- so what
-    // says we arrived is the bar's own unlinked mark.
-    ok(/\/index\.html$/.test(page.url()) && !!(await page.$('.app-brand .app-logo'))
-       && !(await page.$('.app-brand-link')),
+    // The home page is the APPLICATION SHELL now, so what says we arrived is
+    // its own unlinked lockup and the library's heading -- the home page is
+    // the one page whose mark is not a link, being already there.
+    await page.waitForFunction(() => document.body.dataset.shell === 'ready');
+    ok(/\/index\.html$/.test(page.url()) && !!(await page.$('.ui-brand img'))
+       && !(await page.$('.ui-brand a'))
+       && (await page.$eval('.ui-title', (n) => n.textContent)) === 'Template library',
        `clicking the lockup lands on the Artkit home -> ${page.url().split('/').pop()}`);
   }
 
@@ -206,10 +225,12 @@ const LABEL = `(el) => el.innerHTML.replace(/<br\\s*\\/?>/g, ' ')
   // of them survived anywhere. The depth is checked on every page because
   // it is what the card's height budget is measured against -- a bar a few
   // pixels deeper on one page would be a smaller card on it.
+  // THE LIBRARY PAGES LEFT THIS LIST. They carry the application shell now
+  // -- a deeper header over a persistent sidebar -- which tests/artkit-ui.js
+  // checks on its own terms. What remains here is every page that holds a
+  // CANVAS, which is where `.app-header` still lives and where its depth is
+  // what the card's height budget is measured against.
   const SHELL = [
-    ['/index.html', 'home'],
-    ['/editorial-templates/index.html', 'landing'],
-    ['/social-templates/index.html', 'landing'],
     ['/editorial-templates/calendar/index.html', 'tool'],
     ['/editorial-templates/trivia-tease/index.html', 'tool'],
     ['/editorial-templates/word-explain/index.html', 'tool'],
@@ -335,14 +356,24 @@ const LABEL = `(el) => el.innerHTML.replace(/<br\\s*\\/?>/g, ' ')
   for (const u of ['/index.html', '/editorial-templates/index.html', '/split-image/index.html',
                    '/editorial-templates/calendar/index.html']) {
     await open(u);
-    const r = await page.evaluate(() => ({
-      v: [...document.querySelectorAll('link[href*="toolbox.css"]')]
-        .map((l) => (l.getAttribute('href').split('?')[1] || '')).join(),
-      styled: getComputedStyle(document.body).backgroundColor,
-      links: [...document.querySelectorAll('a[href]')].length,
-    }));
-    ok(r.v.startsWith('v=') && r.links > 0,
-       `${u} still styled at ${r.v}, ${r.links} links on it`);
+    // EVERY LOCAL STYLESHEET CARRIES ITS CACHE-BUSTING QUERY. This used to
+    // name toolbox.css, which was the only one; a library page loads the
+    // shell's instead, so the check reads whatever local sheet the page
+    // actually links rather than a file name that is no longer universal.
+    const r = await page.evaluate(() => {
+      const local = [...document.querySelectorAll('link[rel="stylesheet"]')]
+        .filter((l) => !/^https?:/.test(l.getAttribute('href')));
+      return {
+        sheets: local.map((l) => l.getAttribute('href').split('/').pop()),
+        unversioned: local
+          .filter((l) => !/\?v=/.test(l.getAttribute('href')))
+          .map((l) => l.getAttribute('href')),
+        links: [...document.querySelectorAll('a[href]')].length,
+      };
+    });
+    ok(r.sheets.length > 0 && r.unversioned.length === 0 && r.links > 0,
+       `${u} still styled, every local sheet versioned -> `
+       + `${r.sheets.join(', ')}, ${r.links} links on it`);
   }
 
   ok(errs.length === 0, 'no js errors' + (errs.length ? ': ' + errs.join(' | ') : ''));

@@ -6,48 +6,18 @@
 <title>TODAY Artkit</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Bodoni:ital,wght@0,400..700;1,400..700&family=Source+Sans+3:wght@400;600;700;900&display=swap">
-<link rel="stylesheet" href="assets/toolbox.css?v=21">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700;900&display=swap">
+<link rel="stylesheet" href="assets/artkit/search.css?v=1">
+<link rel="stylesheet" href="assets/artkit/shell.css?v=1">
 </head>
-<body class="artkit">
-  <header class="app-header">
-    <!-- THE ARTKIT BAR IS THE WHOLE HEADER, the same shell on every page of
-         the toolbox: the lockup and the way home at the left, Export hard
-         right where there is something to export, and NOTHING between them.
-         The centre slot held a template's own name and a way back elsewhere,
-         and it went by request with the lavender band and the line of
-         explanatory copy under it -- the bar says where you are, the page's
-         own content says what it is, and neither repeats the other.
-         Written in the markup rather than built by a script, so a page with
-         no canvas needs no JavaScript to show its own header. -->
-    <div class="app-header-inner">
-      <h1 class="app-brand">
-        <img src="assets/artkit/artkit-logo.png?v=1" alt="TODAY Artkit"
-             class="app-logo">
-      </h1>
-    </div>
-  </header>
-  <main class="page-shell">
-    <ul class="card-grid">
-      <li>
-        <a class="category-card fill-red" href="editorial-templates/index.html">
-          <span class="category-flap">
-            <span class="category-label">Editorial<br>Templates</span>
-          </span>
-        </a>
-      </li>
-      <li>
-        <a class="category-card fill-amber" href="social-templates/index.html">
-          <span class="category-flap">
-            <span class="category-label">Social<br>Templates</span>
-          </span>
-        </a>
-      </li>
-    </ul>
-  </main>
-
-  <footer class="site-footer">
-    <p>TODAY Artkit &mdash; internal team tools</p>
-  </footer>
+<!-- THE PAGE SAYS THREE THINGS: how far down it sits, which section it is
+     on, and its title. The header, the sidebar, the breadcrumb, the heading,
+     the cards and the search are all built from assets/artkit/registry.js by
+     assets/artkit/shell.js, so adding a template edits ONE record and no
+     page at all. -->
+<body class="artkit-ui" data-root="" data-section="home">
+<script src="assets/artkit/registry.js?v=1"></script>
+<script src="assets/artkit/search.js?v=1"></script>
+<script src="assets/artkit/shell.js?v=1"></script>
 </body>
 </html>

@@ -325,10 +325,10 @@ deliberately.
   placed both above and below centred text. At 75 or 100 there is nowhere legal
   to put one and the bubble appears frozen. Do not raise it without re-running
   the free-space count.
-- THE NAMES ON THE LANDING PAGES are the team's, and they live in the TILES
-  now: the brand band that used to carry a page's own name is gone with the
-  rest of the page furniture (see the bar's rule below), so what names a
-  workspace is the tile you click to reach it and the browser tab's title.
+- THE NAMES ON THE LANDING PAGES are the team's. They lived in the TILES for
+  a while; they live in the TEMPLATE REGISTRY now (see THE ARTKIT TEMPLATE
+  LIBRARY below), which is the one place a template's name, section,
+  destination and keywords are written down.
   The rule those names follow is unchanged -- the TODAY lockup plus the word
   that FOLLOWS "TODAY", so the Food workspace is TODAY Food and the Carousel
   Builder is called simply TODAY, with no word left after the mark.
@@ -439,7 +439,10 @@ deliberately.
   grid was derived from what these controls RENDER at (Place 160, Align
   98), so a tray that costs more pushes Place past its column. Measured at
   170 with a 3px tray, 166 with this one.
-- THE BAR IS THE WHOLE HEADER, ON EVERY PAGE OF THE TOOLBOX. It was asked to
+- THE BAR IS THE WHOLE HEADER ON EVERY WORKSPACE. It was the whole header on
+  all eleven pages until the library pages took the application shell below
+  -- a deeper header over a persistent sidebar -- so what follows now governs
+  the nine pages that hold a canvas. It was asked to
   be one shell everywhere -- the two workspaces had it and the other nine
   pages carried a `.brand-band` and a `.home-link` pill instead, two shells
   for one product -- and then asked to be ONLY that. It holds the lockup and
@@ -464,9 +467,11 @@ deliberately.
   the name. That is the pattern the band itself used where a page's name WAS
   the mark (`h1.brand-band-title`), and it costs no box: `.app-brand` sets
   `margin: 0` over a block-level image, measured at 58px before and after.
-  THE MARKUP IS WRITTEN INTO EACH PAGE rather than built by a script: a
-  landing page has no canvas and no reason to need JavaScript to show its own
-  header.
+  THE MARKUP WAS WRITTEN INTO EACH PAGE rather than built by a script, on the
+  grounds that a landing page has no canvas and no reason to need JavaScript
+  to show its own header. THAT IS REVERSED for the library pages -- see THE
+  ARTKIT TEMPLATE LIBRARY below, which says why. It still holds for the nine
+  WORKSPACES, whose bar is markup as it always was.
   EVERY BAR IS 58px, and `.app-header-inner` carries a `min-height` to make
   that true of the home page, whose bar holds only the 26px lockup and would
   otherwise stand at 48. 58 is the depth the bar already had -- the 36px
@@ -1735,6 +1740,143 @@ deliberately.
   leaves the recorded hashes byte-identical. The toolbar is no shorter for
   it: Logo (span 9) and Emphasis (span 7) already shared one row with
   Align's 8 making exactly 24.
+
+## The Artkit template library
+
+- THE INTERFACE AND THE GRAPHICS ARE TWO DESIGN SYSTEMS AND MUST STAY APART.
+  `assets/artkit/shell.css` styles how people FIND tools; the brands inside
+  the graphics -- `CARD_BG`, the Commercial Break presets, the Food corner,
+  every recorded hash -- live in the engines. An interface colour must never
+  reach an export, and `tests/artkit-ui.js` checks it in both directions: no
+  page that draws a card loads `shell.css`, and no library page loads
+  `toolbox.css`. The six default exports and `a14fcf56d18e9ea3`,
+  `dadee5dc637029f2`, `3944407463`, `c2fa0c9799848332` / `275844263992ebdb`
+  are byte-identical across the whole redesign, which is what says the rule
+  held.
+- EVERY NUMBER IS MEASURED off the three supplied 1672x941 references by
+  scanning them for runs of colour. The shell is the same in all three:
+  sidebar rule at **x=258**, content starting at **x=286** (a 28px gutter),
+  content right edge **1648** (a 24px margin), header rule at **y=110**.
+  Ground `#fefdfe`, every divider `#e6e8eb`.
+  WHERE THE REFERENCES DISAGREE WITH THEMSELVES the refinement is taken, as
+  the brief asks. Their grids drift -- columns of 656/684 on the two-column
+  pages and 438/448/454 on the three-column one -- and EQUAL COLUMNS AT ONE
+  24px GUTTER is what reproduces them: 3x438 + 2x24 is 1362 against a
+  measured 1363, and 2x670 + 24 is 1364 against the same 1363. Their tints
+  drift too (lavender reads `#ecd5fd`, `#eddafd` and `#ebd9fd` across the
+  three), so ONE palette ships: peach `#fedac9`, yellow `#feebb0`, mint
+  `#d9f8e2`, lavender `#ecd5fd`, blue `#c6f2fe`, coral `#fed5d4`, cream
+  `#fef3da`. The active navigation pill is the same peach as the TODAY.com
+  card, one token, so the two cannot drift apart.
+- THE TYPE IS MATCHED ON CAP HEIGHT, NOT ON ADVANCE WIDTH, and that is the
+  one place the references cannot be followed literally: they were drawn in
+  a narrower face than Source Sans 3, so matching widths sets this type
+  visibly too large. Measured on the homepage reference, "TODAY.com" inks 40
+  tall (cap plus the y's descender, 0.87em) -> **46px**, and "Template
+  library" inks 57 (ascender plus descender, 0.94em) -> **61px**. What ships
+  is 60 for a page title, 48 for a two-column card and 36 for a
+  three-column one.
+  A LONGER TITLE WRAPS AND IS NEVER SET SMALLER PER CARD. The size belongs to
+  the GRID, so a row cannot read as two hierarchies. A three-column card is
+  438 wide and takes its own padding (28) and illustration (178) rather than
+  a two-column card's (40 and 272): at the wider pair the text column came to
+  146px and names broke INSIDE THE WORD -- "Sheinel/le", "Franchi/ses" --
+  which is not the natural wrapping the brief asks for. At these numbers the
+  column is 190 and every name in the registry sets on whole words.
+- `assets/artkit/registry.js` IS THE ONE SOURCE OF TRUTH. Sections and
+  templates, each with a name, a section, a destination, an illustration, a
+  tint, a status, search keywords and an order. The sidebar, every library
+  page's cards, the breadcrumbs and the search all read it and nothing else,
+  so ADDING A TEMPLATE IS ONE RECORD and no page is edited at all.
+  HREFS ARE ROOT-RELATIVE AND NEVER ABSOLUTE, because GitHub Pages serves
+  this repository under a project subpath -- a leading slash resolves to the
+  user site's root and 404s. Each page declares its own prefix (`data-root`)
+  and `ArtkitRegistry.url()` joins the two, so one place does that
+  arithmetic; `tests/artkit-ui.js` fetches every destination from every depth
+  rather than trusting it.
+  FOLDER NAMES ARE NOT DISPLAY NAMES, which is this repository's standing
+  rule: `editorial-templates/` is TODAY.com on screen and
+  `social-templates/social-card/` is TODAY. Nothing moved on disk, so no
+  saved link broke.
+- `assets/artkit/shell.js` BUILDS THE SHELL FROM THE REGISTRY, and a library
+  page is three facts: its root prefix, its section and its title. THIS
+  REVERSES A RULE RECORDED ABOVE -- that a landing page's markup is written
+  into it so that it needs no JavaScript -- and the reversal is deliberate:
+  the brief asks for a registry that generates the cards, the navigation and
+  the search, and for adding a template not to mean editing several unrelated
+  pages. Search needs script in any case. The rule still holds for the nine
+  workspaces, whose bar is markup.
+  A PAGE MAY CARRY ITS OWN CONTENT instead of a grid by marking it
+  `data-ui-content`; the shell moves it into the main column. That is what
+  lets one shell serve Help without forking it or inventing a card for
+  something that is not a tool.
+- `assets/artkit/search.js` AND `search.css` ARE THEIR OWN FILES, because
+  BOTH the library shell and every workspace's bar carry the field and the
+  two must run one implementation rather than two that drift. A workspace
+  loads the registry and these two and NOTHING else of the library's -- never
+  `shell.css`, which would build a sidebar over an editing page. The field
+  self-mounts into an empty `<div id="appSearch">`, so a workspace needed no
+  init code and no engine was touched.
+  IT MATCHES NAMES, SECTIONS AND KEYWORDS, which is what makes the brief's
+  own two examples work: "recipe" reaches TODAY Food and "Commercial Break"
+  reaches Franchises, neither word appearing in a template's name. Every
+  result names the section it lives in, which is what tells the Social
+  shelf's TODAY from the TODAY.com section.
+- A TEMPLATE THAT IS ANNOUNCED BUT NOT BUILT CARRIES NO HREF AT ALL -- in the
+  registry, so the card, the sidebar item and the search result are all
+  `<span>`s together. With nothing to link to there is nothing to click,
+  nothing for Tab to reach, nothing to open in a new tab and nothing to drag
+  to the address bar, with no JavaScript and no empty page invented to link
+  to. That is the mechanism the old tiles followed and it survives unchanged;
+  the card keeps its tint and its illustration, loses the arrow, says
+  `Coming soon` under the title and cancels its hover lift, because a card
+  that rises under the pointer is promising something it cannot do.
+- THE ILLUSTRATIONS ARE `assets/artkit/illustrations/*.svg`, one file per
+  drawing, referenced by the registry: a 200x160 stage, bold black outlines
+  at ONE stroke weight, cream interiors and one brand accent each. Separate
+  assets rather than flattened screenshots, so a new category draws one file
+  and adds one record. Worth knowing, because it was got wrong three times:
+  AN OUTLINE MUST ENCLOSE AT LEAST ABOUT 25px EVERYWHERE at this stroke --
+  the sneaker's vamp was drawn running down to meet its sole and the sliver
+  between them filled solid black on screen.
+- THE WORKSPACE BAR MATCHES THE LIBRARY HEADER AND KEEPS ITS OWN DEPTH TO THE
+  PIXEL. It was a floating white pill on the lavender ground; it is flat
+  white with one rule under it now, so a writer moving between a library page
+  and a workspace has not changed product. THE DEPTH IS WHAT MUST NOT MOVE:
+  the editing canvas's budget is measured against this bar. It measures
+  **70px** -- `.app-header-inner`'s 58 min-height plus the bar's own padding
+  -- and the note above that says "every bar is 58px" is about that
+  min-height, not about what the bar renders at. Adding the bottom rule took
+  it to 71, so the foot padding is a pixel short to put it back on 70.
+  Measured before and after: 70px, with the cards still 504x630 and 480x600
+  at 1440x900 and every export byte-identical.
+- RESPONSIVE MEANS DROPPING A COLUMN, NEVER SHRINKING THE INTERFACE. Below
+  1180px the sidebar becomes a 76px rail of icons and the three-column grid
+  goes to two; below 820 everything is one column. What is asserted at 1680,
+  1440, 1280 and 1152 is the brief's own list: no sideways scroll, no title
+  running into an illustration, no clipped navigation.
+  THE HEADER'S BRAND COLUMN STOPS MATCHING THE SIDEBAR AT THE RAIL, and that
+  is a fix rather than an inconsistency: the lockup is one piece of artwork at
+  7.25:1, so squeezed into 76px it was CLIPPED -- half of "ARTKIT" cut off,
+  found on screen. Scaling it to fit that column instead puts it at 10px
+  tall, which is not legible. So the column takes its own width there, the
+  divider no longer lines up with the rail's rule, and `tests/artkit-ui.js`
+  checks at every width that the mark's box sits wholly inside the header's
+  and is drawn at the artwork's own proportions.
+- THE PERMANENT RULES this library is built on:
+  - Shared interface components have ONE source of truth: the registry for
+    what exists, the shell for how it is framed, the search for finding it.
+  - Navigation and template metadata live in the registry, never in a page.
+  - Template library styling stays separate from exported graphic styling,
+    and a test checks it in both directions.
+  - Category cards follow one spacing, typography and illustration rule per
+    grid, never per card.
+  - A new template integrates by adding a record, not by rebuilding
+    navigation.
+  - An interface change must not modify a rendering engine or saved project
+    data, and must leave every recorded hash and export byte-identical.
+  - Every established typography, editing and carousel invariant above this
+    section still holds.
 
 ## A second brand — TODAY with Jenna & Sheinelle
 

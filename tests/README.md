@@ -13,6 +13,7 @@ Serve the repository and point a script at it:
 ```sh
 cd /path/to/TODAY-TOOLBOX
 python3 -m http.server 8000 &
+node tests/artkit-ui.js
 node tests/card-invariants.js
 node tests/card-delete.js
 node tests/card-quote.js
