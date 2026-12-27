@@ -105,7 +105,7 @@
       const art = el('span', 'ui-result-art t-' + (t.tint || 'peach'));
       if (t.art) {
         const img = el('img');
-        img.src = root + 'assets/artkit/illustrations/' + t.art + '.svg';
+        img.src = R.artUrl(t, root);
         img.alt = '';
         art.appendChild(img);
       }

@@ -1924,25 +1924,108 @@ deliberately.
   24px GUTTER is what reproduces them: 3x438 + 2x24 is 1362 against a
   measured 1363, and 2x670 + 24 is 1364 against the same 1363. Their tints
   drift too (lavender reads `#ecd5fd`, `#eddafd` and `#ebd9fd` across the
-  three), so ONE palette ships: peach `#fedac9`, yellow `#feebb0`, mint
-  `#d9f8e2`, lavender `#ecd5fd`, blue `#c6f2fe`, coral `#fed5d4`, cream
-  `#fef3da`. The active navigation pill is the same peach as the TODAY.com
-  card, one token, so the two cannot drift apart.
+  three), so ONE palette ships. The active navigation pill is the same peach
+  as the TODAY.com card, one token, so the two cannot drift apart.
+  THE SEVEN WERE THEN SOFTENED BY ONE SYSTEMATIC STEP, not by seven taste
+  calls: each measured swatch taken into OKLab, its CHROMA scaled by **0.88**
+  and its LIGHTNESS lifted **0.012**, hue held exactly, written back as hex.
+  The family stays the family and the refinement is a RULE, which is the only
+  way a palette survives being extended.
+
+  | | measured | ships |
+  |---|---|---|
+  | peach | `#fedac9` | `#ffdfd0` |
+  | yellow | `#feebb0` | `#ffefbc` |
+  | mint | `#d9f8e2` | `#e0fbe7` |
+  | lavender | `#ecd5fd` | `#eedafe` |
+  | blue | `#c6f2fe` | `#cef5ff` |
+  | coral | `#fed5d4` | `#ffdad9` |
+  | cream | `#fef3da` | `#fff7e1` |
+
+  CONTRAST IS MEASURED AFTER AND RISES on every one, because the step
+  lightens: `--ui-ink` goes from 13.15-16.15 to **13.65-16.66** and
+  `--ui-ink-dim`, which carries a Coming soon card's title, from 4.42-5.43 to
+  **4.59-5.60**. All seven clear 4.5 for the dim ink and are far clear for
+  the body ink.
+  `--ui-select` IS THE PEACH and softens with it rather than being held back,
+  which is what "one token" means. `search.css` declares its own copy of the
+  seven, because a workspace loads that file and never `shell.css`, and the
+  two must be the same seven.
+  NO GRADIENT AND NO RESTING SHADOW anywhere in the library. The three
+  box-shadows that exist are STATE or ELEVATION, not decoration -- the card's
+  hover lift, the search field's focus ring and the search panel, which
+  floats. Keeping the hover lift is a decision, recorded here so it is not
+  later read as an oversight: a pointer affordance is not resting ornament.
 - THE TYPE IS MATCHED ON CAP HEIGHT, NOT ON ADVANCE WIDTH, and that is the
   one place the references cannot be followed literally: they were drawn in
   a narrower face than Source Sans 3, so matching widths sets this type
   visibly too large. Measured on the homepage reference, "TODAY.com" inks 40
   tall (cap plus the y's descender, 0.87em) -> **46px**, and "Template
-  library" inks 57 (ascender plus descender, 0.94em) -> **61px**. What ships
-  is 60 for a page title, 48 for a two-column card and 36 for a
-  three-column one.
-  A LONGER TITLE WRAPS AND IS NEVER SET SMALLER PER CARD. The size belongs to
-  the GRID, so a row cannot read as two hierarchies. A three-column card is
-  438 wide and takes its own padding (28) and illustration (178) rather than
-  a two-column card's (40 and 272): at the wider pair the text column came to
-  146px and names broke INSIDE THE WORD -- "Sheinel/le", "Franchi/ses" --
-  which is not the natural wrapping the brief asks for. At these numbers the
-  column is 190 and every name in the registry sets on whole words.
+  library" inks 57 (ascender plus descender, 0.94em) -> **61px**.
+  THE SCALE WAS THEN STEPPED DOWN ONE NOTCH BY REQUEST, because at the
+  solved sizes the titles read as a consumer dashboard rather than an
+  editorial platform. What ships is **52** for a page title, **42** for a
+  two-column card and **32** for a three-column one, with the <=1380 step in
+  proportion at 46 / 37 / 32 and the page title at 36 below 820. The solved
+  numbers are kept above as what the references measure, not as what ships.
+  ONE TRACKING AND ONE LEADING for every piece of display type here --
+  `--ui-display-track` -0.02em and `--ui-display-lead` 1.08, declared once
+  and read by the page title and both card titles, so a row cannot read as
+  two hierarchies. The Coming soon label is NOT display type and keeps its
+  own 1.2 and no tracking, deliberately.
+  A LONGER TITLE WRAPS AND IS NEVER SET SMALLER PER CARD, and `text-wrap:
+  balance` is what makes the break fall where the words do rather than
+  filling the first line and stranding the rest.
+  THE TITLE COLUMN HAS A MEASURED FLOOR AND THE ILLUSTRATION GIVES WAY,
+  which is ONE RULE in place of a ladder of per-width numbers. The floor is
+  the widest single word in the registry at that grid's size -- "TODAY.com",
+  which sets **204.4px at 42**, 180.0 at 37 and 155.7 at 32 -- so
+  `--ui-title-min` is 206 / 182 / 158 and `.ui-card`'s columns are
+  `minmax(var(--ui-title-min), 1fr) minmax(0, var(--ui-art-w))`. The
+  drawing's track shrinks first, so a name can always hold its longest word
+  on one line.
+  THAT WAS A REAL FAULT AND NOT A PRECAUTION. The column used to be whatever
+  the drawing left over, and nothing measured it below 1672: at 1440 the
+  three-column page set "Franchi/ses" and "TODAY Parent/s", and at 1280 even
+  "TODA/Y" -- the exact fault this file already records at 1672, simply
+  never looked for at the narrower widths. `tests/artkit-ui.js` now counts
+  LINE BOXES against WORDS at every asserted width, which is the only check
+  that can see it.
+  `min-width: 0` on the title is the failure mode for a name longer than any
+  in the registry today: a break inside the card rather than type running
+  over the drawing.
+- THE CARD'S TEXT COLUMN IS THREE ROWS -- title, a spacer that takes every
+  pixel of slack, and the arrow (or the Coming soon label) -- inside a card
+  that STRETCHES rather than centres. That is what makes "titles share a
+  starting position" and "arrows are anchored however many lines the title
+  runs to" true BY CONSTRUCTION: both are measured from the card's own
+  padding box and the line count can only change what the spacer is worth.
+  `.ui-card` set `align-items: center`, which centred the text column AS A
+  BLOCK, and `.ui-card-text` had NO RULE AT ALL -- so there was nothing to
+  align against. Measured before: the TODAY.com row's two titles started
+  **25.9px** apart and their arrows ended 25.9 apart, the Social page had
+  **three** different starts, and the home page 20.4. Measured after: every
+  title on **30.0** and every mark **30.0** off the foot, on every page.
+  `margin-top: 20px` on the mark is now a MINIMUM gap rather than the whole
+  of the spacing, one number for the arrow and the label alike.
+  THE CARD'S HEIGHT IS STRUCTURAL and `--ui-card-h` is GONE. A card is its
+  illustration plus twice its padding, which falls out of the content once
+  the drawing carries its own `aspect-ratio`, so it cannot drift from the
+  artwork. The references measured 303-312 and one constant shipped, which
+  left 24px of pure slack on a two-column card and **94** on a three-column
+  one, where the drawing is only 150 tall -- the "excessive empty space" the
+  refinement brief names. At 1672 that is 280 and 210.
+  THE CARD FILLS ITS CELL, and this is what the `min-height` was hiding: the
+  `<li>` is the grid item and the `<a>` is inside it, so the grid's own
+  stretch reaches the li and stops. One `display: grid` on the li passes it
+  on. Without it a two-line title made its card 32px taller than its
+  neighbour's at 1152.
+  THE RADIUS IS **16px**, down from 22 by request.
+  PADDING STAYS TWO NUMBERS, 40 on a two-column card and 28 on a
+  three-column one, and the arithmetic is why: at 28 the three-column text
+  column is 186 against a floor of 158, where the two-column card's 40 would
+  leave 162 and four pixels of headroom. The GAP was unified at 16 and cost
+  nothing.
 - `assets/artkit/registry.js` IS THE ONE SOURCE OF TRUTH. Sections and
   templates, each with a name, a section, a destination, an illustration, a
   tint, a status, search keywords and an order. The sidebar, every library
@@ -1994,9 +2077,39 @@ deliberately.
 - THE CARD ILLUSTRATIONS ARE SUPPLIED ARTWORK, in
   `assets/artkit/illustrations/`, one flat SVG per template on a shared
   **240x200** stage, and every box the interface draws one in is that 6:5 so
-  nothing is ever stretched: 264x220 on a two-column card, **180x150** on a
-  three-column one, and 228x190 / 156x130 below 1380. They are the SECOND
-  set. The library shipped with two sets of drawings of mine -- fifteen card
+  nothing is ever stretched -- by `aspect-ratio` now rather than by a width
+  and a height written side by side, so the two can never disagree. The box
+  is `minmax(0, var(--ui-art-w))`: up to **264** on a two-column card, **180**
+  on a three-column one and 228 below 1380, and NARROWER when the title
+  column's floor needs the room.
+  THEY ARE THE THIRD SET AND THE FIRST THAT NEEDS NO EDITING, which is worth
+  recording as the contract the next set is judged against. Read out of the
+  archive before anything was copied: **zero** `transform` or `rotate`
+  attributes, ONE outline colour `#363B43` at ONE width **4.5**, one paper
+  fill `#FFF9EF`, and six accents -- `#F5C44D` `#49A978` `#F56A35` `#9870C5`
+  `#ED796C` `#48B4D6`. The only stroke that is not the outline colour is the
+  podcast icon's sound waves, purple because they are lines rather than
+  fills. The set it replaced carried `rotate()` on **nine of fourteen**
+  files, a heavier `#24232B` at width 5 with one stray at 4, and two one-off
+  stroke colours -- the tilted compositions the refinement brief asks to
+  remove.
+  OPTICAL SIZE IS STANDARDISED AND THAT WAS MEASURED, not taken on trust:
+  each drawing's ink box centres on **cx 120** within 1.5px and **cy 100**
+  within 6, and occupies 44.0% to 56.3% of the stage -- `start-today` and
+  `today-podcasts` the lightest, `social` the densest. Nothing was redrawn;
+  these are supplied files and a finding about one would be reported rather
+  than corrected.
+  `tests/artkit-ui.js` READS THE FILES, not the page, for all of that: one
+  240x200 stage, no transform of any kind, one stroke colour at one width,
+  every fill in the palette (`none` is an instruction, not a colour), no
+  script or external reference, and the count equal to the records naming
+  one. That is what stops the NEXT drawing drifting from the set.
+  AN ILLUSTRATION'S URL CARRIES `?v=`, through `ArtkitRegistry.artUrl()` --
+  one place, read by the shell and the search alike. The drawings were the
+  one set of local assets reaching the page without a version, which is
+  exactly wrong for files REPLACED at the same path: a browser holding the
+  old set would go on drawing it.
+  The library shipped with two sets of drawings of mine -- fifteen card
   illustrations and six sidebar icons drawn inline in `shell.js` -- and both
   were taken out by request, with the SVG files deleted, while stronger
   designs were made. These are those designs, delivered and dropped into the
@@ -2011,16 +2124,12 @@ deliberately.
   keeps its labels at every width instead.
   `art` IS OPTIONAL, and that is the mechanism rather than a tolerance:
   `cardFor()` and the search row both guard on the field, so a record without
-  one renders NO IMAGE rather than a broken one, and its card simply takes
-  the full width for its title. Fourteen drawings arrived against fifteen
-  records -- the **Challenge calendar** under Start TODAY has none -- so that
-  case is live today and is tested today. Adding its drawing is a file and
-  one `art` key.
-  THE THREE-COLUMN CARD'S TIGHTER PADDING IS ARITHMETIC, not taste: 438 less
-  2x28 of padding, 12 of gap and the 180px drawing leaves a 190px text
-  column, and at 190 every name in the registry sets on WHOLE WORDS. Give it
-  the two-column card's 40/264 and the column falls to 146, where names broke
-  INSIDE THE WORD -- "Sheinel/le", "Franchi/ses".
+  one renders NO IMAGE rather than a broken one. NO RECORD EXERCISES IT
+  TODAY -- the third set is fifteen files against fifteen records and the
+  **Challenge calendar** has `artkit-calendar.svg`, the gap the second set
+  left -- and the guard STAYS for the next template announced before its
+  artwork exists. The suite asserts by COUNTING rather than by naming a
+  record, which is why closing that gap needed no edit to it.
   `tests/artkit-ui.js` ASSERTS THEY ARRIVE, which is the only thing that
   catches the fault that matters: a name mismatch between the registry and
   the folder renders as nothing at all and looks exactly like the interim
@@ -2045,17 +2154,31 @@ deliberately.
   Measured before and after: 70px, with the cards still 504x630 and 480x600
   at 1440x900 and every export byte-identical.
 - RESPONSIVE MEANS DROPPING A COLUMN, NEVER SHRINKING THE INTERFACE. The
-  three-column grid goes to two below 1180 and everything is one column below
-  820. THE SIDEBAR KEEPS ITS LABELS AT EVERY WIDTH: it was a 76px rail of
+  three-column grid goes to two below **1600** and everything is one column
+  below 820.
+  THE 1600 IS MEASURED AND REPLACED 1180, which was the fault: a
+  three-column card holds its full 180px drawing beside its 158px title
+  floor at 410 wide, and 3x410 + 48 of gutters + 258 of sidebar + 28 + 24 of
+  margins is 1588. Below that the drawing starts giving way, and a 138px
+  drawing in a 360px card reads as an afterthought. At 1180 the grid stayed
+  three columns down to widths where every name broke inside the word --
+  measured at 1440 and 1280 before the fix.
+  WHAT THE LADDER DRAWS, measured on the Social page: 1672 three columns,
+  card 438x210, drawing 180; 1600 two columns, 633x280, 264; 1440 553x269,
+  251; 1380 523x250, 228; 1280 473x223, 195; 1152 409x185, 131; 820 one
+  column, 588x250, 228. Every title on whole words at every one. THE SIDEBAR KEEPS ITS LABELS AT EVERY WIDTH: it was a 76px rail of
   icons below 1180, and that rail existed ONLY to show an icon once the label
   was hidden, so it went with the icons and has not come back with the card
   illustrations, which are a different set in a different place. It holds
   258px down to 820 -- which leaves 842px of content at 1152 and two cards of
   409, each carrying a 228x190 drawing beside a title that still sets on
   whole words -- and narrows to 180 below that.
-  What is asserted at 1680, 1440, 1280, 1152 and 820 is the brief's own list
-  plus the one the rail used to answer: no sideways scroll, no title over its
-  card's edge, no clipped navigation, and every destination still named.
+  What is asserted at 1680, 1600, 1560, 1440, 1380, 1280, 1152 and 820 is
+  the brief's own list, the one the rail used to answer, and the one that
+  was missing: no sideways scroll, no title over its card's edge, no clipped
+  navigation, every destination still named, and NO NAME BROKEN INSIDE A
+  WORD -- counted as line boxes against words, which is the only check that
+  can see it.
   THE HEADER'S BRAND COLUMN STOPS MATCHING THE SIDEBAR AT 820, and that is a
   fix rather than an inconsistency: the lockup is one piece of artwork at
   7.25:1, so a column narrower than its drawn width CLIPS it -- half of
@@ -2072,6 +2195,18 @@ deliberately.
     and a test checks it in both directions.
   - Category cards follow one spacing, typography and illustration rule per
     grid, never per card.
+  - A card's title starts and its arrow anchors on the card's own padding
+    box, so neither moves with the number of title lines.
+  - A card's height is derived from its illustration and its padding, never
+    written down as a constant.
+  - The title column has a floor measured from the registry's widest word
+    and the illustration gives way, so names break on whole words at every
+    width.
+  - The tint family changes by one systematic transform, never swatch by
+    swatch, and the contrast of both inks is measured after.
+  - A supplied illustration keeps the contract -- one 240x200 stage,
+    upright with no transform, `#363B43` at 4.5, fills from the recorded
+    palette -- and a test reads the files to say so.
   - A new template integrates by adding a record, not by rebuilding
     navigation.
   - An interface change must not modify a rendering engine or saved project

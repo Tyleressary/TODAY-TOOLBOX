@@ -126,7 +126,7 @@
     // clean card rather than a request for a file that does not exist.
     { id: 'calendar', name: 'Challenge calendar template', parent: 'start',
       order: 1, href: 'editorial-templates/calendar/index.html',
-      tint: 'mint',
+      tint: 'mint', art: 'artkit-calendar',
       keywords: ['challenge', 'calendar', 'walk', 'month', 'plan', 'fitness',
                  'start today', 'workout'] },
   ];
@@ -141,6 +141,18 @@
   // href is `soon` and returns null, so every caller has to deal with "there
   // is nowhere to go" rather than quietly linking to the page it is on.
   const url = (href, root) => (href ? (root || '') + href : null);
+
+  // AND ONE PLACE BUILDS AN ILLUSTRATION'S URL, for the same reason: the
+  // shell and the search field both draw the drawings, and a file REPLACED
+  // at the same path is exactly the case a browser's cache gets wrong. The
+  // version is bumped when the artwork is resupplied -- the `?v=` rule every
+  // other local asset in this repository follows, applied to the one set
+  // that was reaching the page without one. A record with no `art` returns
+  // null, so both callers keep their existing guard.
+  const ART_V = 2;
+  const artUrl = (t, root) => (t && t.art
+    ? (root || '') + 'assets/artkit/illustrations/' + t.art + '.svg?v=' + ART_V
+    : null);
 
   // SEARCH, over the whole registry. It matches the name, the section the
   // record sits in and its keywords, so "recipe" reaches TODAY Food and
@@ -181,6 +193,7 @@
     bySection,
     section,
     url,
+    artUrl,
     search,
   };
 })();

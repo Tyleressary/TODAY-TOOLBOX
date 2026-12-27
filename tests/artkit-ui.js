@@ -376,10 +376,13 @@ const PAGES = {
   /* ---------------- RESPONSIVE ---------------- */
 
   // THE INTERFACE IS NOT SHRUNK TO FIT: the grid drops a column and the
-  // sidebar becomes a rail of icons. What is asserted at each width is that
-  // nothing overlaps, nothing is clipped and the page does not scroll
-  // sideways -- the brief's own list.
-  const sizes = [[1680, 950], [1440, 900], [1280, 800], [1152, 720], [820, 900]];
+  // sidebar keeps its labels. What is asserted at each width is that nothing
+  // overlaps, nothing is clipped, the page does not scroll sideways and NO
+  // NAME BREAKS INSIDE A WORD -- the last of those is the fault that lived
+  // at 1440 and 1280 unseen, because the title column was whatever the
+  // drawing left over and nothing measured it below 1672.
+  const sizes = [[1680, 950], [1600, 950], [1560, 940], [1440, 900],
+                 [1380, 880], [1280, 800], [1152, 720], [820, 900]];
   for (const [w, h] of sizes) {
     await page.setViewportSize({ width: w, height: h });
     await open(PAGES.social);
@@ -391,6 +394,18 @@ const PAGES = {
       // second is the fault that broke names mid-word when a three-column
       // card was given a two-column card's padding and drawing.
       let collide = false;
+      // A TITLE SETS ON WHOLE WORDS. More line boxes than the name has
+      // words means the browser broke inside one, which is what
+      // `--ui-title-min` exists to prevent at every width.
+      let midWord = null;
+      for (const c of cards) {
+        const t = c.querySelector('.ui-card-title');
+        const rg = document.createRange();
+        rg.selectNodeContents(t);
+        const lines = [...rg.getClientRects()].length;
+        const words = t.textContent.trim().split(/\s+/).length;
+        if (lines > words) midWord = `"${t.textContent}" ${lines}/${words}`;
+      }
       for (const c of cards) {
         const t = c.querySelector('.ui-card-title').getBoundingClientRect();
         const b = c.getBoundingClientRect();
@@ -405,6 +420,7 @@ const PAGES = {
       return {
         overflowX: document.documentElement.scrollWidth > window.innerWidth + 1,
         collide,
+        midWord,
         sideW: Math.round(side.width),
         navClipped: [...document.querySelectorAll('.ui-nav-item')]
           .some((n) => n.getBoundingClientRect().right > side.right + 1),
@@ -443,9 +459,10 @@ const PAGES = {
     ok(m.logo.whole && Math.abs(m.logo.ratio - 7.25) < 0.1,
        `${w}: the lockup is whole and at its own proportions -> `
        + `${m.logo.w}x${m.logo.h}, ${m.logo.ratio}:1`);
-    ok(!m.overflowX && !m.collide && !m.navClipped,
+    ok(!m.overflowX && !m.collide && !m.navClipped && !m.midWord,
        `${w}x${h}: no sideways scroll, no title over its card's edge, no`
-       + ` clipped nav (sidebar ${m.sideW}px, ${m.cols} columns)`);
+       + ` clipped nav, every name on whole words (sidebar ${m.sideW}px,`
+       + ` ${m.cols} columns)${m.midWord ? ' -> broke ' + m.midWord : ''}`);
     ok(m.labelled && m.navItems === 6,
        `${w}: all ${m.navItems} destinations keep their labels`);
   }
@@ -480,8 +497,10 @@ const PAGES = {
         cards: cards.length,
         arts: arts.length,
         // A RECORD WITH NO `art` RENDERS NO IMAGE AT ALL, never a broken
-        // one: the Challenge calendar is that case until a drawing for it
-        // arrives, and `cardFor()` guards on the field for it.
+        // one. NO RECORD EXERCISES THAT TODAY -- the resupplied set carries
+        // a fifteenth file and the Challenge calendar has its drawing -- and
+        // `cardFor()` keeps its guard all the same, for the next template
+        // announced before its artwork exists.
         broken: arts.filter((a) => !a.complete || a.naturalWidth === 0).length,
         // and each is drawn at the artwork's own 6:5, never stretched
         skewed: arts.filter((a) => {
@@ -501,10 +520,10 @@ const PAGES = {
      `every card illustration loads at its own aspect and no nav item`
      + ` carries an icon${artFaults.length ? ' -> ' + artFaults.join('; ') : ''}`);
 
-  // THE ONE RECORD WITHOUT A DRAWING is the Challenge calendar, and the card
-  // it makes has no <img> rather than a broken one. Asserted by COUNTING
-  // rather than by naming it, so adding its drawing later simply makes the
-  // numbers equal and nothing here has to be edited.
+  // ASSERTED BY COUNTING rather than by naming a record, which is why
+  // adding the Challenge calendar's drawing needed no edit here: the
+  // numbers simply became equal. A card either carries its drawing or
+  // carries no image at all, and never a broken one.
   await open(PAGES.start);
   const gap = await page.evaluate(() => {
     const cards = [...document.querySelectorAll('.ui-card')];
@@ -556,6 +575,115 @@ const PAGES = {
   ok(artFiles.length > 0 && !unsafe.length,
      `all ${artFiles.length} illustrations are flat SVG`
      + `${unsafe.length ? ' -> ' + unsafe.join(', ') : ''}`);
+
+  /* ---------------- THE CARD'S OWN GRID ---------------- */
+
+  // TITLES SHARE A STARTING POSITION AND ARROWS SHARE AN ANCHOR, whatever
+  // the line count -- which is the whole of the refinement brief's layout
+  // section and is true BY CONSTRUCTION rather than by a number: the text
+  // column is a three-row grid (title / spacer / mark) inside a card that
+  // STRETCHES rather than centres, so both are measured from the card's own
+  // padding box. Before this, `align-items: center` centred the text column
+  // as a block and the TODAY.com row's two titles started 25.9px apart.
+  //
+  // The rows checked deliberately MIX line counts: Social runs one- and
+  // two-line names, Start TODAY a three-line one.
+  await page.setViewportSize({ width: 1672, height: 941 });
+  const gridFaults = [];
+  for (const [key, path] of Object.entries(PAGES)) {
+    if (key === 'help') continue;
+    await open(path);
+    const g = await page.evaluate(() => {
+      const cards = [...document.querySelectorAll('.ui-card')];
+      const rows = cards.map((c) => {
+        const b = c.getBoundingClientRect();
+        const t = c.querySelector('.ui-card-title');
+        const tb = t.getBoundingClientRect();
+        const mark = c.querySelector('.ui-card-arrow')
+                  || c.querySelector('.ui-card-soon');
+        const mb = mark ? mark.getBoundingClientRect() : null;
+        const art = c.querySelector('.ui-card-art');
+        const ab = art ? art.getBoundingClientRect() : null;
+        return {
+          lines: Math.round(tb.height
+            / parseFloat(getComputedStyle(t).lineHeight)),
+          titleTop: +(tb.top - b.top).toFixed(1),
+          markFoot: mb ? +(b.bottom - mb.bottom).toFixed(1) : null,
+          // the illustration's centre against the card's own
+          artOff: ab ? +((ab.top + ab.bottom) / 2 - (b.top + b.bottom) / 2)
+            .toFixed(1) : null,
+          radius: parseFloat(getComputedStyle(c).borderTopLeftRadius),
+          size: parseFloat(getComputedStyle(t).fontSize),
+        };
+      });
+      return { rows, three: !!document.querySelector('.ui-grid.is-three') };
+    });
+    const spread = (xs) => (xs.length ? Math.max(...xs) - Math.min(...xs) : 0);
+    const tops = g.rows.map((r) => r.titleTop);
+    const feet = g.rows.map((r) => r.markFoot).filter((v) => v !== null);
+    const offs = g.rows.map((r) => r.artOff).filter((v) => v !== null);
+    const mixed = new Set(g.rows.map((r) => r.lines)).size > 1;
+    if (spread(tops) > 0.6) gridFaults.push(`${key}: titles start ${spread(tops).toFixed(1)}px apart`);
+    if (spread(feet) > 1.6) gridFaults.push(`${key}: marks anchored ${spread(feet).toFixed(1)}px apart`);
+    if (offs.some((v) => Math.abs(v) > 0.6)) gridFaults.push(`${key}: a drawing is off centre`);
+    if (g.rows.some((r) => Math.abs(r.radius - 16) > 0.5)) gridFaults.push(`${key}: radius is not 16`);
+    const want = g.three ? 32 : 42;
+    if (g.rows.some((r) => Math.abs(r.size - want) > 0.5)) gridFaults.push(`${key}: title is not ${want}px`);
+    // The two pages that mix line counts are the ones that prove the point;
+    // say so if a change ever leaves every title on one line.
+    if ((key === 'social' || key === 'today') && !mixed) {
+      gridFaults.push(`${key}: no longer mixes title line counts, so it no`
+        + ` longer tests the anchor`);
+    }
+  }
+  ok(!gridFaults.length,
+     `every title starts and every arrow anchors on the card's own padding`
+     + ` box, the drawings are centred, radius 16, titles 42/32`
+     + `${gridFaults.length ? ' -> ' + gridFaults.join('; ') : ''}`);
+
+  /* ---------------- THE ILLUSTRATION CONTRACT ---------------- */
+
+  // READ OFF THE FILES, not off the page, because this is what stops the
+  // NEXT drawing drifting from the set. The supplied artwork is one 240x200
+  // stage, upright with no transform of any kind, one outline colour at one
+  // width, and fills drawn only from the recorded palette.
+  const ART_DIR = path.join(ROOT, 'assets', 'artkit', 'illustrations');
+  const PALETTE = ['#FFF9EF', '#F5C44D', '#49A978', '#F56A35', '#9870C5',
+                   '#ED796C', '#48B4D6'];
+  // `fill="none"` is an instruction, not a colour: a path drawn as lines.
+  const inPalette = (v) => v === 'none' || PALETTE.includes(v.toUpperCase());
+  const STROKE = '#363B43';
+  const WIDTH = '4.5';
+  const svgs = fs.readdirSync(ART_DIR).filter((f) => f.endsWith('.svg')).sort();
+  const artFile = [];
+  for (const f of svgs) {
+    const src = fs.readFileSync(path.join(ART_DIR, f), 'utf8');
+    if (!/viewBox="0 0 240 200"/.test(src)) artFile.push(`${f}: not a 240x200 stage`);
+    if (/\btransform\s*=/.test(src)) artFile.push(`${f}: carries a transform`);
+    const strokes = [...src.matchAll(/stroke="([^"]+)"/g)].map((m) => m[1]);
+    const bad = strokes.filter((v) => v.toUpperCase() !== STROKE && !inPalette(v));
+    if (bad.length) artFile.push(`${f}: stroke ${[...new Set(bad)].join(',')}`);
+    const widths = [...new Set([...src.matchAll(/stroke-width="([^"]+)"/g)].map((m) => m[1]))];
+    if (widths.length !== 1 || widths[0] !== WIDTH) {
+      artFile.push(`${f}: stroke-width ${widths.join(',') || 'missing'}`);
+    }
+    const fills = [...new Set([...src.matchAll(/fill="([^"]+)"/g)].map((m) => m[1]))];
+    const odd = fills.filter((v) => !inPalette(v));
+    if (odd.length) artFile.push(`${f}: fill ${odd.join(',')}`);
+    if (/<script|xlink:href|<image|<foreignObject/i.test(src)) artFile.push(`${f}: external or scripted content`);
+  }
+  // And the count matches the records that name one, which is what catches a
+  // name mismatch between the registry and the folder -- a fault that
+  // renders as nothing at all and looks exactly like a missing drawing.
+  const named = await page.evaluate(() =>
+    window.ArtkitRegistry.templates.filter((t) => t.art).length);
+  if (svgs.length !== named) {
+    artFile.push(`${svgs.length} files against ${named} records naming one`);
+  }
+  ok(!artFile.length,
+     `all ${svgs.length} illustrations keep the contract: one 240x200 stage,`
+     + ` no transform, ${STROKE} at ${WIDTH}, fills from the palette`
+     + `${artFile.length ? ' -> ' + artFile.join('; ') : ''}`);
 
   /* ---------------- THE INTERFACE IS NOT THE GRAPHICS ---------------- */
 

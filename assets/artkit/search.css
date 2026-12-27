@@ -8,18 +8,22 @@
    up on a page that has never heard of the library's palette. */
 
 .ui-search {
-  --t-peach: #fedac9;
-  --t-yellow: #feebb0;
-  --t-mint: #d9f8e2;
-  --t-lavender: #ecd5fd;
-  --t-blue: #c6f2fe;
-  --t-coral: #fed5d4;
-  --t-cream: #fef3da;
+  /* THE SEVEN TINTS, and they must be the SAME SEVEN `shell.css` declares:
+     one softening step was applied to the family there and this copy
+     follows it. A workspace loads this file alone, which is why the values
+     are repeated rather than inherited. */
+  --t-peach: #ffdfd0;
+  --t-yellow: #ffefbc;
+  --t-mint: #e0fbe7;
+  --t-lavender: #eedafe;
+  --t-blue: #cef5ff;
+  --t-coral: #ffdad9;
+  --t-cream: #fff7e1;
   --s-ink: #15181c;
   --s-dim: #5d646d;
   --s-rule: #e6e8eb;
   --s-surface: #ffffff;
-  --s-soft: #fff0e8;
+  --s-soft: #fff4ed;
 }
 
 /* ---- search ---- */
@@ -138,7 +142,11 @@
   place-items: center;
 }
 
-.ui-result-art img { width: 34px; height: 28px; display: block; }
+/* THE SUPPLIED DRAWINGS ARE 240x200, so this swatch is that 6:5 exactly
+   and the artwork is never stretched. It was 34x28 -- 1.214:1 against the
+   artwork's 1.2 -- which is a 1% squeeze nobody would see and the contract
+   still forbids. */
+.ui-result-art img { width: 36px; height: 30px; display: block; }
 
 .ui-result-text { min-width: 0; }
 

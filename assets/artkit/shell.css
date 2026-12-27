@@ -24,18 +24,38 @@
   --ui-ink-dim: #5d646d;
 
   /* SELECTION IS THE PEACH, the same swatch the TODAY.com card carries. One
-     value, so the active navigation item and that card cannot drift apart. */
-  --ui-select: #fedac9;
-  --ui-select-soft: #fff0e8;
+     value, so the active navigation item and that card cannot drift apart --
+     which means it softens with the family below rather than being held
+     back, and that is deliberate. */
+  --ui-select: #ffdfd0;
+  --ui-select-soft: #fff4ed;
 
-  /* THE SEVEN TINTS. A card names one; nothing mixes or derives a new one. */
-  --t-peach: #fedac9;
-  --t-yellow: #feebb0;
-  --t-mint: #d9f8e2;
-  --t-lavender: #ecd5fd;
-  --t-blue: #c6f2fe;
-  --t-coral: #fed5d4;
-  --t-cream: #fef3da;
+  /* THE SEVEN TINTS, SOFTENED BY ONE SYSTEMATIC STEP rather than seven taste
+     calls. Each is its measured swatch taken into OKLab, its CHROMA scaled
+     by 0.88 and its LIGHTNESS lifted 0.012, and written back as hex -- hue
+     held exactly, so the family is the same family and the refinement is a
+     RULE. The step is small on purpose: the pastel category system is the
+     brief's to preserve, not to replace.
+
+       peach    #fedac9 -> #ffdfd0      lavender #ecd5fd -> #eedafe
+       yellow   #feebb0 -> #ffefbc      blue     #c6f2fe -> #cef5ff
+       mint     #d9f8e2 -> #e0fbe7      coral    #fed5d4 -> #ffdad9
+       cream    #fef3da -> #fff7e1
+
+     CONTRAST IS MEASURED AFTER, not assumed, and it RISES on every one of
+     the seven because the step lightens: --ui-ink goes from 13.15-16.15 to
+     13.65-16.66 and --ui-ink-dim, which carries a "Coming soon" card's
+     title, from 4.42-5.43 to 4.59-5.60. All seven clear 4.5 for the dim ink
+     and are far clear for the body ink.
+
+     A card names one of these; nothing mixes or derives a new one. */
+  --t-peach: #ffdfd0;
+  --t-yellow: #ffefbc;
+  --t-mint: #e0fbe7;
+  --t-lavender: #eedafe;
+  --t-blue: #cef5ff;
+  --t-coral: #ffdad9;
+  --t-cream: #fff7e1;
 
   /* The shell. The sidebar rule sits at x=258 in all three references and
      the content starts at x=286, so the gutter is 28; the content's right
@@ -50,13 +70,44 @@
      move between a two-column and a three-column page -- the references
      measure 303 to 312 throughout, so one number is the refinement. */
   --ui-gap: 24px;
-  --ui-card-h: 304px;
-  /* Type sizes solved from the references' own ink heights rather than their
-     advance widths -- see the note in CLAUDE.md. */
-  --ui-title-size: 60px;
-  --ui-card-title: 48px;
-  --ui-card-title-3: 36px;
-  --ui-radius: 22px;
+
+  /* A CARD IS ITS ILLUSTRATION PLUS TWICE ITS PADDING, and that is
+     STRUCTURAL rather than a number: there is no `--ui-card-h` any more.
+     The references measured 303-312 and one constant shipped, which left
+     24px of pure slack on a two-column card and 94 on a three-column one,
+     where the drawing is only 150 tall -- the "excessive empty space" the
+     refinement brief names. With the drawing carrying its own aspect the
+     height falls out of the content, so it cannot drift from the artwork
+     and nothing has to be re-measured when a drawing is resized.
+
+     THE TITLE COLUMN HAS A FLOOR AND THE ILLUSTRATION GIVES WAY, which is
+     one rule in place of a ladder of breakpoints. The floor is MEASURED:
+     the widest single word in the registry is "TODAY.com", which sets
+     204.4px at 42 and 155.7 at 32, so a title can always hold its longest
+     word on one line and names break on WHOLE WORDS at every width. Before
+     this the column was whatever was left over, and at 1440 and 1280 the
+     three-column page broke names INSIDE THE WORD -- "Franchi/ses",
+     "TODA/Y" -- which is the fault CLAUDE.md already records at 1672 and
+     which had simply never been measured at the narrower widths. */
+  --ui-title-min: 206px;
+  --ui-art-w: 264px;
+
+  /* THE TYPE SCALE. Solved from the references' own ink heights rather than
+     their advance widths (see CLAUDE.md), then stepped DOWN one notch by
+     request: at 60/48/36 the titles read as a consumer dashboard rather
+     than an editorial platform. */
+  --ui-title-size: 52px;
+  --ui-card-title: 42px;
+  --ui-card-title-3: 32px;
+
+  /* ONE TRACKING AND ONE LEADING for every piece of display type here -- the
+     page title and both card titles -- declared once so a row cannot read as
+     two hierarchies. The "Coming soon" label is NOT display type and keeps
+     its own 1.2 and no tracking, deliberately. */
+  --ui-display-lead: 1.08;
+  --ui-display-track: -0.02em;
+
+  --ui-radius: 16px;
 
   --ui-focus: #1a7fc1;
 }
@@ -216,8 +267,9 @@ body.artkit-ui {
 .ui-crumb-sep { color: var(--ui-rule); white-space: pre; }
 
 .ui-title {
-  font: 900 var(--ui-title-size)/1.08 'Source Sans 3', system-ui, sans-serif;
-  letter-spacing: -0.02em;
+  font: 900 var(--ui-title-size)/var(--ui-display-lead) 'Source Sans 3',
+        system-ui, sans-serif;
+  letter-spacing: var(--ui-display-track);
   margin: 2px 0 26px;
 }
 
@@ -234,16 +286,33 @@ body.artkit-ui {
 
 .ui-grid.is-three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 
+/* THE CARD FILLS ITS CELL, so a row of cards is one row of cards whatever
+   their titles run to. The `<li>` is the grid item and the `<a>` is inside
+   it, so the grid's own stretch reaches the li and stops; one `display:
+   grid` on the li passes it on. It was a `min-height` before, and that is
+   exactly what hid the difference -- with the height now derived from the
+   illustration, a two-line title beside a one-line one made its card 32px
+   taller at 1152. */
+.ui-grid > li { display: grid; }
+
 /* THE CARD. Title to the left, illustration to the right, the arrow under
    the title -- the references' own composition. The WHOLE card is the
    control, not the title or the arrow, so there is one hit area and no
    dead space inside a coloured box. */
 .ui-card {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
+  /* The text column cannot fall below its floor; the drawing's track takes
+     up to its own width and shrinks first when there is not enough. */
+  grid-template-columns: minmax(var(--ui-title-min), 1fr)
+                         minmax(0, var(--ui-art-w));
+  /* STRETCH, NOT CENTRE, and that one word is the whole of the alignment
+     fix. Centred, the text column was centred AS A BLOCK, so a one-line
+     title and a two-line title started at different heights and their
+     arrows ended at different heights -- measured 25.9px apart on the
+     TODAY.com row. Stretched, `.ui-card-text` below can anchor both to the
+     card's own padding box. */
+  align-items: stretch;
   gap: 16px;
-  min-height: var(--ui-card-h);
   padding: 30px 40px;
   border-radius: var(--ui-radius);
   background: var(--t-peach);
@@ -260,19 +329,48 @@ a.ui-card:hover {
 
 a.ui-card:active { transform: translateY(-1px); }
 
+/* THE TEXT COLUMN IS THREE ROWS: the title on the top row, a spacer that
+   takes every pixel of slack, and the arrow (or the "Coming soon" label) on
+   the bottom row. That is what makes "titles share a starting position" and
+   "arrows are anchored however many lines the title runs to" true BY
+   CONSTRUCTION rather than by a check -- both are measured from the card's
+   own padding box, and the line count can only change what the spacer is
+   worth. It had no rule at all before, which is why there was nothing to
+   align against. */
+.ui-card-text {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  min-width: 0;
+}
+
 .ui-card-title {
-  font: 900 var(--ui-card-title)/1.08 'Source Sans 3', system-ui, sans-serif;
-  letter-spacing: -0.02em;
+  font: 900 var(--ui-card-title)/var(--ui-display-lead) 'Source Sans 3',
+        system-ui, sans-serif;
+  letter-spacing: var(--ui-display-track);
   margin: 0;
   /* A longer title WRAPS rather than being set smaller -- the size is the
      grid's, never the individual card's, so a row cannot read as two
-     different hierarchies. */
+     different hierarchies. `balance` is what makes those breaks fall where
+     the words do: the browser evens the lines instead of filling the first
+     to the measure and stranding the rest. */
+  /* The floor above means no name in the registry reaches this; it is the
+     failure mode for a longer one added later -- a break inside the card
+     rather than type running over the drawing. */
+  min-width: 0;
   overflow-wrap: break-word;
+  text-wrap: balance;
 }
 
 .ui-grid.is-three .ui-card-title { font-size: var(--ui-card-title-3); }
 
+/* ROW 3 for both, so whichever one a card carries sits on the same line as
+   its neighbour's. `margin-top` is now a MINIMUM gap rather than the whole
+   of the spacing -- the 1fr above it carries the slack -- so a three-line
+   title can never close up against the mark. One number for the pair. */
 .ui-card-arrow {
+  grid-row: 3;
+  align-self: end;
+  justify-self: start;
   display: block;
   margin-top: 20px;
   width: 48px;
@@ -283,10 +381,14 @@ a.ui-card:active { transform: translateY(-1px); }
    artwork is never stretched. A card with no `art` in its record simply has
    no second column, which is what the Challenge calendar is until a
    calendar arrives. */
+/* THE SUPPLIED DRAWINGS ARE 240x200 and the box is that 6:5 by
+   `aspect-ratio`, so the artwork is never stretched at any width and the
+   height no longer has to be written down beside the width. */
 .ui-card-art {
-  flex: none;
-  width: 264px;
-  height: 220px;
+  align-self: center;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 240 / 200;
   display: block;
 }
 
@@ -298,12 +400,22 @@ a.ui-card:active { transform: translateY(-1px); }
    the column falls to 146, where names broke inside the word --
    "Sheinel/le", "Franchi/ses" -- which is not the natural wrapping the
    brief asks for. */
-.ui-grid.is-three .ui-card { padding: 30px 28px; gap: 12px; }
-.ui-grid.is-three .ui-card-art { width: 180px; height: 150px; }
+/* A THREE-COLUMN CARD keeps its own tighter padding and its own smaller
+   drawing; ONE GAP serves both grids. The padding stays two numbers because
+   the card is 438 wide against 670 and the floor has to fit inside it: at
+   28 the text column is 186 against a floor of 158, where the two-column
+   card's 40 would leave 162 and only 4px of headroom. */
+.ui-grid.is-three .ui-card {
+  padding: 30px 28px;
+  gap: 16px;
+}
+.ui-grid.is-three { --ui-art-w: 180px; --ui-title-min: 158px; }
 
 .ui-card-soon {
+  grid-row: 3;
+  align-self: end;
   display: block;
-  margin-top: 10px;
+  margin-top: 20px;
   font: 600 20px/1.2 'Source Sans 3', system-ui, sans-serif;
   color: var(--ui-ink-dim);
 }
@@ -356,18 +468,34 @@ a.ui-card:active { transform: translateY(-1px); }
    =================================================================== */
 
 @media (max-width: 1380px) {
-  :root { --ui-title-size: 52px; --ui-card-title: 42px; --ui-card-title-3: 36px; }
-  .ui-card-art { width: 228px; height: 190px; }
-  .ui-grid.is-three .ui-card-art { width: 156px; height: 130px; }
+  /* The same proportional step the scale always took, one notch lower --
+     and the title floor steps WITH it, because the floor is that size's own
+     widest word: "TODAY.com" sets 180.0px at 37. */
+  :root {
+    --ui-title-size: 46px;
+    --ui-card-title: 37px;
+    --ui-card-title-3: 32px;
+    --ui-title-min: 182px;
+    --ui-art-w: 228px;
+  }
 }
 
-@media (max-width: 1180px) {
-  /* The three-column grid drops to two. The sidebar does not change at all
-     here any more: it is the labels that make it useful and they fit. */
+/* THE THREE-COLUMN GRID DROPS TO TWO AT 1600, and that number is MEASURED
+   rather than chosen: a three-column card holds its full 180px drawing and
+   its 158px title floor at 410 wide, which is 3x410 + 48 of gutters + 258 of
+   sidebar + 28 + 24 of margins = 1588. Below that the drawing would start
+   giving way, and a 138px drawing in a 360px card reads as an afterthought.
+   IT WAS 1180, which is why 1440 and 1280 showed three columns so tight
+   that every name broke inside the word. The sidebar does not change here:
+   it is the labels that make it useful and they fit. */
+@media (max-width: 1600px) {
   .ui-grid.is-three { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ui-grid.is-three .ui-card-title { font-size: var(--ui-card-title); }
   .ui-grid.is-three .ui-card { padding: 30px 40px; gap: 16px; }
-  .ui-grid.is-three .ui-card-art { width: 228px; height: 190px; }
+  /* It is a two-column card at this width in every respect, so it takes the
+     two-column drawing and the two-column floor -- the root's own, which is
+     what `revert` gives back through the 1380 step as well. */
+  .ui-grid.is-three { --ui-art-w: inherit; --ui-title-min: inherit; }
 }
 
 @media (max-width: 820px) {
@@ -384,5 +512,5 @@ a.ui-card:active { transform: translateY(-1px); }
   .ui-brand img { height: 22px; }
   .ui-grid,
   .ui-grid.is-three { grid-template-columns: minmax(0, 1fr); }
-  :root { --ui-title-size: 40px; }
+  :root { --ui-title-size: 36px; }
 }

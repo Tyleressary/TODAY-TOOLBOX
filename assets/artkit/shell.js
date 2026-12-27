@@ -213,14 +213,14 @@
     else text.appendChild(arrow());
 
     card.appendChild(text);
-    // GUARDED ON THE RECORD CARRYING ONE. The supplied set is fourteen
-    // drawings against fifteen cards, so a record without `art` renders a
-    // card with no illustration rather than requesting a file that is not
-    // there -- and the same guard is what let the whole set be out at once
+    // GUARDED ON THE RECORD CARRYING ONE. No record exercises this today --
+    // the resupplied set is fifteen drawings against fifteen cards -- and
+    // the guard stays for the next template announced before its artwork
+    // exists, which is the same guard that let the whole set be out at once
     // while stronger designs were being made.
     if (t.art) {
       const art = el('img', 'ui-card-art');
-      art.src = ROOT + 'assets/artkit/illustrations/' + t.art + '.svg';
+      art.src = R.artUrl(t, ROOT);
       art.alt = '';
       art.setAttribute('aria-hidden', 'true');
       card.appendChild(art);
