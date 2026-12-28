@@ -305,17 +305,22 @@
    the Quote card exists to avoid. */
 .card-tools .ctl-image    { order: 1;  grid-column: 1 / span 15; }
 .card-tools .ctl-logo     { order: 2;  grid-column: span 9; }
+/* BACKGROUND COLOUR sits between Background image and Gradient, which is the
+   order the brief asks for, and takes a row of its own: six swatches and a
+   label. Every group below it moved down one and nothing else changed, so
+   the reference's own six rows are intact. */
+.card-tools .ctl-bg       { order: 3;  grid-column: 1 / -1; }
 /* The gradient's two-row span is what stacks Strength and Height beside it
    in the right column, as the reference has them. */
-.card-tools .ctl-gradient { order: 3;  grid-column: 1 / span 12; grid-row: span 2; }
-.card-tools .ctl-strength { order: 4;  grid-column: span 12; }
-.card-tools .ctl-height   { order: 5;  grid-column: span 12; }
+.card-tools .ctl-gradient { order: 4;  grid-column: 1 / span 12; grid-row: span 2; }
+.card-tools .ctl-strength { order: 5;  grid-column: span 12; }
+.card-tools .ctl-height   { order: 6;  grid-column: span 12; }
 /* Each row's FIRST group starts at column 1 explicitly, and that is what
    makes the rows the reference's rows. A span alone is not enough: sparse
    placement still fills forward along the current row, which put Text and
    Align in the empty half of the Font row. Demanding column 1 sends an item
    to the next row where column 1 is free. */
-.card-tools .ctl-font     { order: 6;  grid-column: 1 / span 12; }
+.card-tools .ctl-font     { order: 7;  grid-column: 1 / span 12; }
 /* Emphasis goes in the half of the Font row that was already empty, which
    is why one more control costs the toolbar no height on a headline card.
    Seven columns is what the two 32px buttons and their label render at; the
@@ -323,17 +328,17 @@
    ends the row, so Emphasis starts the next one; on a text card, where most
    of the shared panel is hidden, it shares the single row with Logo and
    Align. */
-.card-tools .ctl-emphasis { order: 7;  grid-column: span 7; }
-.card-tools .ctl-text     { order: 8;  grid-column: 1 / span 4; }
-.card-tools .ctl-align    { order: 9;  grid-column: span 8; }
-.card-tools .ctl-place    { order: 10; grid-column: span 12; }
-.card-tools .ctl-show     { order: 11; grid-column: 1 / span 12; }
-.card-tools .ctl-eyebrow  { order: 12; grid-column: span 12; }
-.card-tools .ctl-bubbles  { order: 13; grid-column: 1 / -1; }
+.card-tools .ctl-emphasis { order: 8;  grid-column: span 7; }
+.card-tools .ctl-text     { order: 9;  grid-column: 1 / span 4; }
+.card-tools .ctl-align    { order: 10; grid-column: span 8; }
+.card-tools .ctl-place    { order: 11; grid-column: span 12; }
+.card-tools .ctl-show     { order: 12; grid-column: 1 / span 12; }
+.card-tools .ctl-eyebrow  { order: 13; grid-column: span 12; }
+.card-tools .ctl-bubbles  { order: 14; grid-column: 1 / -1; }
 /* The supporting image: last, across the full width, because it opens to
    four rows once a photograph is in it and collapses to one when not. */
-.card-tools .ctl-support  { order: 14; grid-column: 1 / -1; }
-.card-tools .ctl-social   { order: 15; grid-column: 1 / -1; }
+.card-tools .ctl-support  { order: 15; grid-column: 1 / -1; }
+.card-tools .ctl-social   { order: 16; grid-column: 1 / -1; }
 /* FRANCHISE AND CARD TYPE. Two fields at the head of the controls, stacked
    rather than side by side: at 360px a pair of selects with their labels
    would leave each one too narrow to read a franchise's name in, and this
@@ -418,24 +423,24 @@
 .image-hit.is-sel .image-handle.is-se { cursor: nwse-resize; }
 .image-hit.is-sel .image-handle.is-ne,
 .image-hit.is-sel .image-handle.is-sw { cursor: nesw-resize; }
-.card-tools .ctl-quote-show { order: 11; grid-column: 1 / -1; }
+.card-tools .ctl-quote-show { order: 12; grid-column: 1 / -1; }
 /* The text card's Show sits beside Align, on the row Align starts: that
    card has few enough controls that a row of its own would be a gap. */
-.card-tools .ctl-text-show { order: 11; grid-column: span 15; }
+.card-tools .ctl-text-show { order: 12; grid-column: span 15; }
 /* A row of its own under Show. The FIRST group in a row declares
    `1 / span n`: a bare span lets sparse placement fill forward along the
    row above, which is what once put Text and Align in the empty half of
    the Font row. */
-.card-tools .ctl-list { order: 12; grid-column: 1 / span 12; }
+.card-tools .ctl-list { order: 13; grid-column: 1 / span 12; }
 
 /* The meme card's own groups. On a meme card the only shared controls are
    the lockup, Emphasis and Align -- 9 + 7 + 8 of the 24 columns, so they
    share one row -- and these follow under them, each starting a row of its
    own. */
-.card-tools .ctl-meme-layout { order: 11; grid-column: 1 / span 12; }
-.card-tools .ctl-meme-photos { order: 12; grid-column: 1 / -1; }
-.card-tools .ctl-meme-show   { order: 13; grid-column: 1 / -1; }
-.card-tools .ctl-meme-cap    { order: 14; grid-column: 1 / -1; }
+.card-tools .ctl-meme-layout { order: 12; grid-column: 1 / span 12; }
+.card-tools .ctl-meme-photos { order: 13; grid-column: 1 / -1; }
+.card-tools .ctl-meme-show   { order: 14; grid-column: 1 / -1; }
+.card-tools .ctl-meme-cap    { order: 15; grid-column: 1 / -1; }
 
 /* The Commercial Break card's own groups. Emphasis is the ONLY shared
    control it shows -- 7 of the 24 columns -- so Show rides beside it on
@@ -444,17 +449,17 @@
    because a group with no placement at all is auto-placed at order 0 in a
    single column and lands UNDER Emphasis, where the pointer cannot reach
    it: measured, the Arrow checkbox was unclickable. */
-.card-tools .ctl-cb-show   { order: 8;  grid-column: span 12; }
+.card-tools .ctl-cb-show   { order: 9;  grid-column: span 12; }
 /* Colour starts the next row: Emphasis takes 7 of the 24 columns and Show
    12, so only 5 are left beside them and three pills do not fit in that. */
-.card-tools .ctl-cb-colour { order: 9;  grid-column: 1 / span 12; }
-.card-tools .ctl-cb-photo  { order: 11; grid-column: 1 / -1; }
+.card-tools .ctl-cb-colour { order: 10; grid-column: 1 / span 12; }
+.card-tools .ctl-cb-photo  { order: 12; grid-column: 1 / -1; }
 /* The Quote card's own two. Show takes the Title card's slot beside
    Emphasis -- the two are never on screen together -- and the bordered
    image follows the photograph, across the width, because it opens to
    three rows once a picture is in it and collapses to one when not. */
-.card-tools .ctl-cbq-show  { order: 8;  grid-column: span 12; }
-.card-tools .ctl-cbq-inset { order: 12; grid-column: 1 / -1; }
+.card-tools .ctl-cbq-show  { order: 9;  grid-column: span 12; }
+.card-tools .ctl-cbq-inset { order: 13; grid-column: 1 / -1; }
 
 /* The one line of instruction in the toolbox, and it earns its place: a
    drag on the canvas is the crop, and nothing else on the card says so. */
@@ -934,6 +939,47 @@
   border-color: var(--purple-500);
   box-shadow: 0 0 0 2px var(--bg-elevated) inset, 0 0 0 2px var(--purple-500);
 }
+
+/* THE BACKGROUND SWATCHES are the supplied artwork, pre-sized by
+   assets/backgrounds/build-swatches.py -- the lockup's own rule, for its
+   measured reason: pointing a 1200x1500 JPEG at a 26px box costs a decode
+   and a scale per swatch. `cover` keeps each one undistorted whatever its
+   box, so the 26x32 need not be the asset's exact 4:5. */
+.bg-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.bg-swatch {
+  width: 26px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-swatch, #ffffff) center / cover no-repeat;
+  cursor: pointer;
+  transition: box-shadow 0.14s ease, border-color 0.14s ease;
+}
+
+.bg-swatch:hover:not(.active) { border-color: var(--text-dim); }
+
+.bg-swatch:focus-visible {
+  outline: 2px solid var(--purple-500);
+  outline-offset: 2px;
+}
+
+.bg-swatch.active {
+  border-color: var(--purple-500);
+  box-shadow: 0 0 0 2px var(--bg-elevated) inset, 0 0 0 2px var(--purple-500);
+}
+
+/* None is not a seventh colour: it is the card's own ground, which is
+   exactly what the canvas fills when no colour is chosen and no photograph
+   is loaded. It has to exist -- without it a colour would be a one-way door
+   on a card and the writer could never get their photograph back. */
+.bg-swatch.is-none { background-image: none; }
 
 .bubble-slot { display: inline-flex; align-items: center; gap: 2px; }
 

@@ -389,8 +389,11 @@ const ABSURD = 'The quick brown fox jumps over the lazy dog. '.repeat(14);
         quote: document.getElementById('edQuote').textContent.replace(/\s+/g, ' ').trim(),
         head: document.getElementById('edHeadline').textContent.replace(/\s+/g, ' ').trim(),
         source: document.getElementById('edSource').textContent.trim(),
-        // The DRAWN mark: a card nobody has pinned stores null.
-        ink: window.__card.ink(), logo: window.__card.logoResolved(),
+        // The DRAWN colour and the DRAWN mark: a card nobody has pinned
+        // stores null for both, so state is not what this check is about.
+        // Card two was pinned charcoal and black on purpose; card one was
+        // never touched, and resolves to the card's own white.
+        ink: window.__card.inkResolved(), logo: window.__card.logoResolved(),
         size: l.size,
       };
     };

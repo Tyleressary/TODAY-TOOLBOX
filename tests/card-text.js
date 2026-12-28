@@ -54,7 +54,11 @@ const near = (a, b, tol = 2) => Math.abs(a - b) <= tol;
       bg: px(20, 20), corner: px(1180, 1480),
       // The DRAWN mark: a text card is AUTOMATIC and resolves to black,
       // which `blankDoc()` used to write down as a pin.
-      ink: window.__card.ink(), logo: window.__card.logoResolved(),
+      // The DRAWN colour, not the stored one: a new card pins neither, so
+      // `ink()` is null and `logo()` is null -- what is painted is what this
+      // check is about. The same correction three suites needed when the
+      // lockup became automatic.
+      ink: window.__card.inkResolved(), logo: window.__card.logoResolved(),
       over: !!l.overflow,
     };
   });

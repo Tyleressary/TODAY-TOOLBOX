@@ -308,10 +308,19 @@ const ok = (c, m) => { console.log((c ? '  PASS  ' : '  FAIL  ') + m); if (!c) f
   // scrolls inside itself, which the workspace's layout rules already allow,
   // and the check below proves the last control stays reachable. Nothing is
   // clipped or overlapping at any size.
-  // The two shortest windows scroll the column, which the layout rules
-  // allow; the toolbar is 579px tall with both pictures' groups on it and
-  // those two leave 506 and 538.
-  const MUST_FIT = (w, h) => !((w === 1366 && h === 768) || (w === 1280 && h === 800));
+  // The three shortest windows scroll the column, which the layout rules
+  // allow. BACKGROUND COLOUR cost it one window, 1440x900, and that is
+  // measured rather than estimated: the toolbar went from 638px of content
+  // to 667 -- one row of 26x32 swatches and its label -- against 638px of
+  // room there, so a size that fitted exactly now scrolls by 29. 1366x768
+  // and 1280x800 were already scrolling, at 506 and 538, and every larger
+  // size still shows all sixteen groups at once. The controls were NOT
+  // shrunk to buy the row back: this repository's standing rule is that room
+  // comes from the layout, never from compressing what is in it, and the
+  // column scrolling inside itself is what the workspace's layout rules
+  // already allow. The check below proves the last control stays reachable.
+  const MUST_FIT = (w, h) => !((w === 1366 && h === 768) || (w === 1280 && h === 800)
+                               || (w === 1440 && h === 900));
   for (const [w, h] of [[1920, 1080], [1680, 1050], [1512, 982], [1440, 900], [1366, 768], [1280, 800]]) {
     await page.setViewportSize({ width: w, height: h });
     await page.waitForTimeout(300);
@@ -331,7 +340,7 @@ const ok = (c, m) => { console.log((c ? '  PASS  ' : '  FAIL  ') + m); if (!c) f
       return { content: col.scrollHeight, visible: col.clientHeight, groups: groups.length, clipped, overlaps };
     });
     const fits = t.content <= t.visible + 1;
-    ok((MUST_FIT(w, h) ? fits : true) && t.groups === 15 && !t.clipped && !t.overlaps,
+    ok((MUST_FIT(w, h) ? fits : true) && t.groups === 16 && !t.clipped && !t.overlaps,
        `${w}x${h}: ${t.groups} control groups, ${fits ? 'all visible at once' : 'the column scrolls'} ` +
        `(${t.content} of ${t.visible}px), none clipped, none overlapping`);
   }
@@ -368,10 +377,13 @@ const ok = (c, m) => { console.log((c ? '  PASS  ' : '  FAIL  ') + m); if (!c) f
      `controls keep their size: segmented ${sizes.segH}px tall, sliders ${sizes.slider}px wide ` +
      `(132 in the old bar), swatches ${sizes.swatch}px, logo chips ${sizes.logo}px, font select ${sizes.font}px`);
 
-  // ---- the toolbar is the reference's six rows
-  // Image | Logo; Gradient with Strength over Height beside it; Font alone;
-  // Text | Align | Place; Show | Eyebrow; Bubbles across the width -- all on
-  // ONE surface. Read from rendered geometry, so this fails if the grid stops
+  // ---- the toolbar is the reference's six rows, plus the one appended
+  // Image | Logo; Background colour; Gradient with Strength over Height
+  // beside it; Font alone; Text | Align | Place; Show | Eyebrow; Bubbles
+  // across the width -- all on ONE surface. Background colour is the row the
+  // reference does not have: it was inserted between Background image and
+  // Gradient, which is the order asked for, and every group below it moved
+  // down one `order` and nothing else changed. Read from rendered geometry, so this fails if the grid stops
   // producing the arrangement rather than if the CSS merely changes.
   const L = await page.evaluate(() => {
     const col = document.querySelector('.card-tools');
@@ -394,28 +406,32 @@ const ok = (c, m) => { console.log((c ? '  PASS  ' : '  FAIL  ') + m); if (!c) f
   });
   const R = L.r;
   const row = (a, b) => Math.abs(R[a].top - R[b].top) <= 2;
-  ok(Object.keys(R).length === 15, `fifteen groups placed on the grid -> ${Object.keys(R).length}`);
+  ok(Object.keys(R).length === 16, `sixteen groups placed on the grid -> ${Object.keys(R).length}`);
   ok(row('ctl-image', 'ctl-logo') && R['ctl-image'].left < R['ctl-logo'].left,
      'row 1: Image, then Logo');
+  // Its own row, between the two it was asked to sit between.
+  ok(R['ctl-bg'].top > R['ctl-image'].top && R['ctl-bg'].bottom <= R['ctl-gradient'].top + 2
+     && !['ctl-image', 'ctl-logo', 'ctl-gradient', 'ctl-strength'].some((k) => row('ctl-bg', k)),
+     'row 2: Background colour alone, under Background image and over Gradient');
   ok(row('ctl-gradient', 'ctl-strength') && R['ctl-gradient'].left < R['ctl-strength'].left
      && R['ctl-height'].top > R['ctl-strength'].top
      && R['ctl-height'].left === R['ctl-strength'].left,
-     'row 2: Gradient, with Strength and Height stacked in the column beside it');
+     'row 3: Gradient, with Strength and Height stacked in the column beside it');
   ok(R['ctl-font'].top > R['ctl-height'].top
      && !['ctl-text', 'ctl-align', 'ctl-place', 'ctl-logo', 'ctl-strength'].some((k) => row('ctl-font', k))
      && R['ctl-font'].w < L.slotW * 0.6,
-     'row 3: Font keeps its row, in the left half');
+     'row 4: Font keeps its row, in the left half');
   // Emphasis went into the half of that row that was already empty, which is
   // why one more control cost the toolbar no height.
   ok(row('ctl-font', 'ctl-emphasis') && R['ctl-font'].right <= R['ctl-emphasis'].left,
-     'row 3: Emphasis beside it, in the half that was empty');
+     'row 4: Emphasis beside it, in the half that was empty');
   ok(row('ctl-text', 'ctl-align') && row('ctl-text', 'ctl-place')
      && R['ctl-text'].right <= R['ctl-align'].left && R['ctl-align'].right <= R['ctl-place'].left,
-     'row 4: Text, Align and Place across the width, in that order');
+     'row 5: Text, Align and Place across the width, in that order');
   ok(row('ctl-show', 'ctl-eyebrow') && R['ctl-show'].left < R['ctl-eyebrow'].left,
-     'row 5: Show, then Eyebrow');
+     'row 6: Show, then Eyebrow');
   ok(R['ctl-bubbles'].top > R['ctl-show'].top && R['ctl-bubbles'].w >= L.slotW - 24,
-     'row 6: Bubbles last, across the full width');
+     'row 7: Bubbles last, across the full width');
   ok(L.boxed === 1, `one surface around the whole toolbar, not a box per panel -> ${L.boxed}`);
   ok(L.content <= L.visible + 1,
      `the whole toolbar fits without scrolling at 1440x900 (${L.content} of ${L.visible})`);

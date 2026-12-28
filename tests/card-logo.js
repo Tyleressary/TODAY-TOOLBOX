@@ -11,7 +11,10 @@
 //      "whichever reads better" or a 3:1 bar would flip one of them.
 //   2. WITH ONE IT FLIPS, read off the DRAWN PIXELS and never off state: a
 //      picture is not a variable.
-//   3. A PIN WINS and survives a reload; automatic never overrides it.
+//   3. A PIN WINS and survives a reload, and ordinary work never overrides
+//      it -- but it is handed back when the BACKGROUND OR THE COMPOSITION
+//      changes, which is one rule shared with the type's own pick. See
+//      `tests/card-background.js` for all nine of those triggers.
 //   4. NOTHING IS SAID ABOUT IT. The lockup is branding, not copy, so there
 //      is nothing for a writer to fix and a note would only nag.
 const { chromium } = require('playwright');
@@ -186,10 +189,35 @@ const ok = (c, m) => { console.log((c ? '  PASS  ' : '  FAIL  ') + m); if (!c) f
      + ` lit "${pin.auto.chips.join()}"`);
   ok(pin.pinned.stored === 'white' && pin.pinned.drawn === 'white'
      && pin.pinned.px.hi >= 235 && pin.pinned.chips.join() === 'white',
-     `a click pins and automatic never overrides it -> drew white on a`
+     `a click pins, and ordinary work never overrides it -> drew white on a`
      + ` near-white picture (hi ${pin.pinned.px.hi})`);
   ok(pin.back.stored === 'white' && pin.back.drawn === 'white',
      `and the pin survives a reload -> ${pin.back.stored}`);
+
+  // THE PIN'S LIFETIME CHANGED when the background colours landed: it used to
+  // be permanent on a card, and the type's pick and the lockup's were asked
+  // to share ONE rule instead -- a manual pick holds until a relevant
+  // background or layout change, then automatic takes over again. The list is
+  // the brief's own, and `tests/card-background.js` drives all nine of them;
+  // the one checked HERE is the one this suite is about, so the change is
+  // visible where the old claim stood.
+  const release = await page.evaluate(async () => {
+    const api = window.__card;
+    await window.T.put('headline', '#101014', false);   // automatic -> white
+    [...document.querySelectorAll('.logo-pick')].find((b) => b.dataset.logo === 'black').click();
+    await new Promise((r) => setTimeout(r, 400));
+    const pinned = { stored: api.logo(), drawn: api.logoResolved() };
+    // A BACKGROUND CHANGE, through the control a writer uses.
+    const z = document.querySelector('#uploadRow input[type=range]');
+    z.value = '1.4';
+    z.dispatchEvent(new Event('input', { bubbles: true }));
+    await new Promise((r) => setTimeout(r, 400));
+    return { pinned, after: { stored: api.logo(), drawn: api.logoResolved() } };
+  });
+  ok(release.pinned.stored === 'black' && release.after.stored === null
+     && release.after.drawn === 'white',
+     `and a background change hands it back -> pinned "${release.pinned.stored}", `
+     + `then automatic again drawing "${release.after.drawn}"`);
 
   // A RECORD SAVED BEFORE THIS carries an explicit colour, so it comes back
   // PINNED. That is the stated limit rather than a fault: nothing a writer

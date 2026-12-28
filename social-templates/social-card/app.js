@@ -179,9 +179,26 @@
 
   // Held for this card only: switching either must not touch placement, the
   // gradient or anything else, and nothing else may touch them.
-  let ink = TEXT_INKS[0].hex;
+  // NULL IS AUTOMATIC, the shape `eyebrowInk` has always had and the one
+  // `logoKey` took: the colour is RESOLVED at paint time and never copied
+  // into state, so an automatic card cannot fall out of step with what is
+  // behind it and a writer's pick cannot be quietly overwritten. A hex means
+  // PINNED -- the writer clicked a swatch.
+  let ink = null;
+  // What the LAST render decided, set beside the contrast note and read by
+  // everything that draws type a few lines later in the same pass.
+  let inkAuto = null;
+  // What automatic resolves to with NO chosen background: the card's own
+  // approved colour. The Text card's is charcoal because its ground is the
+  // pale `CARD_BG` -- measured off its reference, whose ink is rgb(54,59,67)
+  // -- and that is where `blankDoc()` used to write it down as a pin.
+  function inkFallback() { return isText() ? TEXT_INKS[1].hex : TEXT_INKS[0].hex; }
+  function inkResolved() { return ink || inkAuto || inkFallback(); }
   let eyebrowInk = null;                       // null = automatic
-  const eyebrowResolved = () => eyebrowInk || ink;
+  // THE EYEBROW FOLLOWS THE BODY AND NEEDS NO CASE OF ITS OWN: an automatic
+  // body carries it, and a Blue or Red override survives by construction,
+  // because this expression has always been the one place the two meet.
+  const eyebrowResolved = () => eyebrowInk || inkResolved();
 
   const EYEBROW = { family: SANS, weight: brandWeight('eyebrow', 900), size: 38,
                     leading: 0.95, ...brandSpace('eyebrow', 0.04, 0.240) };
@@ -795,8 +812,14 @@
   // is actually drawn. Both have to be true.
   // A text card is set on the flat background: no photo, and therefore no
   // scrim. One test here rather than at each call site.
+  // A SUPPLIED BACKGROUND TAKES NO SCRIM. The approved artwork keeps its own
+  // appearance, which is the brief's own requirement, and guarding the READER
+  // here is what makes the CONTROLS follow for nothing: `syncGradientEnabled()`
+  // already derives the checkbox and both sliders from this one answer. The
+  // writer's `grad` settings are kept in state untouched, so a photograph
+  // coming back restores them.
   function gradientOn() {
-    return !isText() && !isMeme() && !isCbCard()
+    return !isText() && !isMeme() && !isCbCard() && !bgOn()
       && shown.gradient && gradSide() !== 'none';
   }
   const NEUTRAL = [0x36, 0x3b, 0x43]; // --gray-600
@@ -981,6 +1004,7 @@
   const inkRow = document.getElementById('inkRow');
   const eyebrowRow = document.getElementById('eyebrowRow');
   const logoRow = document.getElementById('logoRow');
+  const bgRow = document.getElementById('bgRow');
   const bubbleNote = document.getElementById('bubbleNote');
   const bubbleRow = document.getElementById('bubbleRow');
   const bubbleLayer = document.getElementById('bubbleLayer');
@@ -1148,6 +1172,43 @@
   let fontsReady = false;
   const grad = { ...GRAD_DEFAULTS };
 
+  // NULL IS "no colour background", and with it every expression below is the
+  // one it replaced -- the technique `emFlags()` returning null and
+  // `alignLeft()`'s `!isMeme()` already use, and what leaves every recorded
+  // card where it was.
+  let bgKey = null;
+  function bgOn() { return !!(bgKey && bgImgs[bgKey]); }
+  function bgImg() { return bgOn() ? bgImgs[bgKey] : null; }
+  // Has the WRITER chosen what is behind the type -- a supplied background or
+  // a photograph? This is the gate on automatic contrast, and it is the whole
+  // reason the recorded hashes hold. Measured on the cards as they ship, the
+  // default Headline card draws white at 2.29:1 over its own pale blue ground
+  // and scrim and the Quote card at 2.42:1, so judging them would turn both
+  // charcoal and change the approved reference design. That white is
+  // DELIBERATE -- the scrim exists for it, as the contrast note's own
+  // exemption records -- so with no chosen background nothing is judged at
+  // all. The lockup's `photoBehindLogo()` is the same gate for the same
+  // reason.
+  function bgChosen() { return bgOn() || !!(photo && photo.img); }
+  // Every supplied background has to have arrived before a frame is encoded,
+  // or the preview and the file could differ -- which is exactly what the
+  // brief forbids.
+  function bgReady() {
+    const img = bgImg();
+    return !img || (img.complete && img.naturalWidth > 0);
+  }
+  // Resolves either way: a background that cannot be fetched must not hang
+  // the export, and `bgReady()` stays false so the card simply draws its own
+  // ground -- which is what the preview shows too, so the two still agree.
+  function bgPromise() {
+    const img = bgImg();
+    if (!img || bgReady()) return Promise.resolve();
+    return new Promise((res) => {
+      img.addEventListener('load', res, { once: true });
+      img.addEventListener('error', res, { once: true });
+    });
+  }
+
 
   // The two official lockups. Both files are 720x98, so logoRect() returns
   // the same box whichever is selected and switching cannot move, resize or
@@ -1168,6 +1229,41 @@
     img.onload = () => render();
     img.src = `../../assets/${l.file}`;
     logoImgs[l.key] = img;
+  });
+
+  // THE SIX APPROVED BACKGROUNDS, drawn as supplied and never recreated from
+  // a hex or a CSS gradient. Each arrives at exactly 1200x1500 -- the card's
+  // own size -- so the card draws the file 1:1: nothing is scaled, nothing is
+  // stretched and the artwork keeps its own appearance, which is what the
+  // brief asks for in those words. `assets/backgrounds/build-swatches.py`
+  // writes the small previews the control shows and prints what each file
+  // measures.
+  // THE NAMES ARE THE SUPPLIED ONES, mixed case included, and this table is
+  // the one place that case is written down -- a mechanical rename would
+  // bury the change that matters, which is this repository's standing rule.
+  // A BRAND MAY DECLARE ITS OWN or none at all: Jenna & Sheinelle has its own
+  // approved palette and these were not designed against it, so that
+  // workspace shows no background colours rather than six that do not belong
+  // to it.
+  const BACKGROUNDS = BRAND.backgrounds || (BRAND.key ? [] : [
+    { key: 'blue', name: 'Blue', file: 'Blue.jpg' },
+    { key: 'grey', name: 'Grey', file: 'Grey.jpg' },
+    { key: 'purple', name: 'Purple', file: 'purple.jpg' },
+    { key: 'yellow', name: 'Yellow', file: 'yellow.jpg' },
+    { key: 'red', name: 'Red', file: 'Red.jpg' },
+    { key: 'green', name: 'Green', file: 'Green.jpg' },
+  ]);
+  const bgImgs = {};
+  // ALL SIX ARE FETCHED AT BOOT, the same reason the two lockups and the
+  // three Commercial Break marks are: a background swapped in on a click must
+  // not leave the card blank for a frame, and an export must never encode a
+  // card whose artwork had not arrived. `bgReady()` below is what the
+  // download handler waits on.
+  BACKGROUNDS.forEach((b) => {
+    const img = new Image();
+    img.onload = () => render();
+    img.src = `../../assets/backgrounds/${b.file}`;
+    bgImgs[b.key] = img;
   });
   // The COMMERCIAL BREAK lockups, pre-sized by
   // assets/franchises/build-logo.py from the supplied artwork. They are this
@@ -6915,6 +7011,18 @@
       ctx.fillRect(0, 0, W, H);
     } else if (isMeme()) {
       drawMemePanels();
+    } else if (bgOn()) {
+      // A SUPPLIED BACKGROUND, drawn 1:1. The file is the card's own
+      // 1200x1500, so there is no scale factor to get wrong and no aspect to
+      // letterbox: the artwork keeps exactly the appearance it was approved
+      // with. It takes PRECEDENCE over a photograph rather than replacing it
+      // -- `photo` and its crop stay in state untouched, so switching back
+      // and forth costs the writer nothing, which is what the brief asks for.
+      // The flat ground goes down first, so a frame drawn before the file has
+      // arrived is the card's own colour rather than whatever was there.
+      ctx.fillStyle = CARD_BG;
+      ctx.fillRect(0, 0, W, H);
+      if (bgReady()) ctx.drawImage(bgImg(), 0, 0, W, H);
     } else if (isText()) {
       ctx.fillStyle = CARD_BG;
       ctx.fillRect(0, 0, W, H);
@@ -7002,13 +7110,23 @@
     // 1.2:1 against its true 2.7. The strips, the plate and the highlight
     // are all backdrop -- the type is what must not be in the sample, or
     // the check would be measuring the type against itself.
+    // THE TYPE AND THE LOCKUP BOTH JUDGE THEMSELVES HERE, at the same moment
+    // and for the same reason -- the backdrop is on the canvas and the type
+    // is not. Both are drawn below, in this same pass, so each decision
+    // reaches the pixels without a second render and the preview can never
+    // differ from the file. There is no feedback loop to settle: nothing
+    // behind either depends on either.
+    // THE INK GOES FIRST, because `syncInkNote()` reports the ratios of the
+    // colour that is about to be drawn and the lockup's own sample is taken
+    // from a canvas the type is still absent from.
+    judgeInk(l);
     syncInkNote(l);
-    // AND THE LOCKUP JUDGES ITSELF, at the same moment and for the same
-    // reason -- the backdrop is on the canvas and the type is not. The mark
-    // is drawn below, in this same pass, so the decision reaches the pixels
-    // without a second render. It marks the chips too: with no third control
-    // the row has to say which colour is actually drawn.
     judgeLogo(l);
+    // With no Auto control on either row, the swatches and the chips are the
+    // only thing that can say which colour is live, so both are marked from
+    // what was just resolved.
+    syncInkRows();
+    syncInkVars();
     syncLogoRow();
     // One loop, in the layout's own order. The eyebrow is the only block that
     // can carry a colour of its own, and it still resolves at paint time; a
@@ -7016,10 +7134,10 @@
     for (const b of l.blocks) {
       const colour = b.inkHex ? b.inkHex
                    : b.ink === 'meme' ? MEME_INK
-                   : b.ink === 'eyebrow' ? eyebrowResolved() : ink;
+                   : b.ink === 'eyebrow' ? eyebrowResolved() : inkResolved();
       drawLines(b.lines, b.baselines, b.st, b.size, colour, b.flags, b.clip, l.textFloor);
     }
-    drawListMarks(l, ink);
+    drawListMarks(l, inkResolved());
     if (isCommercial()) drawCommercialArrow(l);
     // Leave no spacing set on the context for whatever draws next.
     if (CAP.letterSpacing) ctx.letterSpacing = '0px';
@@ -8392,7 +8510,12 @@
     zoom.value = String(photo && photo.img ? photo.scaleMultiplier : 1);
     zoom.disabled = !(photo && photo.img);
     zoom.addEventListener('input', (e) => {
-      if (photo) { photo.scaleMultiplier = parseFloat(e.target.value); render(); }
+      // A zoom brings a different part of the photograph under the type.
+      if (photo) {
+        photo.scaleMultiplier = parseFloat(e.target.value);
+        releasePicks();
+        render();
+      }
     });
 
     slot.addEventListener('dragover', (e) => {
@@ -8438,11 +8561,103 @@
       if (window.CardStore) window.CardStore.rememberSource(img, file);
       photo = { img, scaleMultiplier: 1, panX: 0, panY: 0 };
       URL.revokeObjectURL(url);
+      // CHOOSING A PHOTOGRAPH IS CHOOSING A BACKGROUND, so it takes the
+      // colour off: the two are alternatives and the last choice wins. The
+      // colour's record is one key, so going back is one click and the
+      // photograph and its crop are never touched by either direction.
+      bgKey = null;
+      syncBgRow();
+      syncGradientEnabled();
+      releasePicks();
       buildUploadSlot();
       render();
     };
     img.onerror = () => URL.revokeObjectURL(url);
     img.src = url;
+  }
+
+  /* ---------- background colour ---------- */
+
+  // The preview is the SWATCH asset in a CSS background, not the 1200x1500
+  // file scaled down: pointing the full artwork at a 26px box costs a decode
+  // and a scale per swatch, which is the measured mistake
+  // `assets/logo-black.build.py` exists for.
+  function buildBgRow() {
+    if (!bgRow) return;
+    bgRow.textContent = '';
+    if (!BACKGROUNDS.length) return;
+    const chip = (key, name, title, url) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'bg-swatch' + (key === null ? ' is-none' : '');
+      b.dataset.bg = key === null ? 'none' : key;
+      b.title = title;
+      b.setAttribute('aria-label', title);
+      if (url) b.style.setProperty('--bg-swatch', `url("${url}")`);
+      else b.style.setProperty('--bg-swatch', CARD_BG);
+      b.addEventListener('click', () => setBg(key));
+      return b;
+    };
+    // NONE IS THE CARD'S OWN GROUND and is drawn as that colour rather than
+    // as a crossed-out box, because that is literally what the canvas fills
+    // when no colour is chosen and no photograph is loaded. It is not a
+    // seventh background: it is how a colour is taken off, and without it a
+    // colour would be a one-way door on a card -- the cost the lockup's pin
+    // accepts and a background cannot.
+    bgRow.appendChild(chip(null, 'None', 'No background colour'));
+    BACKGROUNDS.forEach((b) => bgRow.appendChild(chip(
+      b.key, b.name, `${b.name} background`,
+      `../../assets/backgrounds/swatch/${b.file}`)));
+    syncBgRow();
+  }
+
+  function syncBgRow() {
+    if (!bgRow) return;
+    const on = bgKey || 'none';
+    [...bgRow.children].forEach((b) => {
+      const is = b.dataset.bg === on;
+      b.classList.toggle('active', is);
+      b.setAttribute('aria-pressed', String(is));
+    });
+  }
+
+  // A COLOUR REPLACES THE PHOTOGRAPH AT PAINT TIME AND NEVER IN STATE. The
+  // `photo` record, its zoom and its pan are left exactly as they are, so
+  // going back and forth between a colour and a picture costs nothing and
+  // loses nothing -- which the brief asks for and which falls out of this
+  // shape rather than needing a stash to restore from.
+  function setBg(key) {
+    if (key !== null && !bgImgs[key]) return;
+    if ((bgKey || null) === key) return;
+    bgKey = key;
+    syncBgRow();
+    // The gradient's own settings stay in `grad`; only whether it is DRAWN
+    // follows the background, so a photograph coming back restores the
+    // strength and height the writer set.
+    syncGradientEnabled();
+    releasePicks();
+    render();
+  }
+
+  /* ---------- the one override rule ---------- */
+
+  // A MANUAL PICK HOLDS UNTIL THE BACKGROUND OR THE COMPOSITION CHANGES, and
+  // this is the ONE place that happens -- for the type AND for the lockup,
+  // which were asked to share a lifetime rather than carry two. Ordinary
+  // editing, ordinary re-rendering and every unrelated control leave a pick
+  // exactly where the writer put it.
+  // THE LIST IS THE BRIEF'S OWN section 4 and nothing more: choosing a
+  // colour, uploading or replacing a photograph, panning it, zooming it, the
+  // gradient's switch, its strength, its height, and Place. A clear is NOT a
+  // change of colour -- it hands the decision back to `judgeInk()` and
+  // `judgeLogo()`, which run on the next render and may well resolve to the
+  // same colour that was pinned.
+  function releasePicks() {
+    ink = null;
+    logoKey = null;
+    syncInkRows();
+    syncInkVars();
+    syncLogoRow();
   }
 
   /* ---------- logo colour ---------- */
@@ -8512,7 +8727,8 @@
       return b;
     };
     inkRow.textContent = '';
-    TEXT_INKS.forEach((c) => inkRow.appendChild(swatch(c, c.hex === ink, () => setInk(c.hex))));
+    TEXT_INKS.forEach((c) => inkRow.appendChild(
+      swatch(c, c.hex === inkResolved(), () => setInk(c.hex))));
     eyebrowRow.textContent = '';
     EYEBROW_INKS.forEach((c) => eyebrowRow.appendChild(
       swatch(c, c.hex === eyebrowInk, () => setEyebrowInk(c.hex), c.hex === null)));
@@ -8521,20 +8737,31 @@
   // Both rows are re-marked on either change, because the Automatic chip
   // shows the colour it is inheriting and so has to repaint when the body
   // colour moves under it.
+  // THE ROW SAYS WHAT IS DRAWN, never what is stored. An automatic card has
+  // no stored colour, so the only honest thing for the swatches to show is
+  // the RESOLVED one -- which is also what the brief asks for in its own
+  // words: "the selected text color swatch should automatically reflect the
+  // current rendered text color". There is no third swatch and no Auto chip,
+  // by request.
   function syncInkRows() {
+    const on = inkResolved();
     [...inkRow.children].forEach((b) => {
-      const on = b.dataset.ink === ink;
-      b.classList.toggle('active', on);
-      b.setAttribute('aria-pressed', String(on));
+      const is = b.dataset.ink === on;
+      b.classList.toggle('active', is);
+      b.setAttribute('aria-pressed', String(is));
     });
     [...eyebrowRow.children].forEach((b) => {
-      const on = b.dataset.ink === (eyebrowInk === null ? 'auto' : eyebrowInk);
-      b.classList.toggle('active', on);
-      b.setAttribute('aria-pressed', String(on));
-      if (b.dataset.ink === 'auto') b.style.setProperty('--ink', ink);
+      const is = b.dataset.ink === (eyebrowInk === null ? 'auto' : eyebrowInk);
+      b.classList.toggle('active', is);
+      b.setAttribute('aria-pressed', String(is));
+      if (b.dataset.ink === 'auto') b.style.setProperty('--ink', on);
     });
   }
 
+  // A CLICK PINS, and the pin holds until the BACKGROUND OR THE COMPOSITION
+  // changes -- `releasePicks()` below is the one place that happens, and the
+  // brief's section 4 is the list it is built from. Ordinary editing and
+  // ordinary re-rendering never clear it.
   function setInk(hex) {
     const found = TEXT_INKS.find((c) => c.hex === hex);
     if (!found) return;
@@ -8558,8 +8785,12 @@
   // so each caret is the colour of the type it is sitting in.
   function syncInkVars() {
     const dim = (c) => `color-mix(in srgb, ${c} 55%, transparent)`;
-    stage.style.setProperty('--card-ink', ink);
-    stage.style.setProperty('--card-ink-dim', dim(ink));
+    // The caret, the placeholder and the selection are the colour the canvas
+    // ACTUALLY draws, so an automatic card's editing chrome follows its
+    // background exactly as its type does.
+    const body = inkResolved();
+    stage.style.setProperty('--card-ink', body);
+    stage.style.setProperty('--card-ink-dim', dim(body));
     EDIT.eyebrow.style.setProperty('--card-ink', eyebrowResolved());
     EDIT.eyebrow.style.setProperty('--card-ink-dim', dim(eyebrowResolved()));
     // A meme caption is charcoal on its own white or yellow strip, never the
@@ -8713,8 +8944,12 @@
       });
     }
     // The background image is full-bleed, so it is under the mark wherever
-    // the mark is.
-    return !!(photo && photo.img);
+    // the mark is -- and so is a CHOSEN BACKGROUND COLOUR, which the brief's
+    // section 7 asks for in the same words as the type: the lockup follows
+    // the same automatic contrast. `bgChosen()` is the one predicate both
+    // read, so the mark and the type can never be judged against different
+    // ideas of what the backdrop is.
+    return bgChosen();
   }
 
   // Taken at the SAME MOMENT the contrast note is, and for the same reason:
@@ -8767,6 +9002,64 @@
     logoAuto = (w < INK_MIN_CONTRAST && k > w) ? 'black' : 'white';
   }
 
+  // THE TYPE PICKS ITS OWN COLOUR, on the same sample and at the same moment
+  // the lockup does. Gated on `bgChosen()` -- see its own note: the default
+  // cards draw white at 2.29:1 and 2.42:1 over their approved ground and
+  // scrim, so judging them would turn both charcoal and change the reference
+  // design. With no chosen background nothing is judged and `inkFallback()`
+  // stands.
+  //
+  // MULTIPLE POINTS ACROSS THE TEXT AREA, not one average of the picture:
+  // `textBoxes()` is per LINE, so each line is sampled on its own and a
+  // candidate is scored by its WORST line. A photograph that is light at the
+  // top and dark at the foot is then answered by the line that reads worst
+  // rather than by a mean that hides it -- and because the score is one
+  // number for the whole group, the colour can never alternate between lines
+  // or between words.
+  function judgeInk(l) {
+    inkAuto = null;
+    if (ink || !bgChosen()) return;          // pinned, or nothing chosen
+    // The meme and Commercial Break blocks carry their own `inkHex` and do
+    // not read the card's colour at all.
+    if (isMeme() || isCbCard()) return;
+    // Only the blocks this colour actually paints. A Blue or Red eyebrow is
+    // excluded, so an override can never drag the body's decision.
+    const boxes = textBoxes(l).filter((b) => !b.inkHex
+      && !(b.ink === 'eyebrow' && eyebrowInk));
+    if (!boxes.length) return;
+    const bw = backdropCanvas.width, bh = backdropCanvas.height;
+    backdropCtx.clearRect(0, 0, bw, bh);
+    backdropCtx.drawImage(canvas, 0, 0, bw, bh);
+    const d = backdropCtx.getImageData(0, 0, bw, bh).data;
+    const means = [];
+    for (const box of boxes) {
+      const x0 = Math.max(0, Math.floor(box.x0 / W * bw));
+      const x1 = Math.min(bw - 1, Math.ceil(box.x1 / W * bw));
+      const y0 = Math.max(0, Math.floor(box.y0 / H * bh));
+      const y1 = Math.min(bh - 1, Math.ceil(box.y1 / H * bh));
+      if (x1 < x0 || y1 < y0) continue;
+      let r = 0, g = 0, b = 0, n = 0;
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+        const i = (y * bw + x) * 4;
+        r += d[i]; g += d[i + 1]; b += d[i + 2]; n++;
+      }
+      if (n) means.push([r / n, g / n, b / n]);
+    }
+    if (!means.length) return;
+    const worst = (hex) => {
+      const rgb = hexRGB(hex);
+      return means.reduce((lo, m) => Math.min(lo, contrast(rgb, m)), Infinity);
+    };
+    const white = TEXT_INKS[0].hex, charcoal = TEXT_INKS[1].hex;
+    const w = worst(white), k = worst(charcoal);
+    // THE STRONGER OPTION WINS, and where neither clears the bar the stronger
+    // is still taken -- no third colour is invented and the photograph is
+    // never altered. `inkRows()` keeps the real ratios, so nothing here
+    // claims a contrast it did not achieve. A tie keeps white, the card's own
+    // default.
+    inkAuto = w >= k ? white : charcoal;
+  }
+
   function inkContrast(l) {
     const boxes = textBoxes(l);
     if (!boxes.length) return null;
@@ -8796,12 +9089,12 @@
     // wrong foreground passing by luck.
     const groups = new Map();
     for (const b of boxes) {
-      const hex = b.inkHex || (b.ink === 'eyebrow' ? eyebrowResolved() : ink);
+      const hex = b.inkHex || (b.ink === 'eyebrow' ? eyebrowResolved() : inkResolved());
       if (!groups.has(hex)) groups.set(hex, { hex, what: b.ink, block: b.block });
     }
     const out = [];
     for (const g of groups.values()) {
-      const back = mean((b) => (b.inkHex || (b.ink === 'eyebrow' ? eyebrowResolved() : ink)) === g.hex);
+      const back = mean((b) => (b.inkHex || (b.ink === 'eyebrow' ? eyebrowResolved() : inkResolved())) === g.hex);
       if (!back) continue;
       out.push({ what: g.what, hex: g.hex, label: blockLabel(g.block, g.what),
                  ratio: contrast(hexRGB(g.hex), back) });
@@ -9033,6 +9326,15 @@
       // Place decides whether there is a gradient at all, so the whole
       // colour group has to be re-enabled or greyed before the repaint.
       syncGradientEnabled();
+      // PLACE AND ALIGN ARE BOTH COMPOSITION CHANGES, and this one function
+      // serves both axes -- which is deliberate rather than incidental. Place
+      // moves the type to a different band of the picture and Align moves it
+      // to a different column of it, so in both cases what is behind the type
+      // is a different backdrop and a pick made for the old one is handed
+      // back. Section 4 names Place; Align is the same fact on the other
+      // axis, and giving the two axes different lifetimes would be two rules
+      // for one idea.
+      releasePicks();
       render();
     });
     [...group.querySelectorAll('button')].forEach((b) =>
@@ -9048,6 +9350,10 @@
   gradToggle.addEventListener('change', () => {
     shown.gradient = gradToggle.checked;
     syncGradientEnabled();
+    // The scrim IS the backdrop under most of the type -- measured, it moves
+    // the band under the lockup from rgb(83,95,104) to rgb(121,133,142) by
+    // itself -- so switching it is a background change.
+    releasePicks();
     render();
   });
 
@@ -9115,16 +9421,28 @@
     const centred = gradSide() === 'none';
     const on = gradientOn();
     gradToggle.checked = on;
-    gradToggle.disabled = centred;
-    colourLabel.title = centred ? 'Centred text is shown on the bare image' : '';
+    // A SUPPLIED BACKGROUND DISABLES THE WHOLE GROUP, which costs one term
+    // here because `gradientOn()` already answers for the two sliders and the
+    // stage class below. The writer's own preference is held in
+    // `shown.gradient` and comes back untouched when a photograph does.
+    gradToggle.disabled = centred || bgOn();
+    colourLabel.title = bgOn()
+      ? 'A background colour is shown as supplied, with no scrim over it'
+      : centred ? 'Centred text is shown on the bare image' : '';
     strengthRange.disabled = !on;
     heightRange.disabled = !on;
     stage.classList.toggle('no-gradient', !on);
     document.querySelector('.grad-group').classList.toggle('is-off', !on);
   }
 
-  strengthRange.addEventListener('input', (e) => { grad.strength = parseFloat(e.target.value); render(); });
-  heightRange.addEventListener('input', (e) => { grad.height = parseFloat(e.target.value); render(); });
+  // Strength and Height both change how dark the backdrop is under the type,
+  // which is section 4's own reason for listing them.
+  strengthRange.addEventListener('input', (e) => {
+    grad.strength = parseFloat(e.target.value); releasePicks(); render();
+  });
+  heightRange.addEventListener('input', (e) => {
+    grad.height = parseFloat(e.target.value); releasePicks(); render();
+  });
 
   eyebrowToggle.addEventListener('change', () => {
     shown.eyebrow = eyebrowToggle.checked;
@@ -9518,6 +9836,10 @@
     const { x, y } = clientToCanvas(e.clientX, e.clientY);
     photo.panX = (dragState.startPanX * W + (x - dragState.startX)) / W;
     photo.panY = (dragState.startPanY * H + (y - dragState.startY)) / H;
+    // A pan is a background change, and it is released on every move rather
+    // than on release: the type follows the picture live as the writer drags
+    // a bright part of it under the headline.
+    releasePicks();
     render();
   });
   function endDrag(e) {
@@ -9641,6 +9963,13 @@
     // it was NOT ready, the card is repainted before it is encoded, so the
     // file and the preview are the same canvas.
     if (!fontsReady) { await fontsPromise; render(); }
+
+    // AND NEVER BEFORE THE BACKGROUND HAS ARRIVED, for the same reason: a
+    // card whose chosen ground had not decoded would export the card's own
+    // pale blue where the preview shows the artwork. All six are fetched at
+    // boot, so this is normally already true; it is awaited rather than
+    // assumed because the brief asks for it in those words.
+    if (!bgReady()) { await bgPromise(); render(); }
 
     // Nothing leaves this tool with straight punctuation in it. Blur normally
     // fires first, but commit every block anyway and repaint, so the export
@@ -10074,14 +10403,11 @@
       doc.text = { ...doc.text, ...memeDefaultText('single') };
       doc.align = { ...doc.align, h: 'center' };
     }
-    if (kind === 'text') {
-      // Charcoal, measured off the reference, whose ink is rgb(54,59,67) --
-      // the Charcoal already here. THE LOCKUP IS NOT SET: a new card is born
-      // AUTOMATIC, and this card's dark mark is `logoFallback()`'s answer
-      // instead. Written here it would pin every new Text card and the
-      // automatic check could never fire on one.
-      doc.ink = TEXT_INKS[1].hex;
-    }
+    // NEITHER THE INK NOR THE LOCKUP IS SET for a Text card. Its charcoal
+    // type and dark mark -- measured off its reference, whose ink is
+    // rgb(54,59,67) -- are `inkFallback()` and `logoFallback()`'s answers
+    // now. Written here they would pin every new Text card and the automatic
+    // check could never fire on one.
     return doc;
   }
 
@@ -10181,6 +10507,11 @@
       logoKey,
       shown: { ...shown },
       grad: { ...grad },
+      // The chosen background rides here like any other field, so it saves,
+      // reloads, duplicates and reaches the thumbnail for free. The
+      // PHOTOGRAPH is stored beside it untouched -- the two are alternative
+      // treatments at paint time, never a replacement in state.
+      bgKey,
       photo: panelState(photo),
       bubbles: bubbles.map((b) => (b ? { ...panelState(b), cx: b.cx, cy: b.cy, thumb: b.thumb } : null)),
       image: imageState('photo'),
@@ -10419,7 +10750,12 @@
     filenameInput.value = st.filename || '';
     // The colour and eyebrow setters each repaint; call them before the
     // rebuilds so the controls are marked from the state that is now live.
-    ink = TEXT_INKS.some((c) => c.hex === st.ink) ? st.ink : TEXT_INKS[0].hex;
+    // NULL IS AUTOMATIC and must survive the round trip. A record saved
+    // before this carries an explicit hex and comes back PINNED, which is
+    // the stated limit rather than a fault: nothing a writer already approved
+    // is changed under them, and the first background change re-evaluates it.
+    ink = TEXT_INKS.some((c) => c.hex === st.ink) ? st.ink : null;
+    inkAuto = null;
     eyebrowInk = st.eyebrowInk && EYEBROW_INKS.some((c) => c.hex === st.eyebrowInk) ? st.eyebrowInk : null;
     syncInkRows();
     syncInkVars();
@@ -10431,6 +10767,12 @@
     logoKey = logoImgs[st.logoKey] ? st.logoKey : null;
     logoAuto = null;
     syncLogoRow();
+    // A record naming a background this workspace does not serve -- a TODAY
+    // card opened on a brand that declares none -- comes back with no colour
+    // rather than a key nothing can draw.
+    bgKey = bgImgs[st.bgKey] ? st.bgKey : null;
+    syncBgRow();
+    syncGradientEnabled();
     buildUploadSlot();
     buildBubbleControls();
     syncMemeControls();
@@ -10685,8 +11027,21 @@
     setLogo,
     INKS: TEXT_INKS.map((c) => ({ ...c })),
     EYEBROW_INKS: EYEBROW_INKS.map((c) => ({ ...c })),
+    // The STORED colour: null means automatic, which is what a new card is.
     ink: () => ink,
+    // What is actually DRAWN. The suite reads this and reads the type's own
+    // pixels off the canvas beside it -- state is not a picture.
+    inkResolved,
+    inkAuto: () => inkAuto,
     setInk,
+    // The six approved grounds, and which one is on.
+    BACKGROUNDS: BACKGROUNDS.map((b) => ({ ...b })),
+    bg: () => bgKey,
+    setBg,
+    bgReady,
+    // Both picks, handed back at once -- the suite drives the real triggers
+    // and checks this cleared rather than calling it.
+    releasePicks,
     eyebrowInk: () => eyebrowInk,
     eyebrowResolved,
     setEyebrowInk,
@@ -10712,6 +11067,7 @@
 
   buildUploadSlot();
   buildLogoRow();
+  buildBgRow();
   buildInkRows();
   syncInkVars();
   buildBubbleControls();

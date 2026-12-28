@@ -2300,6 +2300,183 @@ deliberately.
   - Every established typography, editing and carousel invariant above this
     section still holds.
 
+## Background colours, and type that picks its own contrast
+
+- THE SIX APPROVED GROUNDS ARE SUPPLIED ARTWORK, in `assets/backgrounds/`,
+  and the CARD DRAWS THE FILE ITSELF -- never a hex, never a CSS gradient,
+  never a recreation. Each arrives at exactly **1200x1500**, which is the
+  card's own size, so one `drawImage` at 1:1 reproduces the artwork and
+  nothing is scaled or stretched. Measured against the source file at 1,558
+  points per background, with no type and no scrim on the canvas: a worst
+  difference of **ZERO** on all six.
+  `build-swatches.py` writes only the 26px previews the control shows, and
+  prints what each file measures. That split is the lockup's own rule for
+  its measured reason -- pointing a 1200x1500 JPEG at a 26px box costs a
+  decode and a scale per swatch, which is the 136ms mistake
+  `assets/logo-black.build.py` exists for.
+  THE NAMES ARE THE SUPPLIED ONES, mixed case included (`Blue.jpg`,
+  `purple.jpg`), and `BACKGROUNDS` is the one place that case is written
+  down.
+- AUTOMATIC CONTRAST IS GATED ON A BACKGROUND THE WRITER CHOSE, and that gate
+  is the whole reason `a14fcf56d18e9ea3`, `dadee5dc637029f2` and the six
+  default exports are byte-identical across this work. Measured off the
+  engine's own rows, the default Headline card draws white at **2.29:1** over
+  its approved pale-blue ground and scrim and the default Quote card at
+  **2.42:1** -- so judged literally, automatic contrast turns both charcoal,
+  changes the approved reference design and moves every recorded hash. That
+  white is DELIBERATE, and this file already records why: *the scrim exists
+  for white, and the reference puts white over its thin upper part at
+  1.6-1.8:1.*
+  So `bgChosen()` -- one of the six, or an uploaded photograph -- is the gate,
+  and on the bare default ground NOTHING IS JUDGED AT ALL. Same shape, and
+  the same reason, as `photoBehindLogo()` and as `emFlags()` returning null:
+  every recorded card is untouched BY CONSTRUCTION rather than by a threshold
+  that happens to clear it.
+  THE BRIEF ASKED NOT TO ASSUME EVERY SUPPLIED GROUND WANTS CHARCOAL, and the
+  answer is measured rather than assumed -- it simply comes out the same six
+  times. Whole-file means, white against charcoal: Red 1.31/8.59, yellow
+  1.18/9.55, purple 1.53/7.35, Grey 1.48/7.63, Blue 1.68/6.69, Green
+  1.76/6.42. Sampled in thirds they vary by at most 0.3, so there is no
+  light-top, dark-foot case among them; that case belongs to photographs.
+  Measured again per render, under the type the card actually drew, charcoal
+  reads **6.33 (Green) to 9.72 (yellow)** -- every one far clear of the
+  brief's 4.5:1.
+- `ink` TAKES NULL FOR AUTOMATIC, exactly as `logoKey` and `eyebrowInk` do,
+  and for their recorded reason: the colour is RESOLVED at paint time by
+  `inkResolved()` and never copied into state, so an automatic card cannot
+  fall out of step with its background and a writer's pick cannot be quietly
+  overwritten. `blankDoc()` no longer writes `ink`, or every new card would
+  be born pinned and the check could never fire -- the same correction
+  `logoKey` needed.
+- THE SAMPLE FOLLOWS THE TEXT, NOT THE PICTURE, and the proof is a photograph
+  whose average would hide the answer. `judgeInk(l)` sits beside
+  `judgeLogo(l)` at `syncInkNote(l)` -- after the photograph, the colour and
+  the gradient are on the canvas and BEFORE the type is, which is the one
+  moment the backdrop can be read, and the trap this file already records for
+  the note itself. It reuses `inkContrast()`'s own machinery: the backdrop
+  canvas at a fifth scale, `textBoxes(l)` per LINE, `relLum()` and
+  `contrast()`.
+  A candidate is scored by its WORST LINE and never by a mean. Measured on a
+  split picture -- white above y760, near-black below -- whose own average is
+  a mid grey that would answer every placement the same way: the card draws
+  **white** with the copy at the foot and **charcoal** with it at the head.
+  That is `tests/card-background.js`'s own worked example, and it is the one
+  check that could not pass under a whole-card average.
+- ONE DECISION FOR THE WHOLE GROUP, never per line and never per word, which
+  `ink` being a single value already guarantees. Only the blocks this colour
+  actually paints are sampled: a block carrying its own `inkHex` -- every meme
+  caption and every Commercial Break block -- is excluded, and so is an
+  eyebrow the writer set to Blue or Red, so an override can never drag the
+  body's decision. A Blue eyebrow then survives an automatic charcoal body BY
+  CONSTRUCTION, because `eyebrowResolved()` has always been
+  `eyebrowInk || inkResolved()`.
+  WHERE NEITHER COLOUR CLEARS THE BAR the stronger is still taken, no third
+  colour is invented and the photograph is never altered -- and nothing claims
+  the contrast is sufficient, because `inkRows()` keeps the real ratios and
+  the note says what it always said.
+- THE GRADIENT TURNS ITSELF OFF over a colour and the writer's settings are
+  KEPT. `gradientOn()` gained `&& !bgOn()`, which is the whole of it:
+  `syncGradientEnabled()` already reads that function and greys the checkbox
+  and both sliders from it, and `drawGradient()` is simply never reached.
+  `grad.strength` and `grad.height` stay in state, so a photograph coming
+  back restores them -- measured across a colour -> photograph -> colour round
+  trip, which also leaves the photograph's zoom and pan untouched to the
+  digit.
+- A COLOUR AND A PHOTOGRAPH ARE ALTERNATIVES AT PAINT TIME AND NEVER IN
+  STATE. `bgOn()`'s branch comes before the photograph's in `render()`'s
+  existing chain, and `photo` with its zoom and pan is left exactly as it is,
+  so switching back and forth costs nothing and loses nothing -- which the
+  brief asks for, and which falls out of this shape rather than needing a
+  stash to restore from. Choosing a photograph clears `bgKey` for the same
+  reason in the other direction: THE LAST CHOICE WINS.
+  **None** is therefore a control and not a seventh ground: it is drawn as
+  `CARD_BG`, which is literally what the canvas fills with no colour and no
+  photograph, and it has to exist -- without it a colour would be a ONE-WAY
+  DOOR on a card and the writer could never get their photograph back. That
+  is the cost the lockup's pin accepts and a background cannot.
+  The INSET IMAGE, the BUBBLES and the SOCIAL COMMENT are untouched by any of
+  this, which is true by construction: each is drawn from its own record.
+- ONE OVERRIDE RULE FOR THE TYPE AND THE LOCKUP, by request, and
+  `releasePicks()` is the ONE place it happens. A manual pick holds until the
+  BACKGROUND OR THE COMPOSITION changes, and then automatic takes over again;
+  ordinary editing, ordinary re-rendering and every unrelated control leave a
+  pick exactly where the writer put it.
+  THAT CHANGES THE LOCKUP SHIPPED THE DAY BEFORE, where a pin was permanent on
+  a card. The two chips sit beside the two swatches and should not have had
+  two lifetimes, and `tests/card-logo.js` records the change where its old
+  claim stood rather than quietly dropping it.
+  THE LIST IS THE BRIEF'S OWN SECTION 4 and nothing more -- choosing a colour,
+  uploading or replacing a photograph, panning it, zooming it, the gradient's
+  switch, its strength, its height, and Place -- plus **Align**, which is the
+  same fact on the other axis: Place moves the type to a different BAND of the
+  picture and Align to a different COLUMN of it, and `wireSegmented()` serves
+  both. Giving the two axes different lifetimes would be two rules for one
+  idea. `tests/card-background.js` drives all nine through their own controls.
+  A RELEASE IS NOT A CHANGE OF COLOUR. It hands the decision back, and
+  `judgeInk()` / `judgeLogo()` may well resolve to the colour that was pinned.
+- THE SWATCHES AND THE CHIPS SAY WHAT IS DRAWN, never what is stored, which is
+  the brief's own wording: *the selected text color swatch should
+  automatically reflect the current rendered text color.* There is NO third
+  swatch, no Auto chip, no dropdown, no notification and no popup, by request.
+  `syncInkRows()`, `syncLogoRow()` and `syncBgRow()` all mark from the
+  resolved value, and `syncInkVars()` gives the caret, the placeholder and the
+  selection the colour the canvas actually fills -- so an automatic card's
+  editing chrome follows its background exactly as its type does.
+- THE CONTROL IS ITS OWN ROW, between Background image and Gradient, which is
+  the order asked for; every group below it moved down one `order` and nothing
+  else changed, so the reference's own six rows are intact. It shows on
+  Headline, Quote **and Text** (`data-styles="headline quote text"`), where
+  `ctl-image` deliberately does not -- a text card takes no full-bleed
+  photograph but does take a ground.
+  IT COST THE TOOLBAR ONE WINDOW SIZE, 1440x900, and that is measured rather
+  than estimated: the column went from 638px of content to **667** against
+  638px of room there, so a size that fitted exactly now scrolls by 29.
+  1366x768 and 1280x800 were already scrolling, at 506 and 538, and every
+  larger size still shows all sixteen groups at once. The controls were NOT
+  shrunk to buy the row back: room comes from the layout, never from
+  compressing what is in it, and the column scrolling inside itself is what
+  the workspace's layout rules already allow. The card is still 504x630 and
+  480x600.
+- THE ARTWORK IS DECODED BEFORE ANYTHING IS ENCODED. All six are fetched at
+  boot with `onload => render()`, the same reason the two lockups and the
+  three Commercial Break marks are, and the download handler awaits
+  `bgPromise()` and repaints exactly as it already awaits `document.fonts` --
+  a JPG showing the card's own ground where the preview shows the artwork is
+  what cannot be allowed to leave the tool. `bgPromise()` resolves on an
+  ERROR too, so a background that cannot be fetched never hangs an export;
+  `bgReady()` stays false, the card draws its own ground, and the preview and
+  the file still agree. Measured, the preview and the decoded JPG differ by
+  at most **3 of 255** on every ground, which is JPEG quantisation.
+- TODAY ONLY, by request. `BACKGROUNDS` is `BRAND.backgrounds` or, for the
+  unbranded page, the six; a brand that declares none gets an EMPTY LIST and
+  the page carries no control at all -- these were not designed against Jenna
+  & Sheinelle's approved palette, and a control with no answers can only make
+  the card wrong, the rule that brand's single lockup and single font already
+  follow. The markup lives on the TODAY page alone and `buildBgRow()` guards
+  on the element being absent, which is what lets one engine serve all three
+  pages.
+  THE MEME CARD AND THE COMMERCIAL BREAK FAMILY ARE UNTOUCHED, and in two
+  independent ways: the control names neither style, and `judgeInk()` returns
+  early on `isMeme()` or `isCbCard()` whatever their state carries. Their
+  blocks have never read the card's colour -- each carries its own `inkHex` --
+  so a background colour could not reach them even if the gate were removed.
+- THE PERMANENT RULES this work is built on:
+  - A supplied background is drawn as its own file at the card's own size;
+    nothing is recreated from a colour value and nothing is scaled.
+  - Automatic contrast is gated on a background the writer CHOSE, so an
+    approved default composition is never re-judged.
+  - The backdrop is sampled from what is actually rendered behind the TYPE,
+    per line, scored by the worst line, and never as a whole-card average.
+  - One colour decision serves the whole group; it is never taken per line or
+    per word.
+  - A manual pick for the type and for the lockup share ONE lifetime, and it
+    ends only on a background or composition change.
+  - A swatch or a chip shows the RESOLVED value, never the stored one, and no
+    Auto control, notification or popup is added.
+  - A colour and a photograph are alternatives at paint time only: neither
+    destroys the other's record, its crop or the gradient's settings.
+  - Every recorded hash and all six default exports stay byte-identical.
+
 ## A second brand — TODAY with Jenna & Sheinelle
 
 - `social-templates/jenna-sheinelle/` is a BRAND RECORD AND A PAGE, not a

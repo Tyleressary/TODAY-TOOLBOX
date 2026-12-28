@@ -209,10 +209,13 @@ const ok = (c, m) => { console.log((c ? '  PASS  ' : '  FAIL  ') + m); if (!c) f
       headline: document.getElementById('edHeadline').textContent,
       dek: document.getElementById('edDek').textContent,
     },
-    ink: window.__card.ink(), eyebrowInk: window.__card.eyebrowInk(),
-    // THE DRAWN MARK, not the stored key. A blank card is AUTOMATIC, so
-    // `logo()` is null; what "back to default" means here is the colour the
-    // card actually puts on the canvas, which is white as it always was.
+    // THE DRAWN COLOUR AND MARK, not the stored ones, AND BOTH STORED KEYS
+    // beside them. A blank card is AUTOMATIC on both, so `ink()` and `logo()`
+    // are null; what "back to default" means here is the pair the card
+    // actually puts on the canvas -- white type and the white lockup, as it
+    // always was -- with nothing pinned behind them.
+    ink: window.__card.inkResolved(), inkKey: window.__card.ink(),
+    eyebrowInk: window.__card.eyebrowInk(),
     logo: window.__card.logoResolved(), logoKey: window.__card.logo(),
     align: { ...window.__card.align },
     typeset: window.__card.typeset(),
@@ -227,7 +230,8 @@ const ok = (c, m) => { console.log((c ? '  PASS  ' : '  FAIL  ') + m); if (!c) f
      'the style selector is intact, with Headline still selectable');
   ok(!empty.text.eyebrow && !empty.text.headline && !empty.text.dek,
      'the blank template carries no text at all, sample copy included');
-  ok(empty.ink === '#ffffff' && empty.eyebrowInk === null && empty.logo === 'white'
+  ok(empty.ink === '#ffffff' && empty.inkKey === null
+     && empty.eyebrowInk === null && empty.logo === 'white'
      && empty.logoKey === null
      && empty.align.h === 'center' && empty.align.v === 'original' && empty.typeset === true
      && empty.bubbles === 0 && !empty.photo,

@@ -39,6 +39,9 @@
                                x.scaleMultiplier, x.panX, x.panY] : null);
     return JSON.stringify([
       st.cardStyle, st.text, st.headKey, st.align, st.ink, st.eyebrowInk, st.logoKey,
+      // Choosing a background is an edit, so it commits a provisional card
+      // the way typing or an upload does.
+      st.bgKey,
       st.shown, st.grad, st.pickedColour, st.filename, panel(st.photo), st.listStyle,
       st.bubbles.map((b) => (b ? [panel(b), Math.round(b.cx), Math.round(b.cy)] : null)),
       // The supporting image, so adding, moving, resizing or reshaping one
