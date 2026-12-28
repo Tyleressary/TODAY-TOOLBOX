@@ -404,6 +404,18 @@
     const y0 = logoDrawTop();
     return { x0: r.x0, x1: r.x1, y0, y1: y0 + r.h, h: r.h };
   }
+  // WHERE THE ARTWORK ACTUALLY LANDS, which `logoDrawRect()` cannot answer
+  // on its own: a meme card derives its own corner and hands the layout
+  // `logoX` / `logoTop`. The draw in render() and the contrast check both
+  // read THIS, so the mark can never be judged against a box it is not in.
+  function logoMarkRect(l) {
+    const r = logoRect();
+    const own = l && l.logoX != null;
+    const x0 = own ? l.logoX : r.x0;
+    const y0 = own ? l.logoTop : logoDrawTop();
+    const h = (l && l.logoH) || r.h;
+    return { x0, x1: x0 + LOGO_WIDTH, y0, y1: y0 + h, h };
+  }
   // ONE background for every style: the pale blue the headline and quote
   // cards show with no photo on them. The text card was built on the
   // reference's cream (#fff6ea) and was moved onto this by request, so that
@@ -1175,8 +1187,36 @@
     cbLogoImgs[p.key] = img;
   });
 
-  let logoKey = 'white';
-  let logoImg = logoImgs.white;
+  // NULL IS AUTOMATIC, which is the eyebrow colour's own recorded pattern
+  // and for its reason: the drawn mark is RESOLVED at paint time and never
+  // copied into state, so an automatic lockup cannot fall out of step with
+  // the picture under it and a writer's pick cannot be quietly overwritten.
+  // 'white' / 'black' therefore mean PINNED -- the writer clicked -- and a
+  // new card opens on null.
+  // THERE IS NO THIRD CHIP, by request: the two show whichever colour is
+  // resolved and clicking one pins it, so pinning is one-way on a card and
+  // a new card starts automatic again.
+  let logoKey = null;
+  // What automatic resolves to with NO photograph behind the mark: the
+  // card's own approved colour, which is where `blankDoc()` used to write
+  // it. The Text card's is black because white would vanish on a background
+  // that pale -- measured off its reference, whose ink is rgb(54,59,67).
+  function logoFallback() { return isText() ? 'black' : 'white'; }
+  // A BRAND MAY SUPPLY ONE LOCKUP, and then there is nothing to choose:
+  // Jenna & Sheinelle's artwork is white alone and its workspace hides the
+  // row entirely, the same "a control with one answer" rule Align follows
+  // on the meme card.
+  function logoResolved() {
+    if (LOGOS.length < 2) return LOGOS[0].key;
+    if (logoKey && logoImgs[logoKey]) return logoKey;
+    return logoAuto || logoFallback();
+  }
+  // What the LAST render decided, set beside the contrast note and read by
+  // the draw a few lines later in the same pass. Null until a render has
+  // judged a photograph, which is what makes `logoResolved()` fall back to
+  // the card's own colour on every card that carries none.
+  let logoAuto = null;
+  const logoImgOf = () => logoImgs[logoResolved()] || logoImgs[LOGOS[0].key];
 
   // Canvas text needs the real face before the first measurement, or wrapping
   // and auto-sizing would be computed against a fallback. A brand names the
@@ -3900,7 +3940,8 @@
   // bubble guard holds bubbles off it, so the arithmetic lives in one place
   // and the two cannot drift.
   function logoRect() {
-    const h = Math.round(LOGO_WIDTH * (logoImg.height || 98) / (logoImg.width || 720));
+    const mark = logoImgOf();
+    const h = Math.round(LOGO_WIDTH * (mark.height || 98) / (mark.width || 720));
     const y0 = H - LOGO_BOTTOM_MARGIN - h;
     return { x0: CENTRE_X - LOGO_WIDTH / 2, x1: CENTRE_X + LOGO_WIDTH / 2,
              y0, y1: y0 + h, h };
@@ -6962,6 +7003,13 @@
     // are all backdrop -- the type is what must not be in the sample, or
     // the check would be measuring the type against itself.
     syncInkNote(l);
+    // AND THE LOCKUP JUDGES ITSELF, at the same moment and for the same
+    // reason -- the backdrop is on the canvas and the type is not. The mark
+    // is drawn below, in this same pass, so the decision reaches the pixels
+    // without a second render. It marks the chips too: with no third control
+    // the row has to say which colour is actually drawn.
+    judgeLogo(l);
+    syncLogoRow();
     // One loop, in the layout's own order. The eyebrow is the only block that
     // can carry a colour of its own, and it still resolves at paint time; a
     // meme caption is charcoal on its strip whatever the card's own ink is.
@@ -6990,7 +7038,7 @@
         ctx.drawImage(mark, CB_LOGO_X, isCbQuote() ? CBQ_LOGO_Y : CB_LOGO_Y,
                       CB_LOGO_W, h);
       }
-    } else if (logoImg.complete && logoImg.naturalWidth) {
+    } else if (logoImgOf().complete && logoImgOf().naturalWidth) {
       // WHERE THE MARK IS PAINTED, which is not where the type was composed
       // against. `l.logoTop` is the reserved box every layout anchors its
       // bottom-anchored stack to; drawing from it was right while the mark
@@ -7001,9 +7049,8 @@
       // The meme card is the exception and says so by setting `logoX`: it
       // derives its own side from where the captions landed, so it has
       // already decided and `l.logoTop` is its answer.
-      const logoY = l.logoX != null ? l.logoTop : logoDrawTop();
-      ctx.drawImage(logoImg, l.logoX != null ? l.logoX : CENTRE_X - LOGO_WIDTH / 2,
-                    logoY, LOGO_WIDTH, l.logoH);
+      const box = logoMarkRect(l);
+      ctx.drawImage(logoImgOf(), box.x0, box.y0, LOGO_WIDTH, l.logoH);
     }
 
     // A photograph held because nothing would fit lands by itself the moment
@@ -8408,11 +8455,10 @@
     LOGOS.forEach((l) => {
       const b = document.createElement('button');
       b.type = 'button';
-      b.className = `logo-pick is-${l.key}` + (l.key === logoKey ? ' active' : '');
+      b.className = `logo-pick is-${l.key}`;
       b.dataset.logo = l.key;
       b.title = `${l.name} TODAY logo`;
       b.setAttribute('aria-label', b.title);
-      b.setAttribute('aria-pressed', String(l.key === logoKey));
       const img = document.createElement('img');
       img.src = `../../assets/${l.file}`;
       img.alt = '';
@@ -8420,17 +8466,29 @@
       b.addEventListener('click', () => setLogo(l.key));
       logoRow.appendChild(b);
     });
+    syncLogoRow();
   }
 
+  // THE ROW SAYS WHAT IS DRAWN, not what is stored. With no third chip the
+  // only honest thing for it to show is the RESOLVED colour, so an automatic
+  // card that flipped to black marks Black -- and the writer sees the state
+  // the card is actually in rather than a row with nothing lit.
+  function syncLogoRow() {
+    const on = logoResolved();
+    [...logoRow.children].forEach((b) => {
+      const is = b.dataset.logo === on;
+      b.classList.toggle('active', is);
+      b.setAttribute('aria-pressed', String(is));
+    });
+  }
+
+  // A CLICK PINS, and from then on automatic never overrides it. Pinning is
+  // ONE-WAY on a card, which is the accepted cost of keeping two chips; a
+  // new card starts automatic again.
   function setLogo(key) {
     if (!logoImgs[key]) return;
     logoKey = key;
-    logoImg = logoImgs[key];
-    [...logoRow.children].forEach((b) => {
-      const on = b.dataset.logo === logoKey;
-      b.classList.toggle('active', on);
-      b.setAttribute('aria-pressed', String(on));
-    });
+    syncLogoRow();
     render();
   }
 
@@ -8602,6 +8660,111 @@
   function blockLabel(name, what) {
     return INK_LABELS[name]
       || (what === 'eyebrow' ? 'The eyebrow' : isQuote() ? 'The quote' : 'The headline');
+  }
+
+  /* ---------- the lockup judges itself over a photograph ---------- */
+
+  // EACH LOCKUP'S OWN INK, measured off the artwork rather than written
+  // down, so a resupplied file is answered correctly instead of against a
+  // stale constant -- the same reason `build-logos.py` prints the Food
+  // marks' inks. Both committed files are flat (white is 255,255,255 over
+  // all 37,659 of its inked pixels and black is 0,0,0 over 37,296), but the
+  // average is weighted BY ALPHA so a mark with colour in it, or one scaled
+  // with soft edges, is still read correctly.
+  // Memoised per key: this runs once per lockup, never per render.
+  const logoInks = {};
+  function logoInk(key) {
+    if (logoInks[key]) return logoInks[key];
+    const img = logoImgs[key];
+    if (!img || !img.complete || !img.naturalWidth) return null;
+    const c = document.createElement('canvas');
+    c.width = 72; c.height = 10;
+    const cx = c.getContext('2d', { willReadFrequently: true });
+    cx.drawImage(img, 0, 0, c.width, c.height);
+    const d = cx.getImageData(0, 0, c.width, c.height).data;
+    let r = 0, g = 0, b = 0, a = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      const w = d[i + 3];
+      r += d[i] * w; g += d[i + 1] * w; b += d[i + 2] * w; a += w;
+    }
+    if (!a) return null;
+    logoInks[key] = [r / a, g / a, b / a];
+    return logoInks[key];
+  }
+
+  // IS THERE A PHOTOGRAPH BEHIND THE MARK -- the whole gate, and the reason
+  // every default card's pixels are untouched BY CONSTRUCTION rather than by
+  // a threshold that happens to clear them. Measured on the cards as they
+  // ship, the true backdrop under the mark puts white at 3.95:1 on a
+  // headline card (against black's 4.13) and at 1.24:1 on a meme card -- so
+  // "whichever reads better" would flip the headline default by a margin of
+  // 0.18 and a 3:1 bar would flip the meme card's approved white. With no
+  // picture there the card is on its own approved flat ground and NOTHING is
+  // judged; with one there is no approved answer to preserve, so the honest
+  // rule applies and no threshold is invented anywhere.
+  function photoBehindLogo(l) {
+    if (isMeme()) {
+      const box = logoMarkRect(l);
+      return memeRects().some((r, i) => {
+        const p = memePanels[i];
+        if (!p || !p.img) return false;
+        return !(box.x1 <= r.x || box.x0 >= r.x + r.w
+              || box.y1 <= r.y || box.y0 >= r.y + r.h);
+      });
+    }
+    // The background image is full-bleed, so it is under the mark wherever
+    // the mark is.
+    return !!(photo && photo.img);
+  }
+
+  // Taken at the SAME MOMENT the contrast note is, and for the same reason:
+  // the photograph, the gradient and any plate are on the canvas and the
+  // type is not. The mark itself is painted ~40 lines later in this very
+  // render, so one pass decides and draws -- and nothing behind the mark
+  // depends on the mark, so there is no feedback loop to settle.
+  // My own first probe read the headline card at 1.82:1 by sampling AFTER
+  // the mark was drawn, which is the white artwork measured against itself.
+  function judgeLogo(l) {
+    logoAuto = null;
+    // Pinned by the writer, or a brand with one lockup: nothing to decide.
+    if (logoKey || LOGOS.length < 2) return;
+    if (!photoBehindLogo(l)) return;
+    const white = logoInk('white'), black = logoInk('black');
+    if (!white || !black) return;
+    const box = logoMarkRect(l);
+    const bw = backdropCanvas.width, bh = backdropCanvas.height;
+    backdropCtx.clearRect(0, 0, bw, bh);
+    backdropCtx.drawImage(canvas, 0, 0, bw, bh);
+    const x0 = Math.max(0, Math.floor(box.x0 / W * bw));
+    const x1 = Math.min(bw - 1, Math.ceil(box.x1 / W * bw));
+    const y0 = Math.max(0, Math.floor(box.y0 / H * bh));
+    const y1 = Math.min(bh - 1, Math.ceil(box.y1 / H * bh));
+    if (x1 < x0 || y1 < y0) return;
+    const d = backdropCtx.getImageData(x0, y0, x1 - x0 + 1, y1 - y0 + 1).data;
+    let r = 0, g = 0, b = 0, n = 0;
+    for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; n++; }
+    if (!n) return;
+    const back = [r / n, g / n, b / n];
+    // THE MARK FLIPS WHEN WHITE CANNOT BE READ, not merely when black would
+    // read better -- and the difference is the whole behaviour, measured
+    // rather than argued. Across flat photographs from black to white:
+    //
+    //   scrim ON   the backdrop under the mark barely moves, rgb(83,95,104)
+    //              to rgb(121,133,142), because the scrim is what is really
+    //              there. White never falls below **3.76:1** even over a
+    //              PURE WHITE picture -- yet "whichever reads better" still
+    //              flipped from photo 190 up, swapping the mark on a card
+    //              whose type above it is all white and reads perfectly.
+    //   scrim OFF  white is **1.00:1** over white, 1.67 at 200 and 2.32 at
+    //              170 -- the case this feature exists for -- and crosses
+    //              the bar at about 150.
+    //
+    // So the test is white's own ratio against `INK_MIN_CONTRAST`, the 3:1
+    // this card already judges its type by (WCAG's bar for large text, which
+    // this mark is) rather than a number invented here. Black must also BEAT
+    // white, or a mid grey where neither reads would flip for nothing.
+    const w = contrast(white, back), k = contrast(black, back);
+    logoAuto = (w < INK_MIN_CONTRAST && k > w) ? 'black' : 'white';
   }
 
   function inkContrast(l) {
@@ -9909,15 +10072,15 @@
     if (kind === 'meme') {
       // The references' own copy, which is what a new Meme card starts from.
       doc.text = { ...doc.text, ...memeDefaultText('single') };
-      doc.logoKey = 'white';
       doc.align = { ...doc.align, h: 'center' };
     }
     if (kind === 'text') {
-      // Charcoal and the dark lockup: white would vanish on a background
-      // this pale. Measured off the reference, whose ink is rgb(54,59,67) --
-      // the Charcoal already here.
+      // Charcoal, measured off the reference, whose ink is rgb(54,59,67) --
+      // the Charcoal already here. THE LOCKUP IS NOT SET: a new card is born
+      // AUTOMATIC, and this card's dark mark is `logoFallback()`'s answer
+      // instead. Written here it would pin every new Text card and the
+      // automatic check could never fire on one.
       doc.ink = TEXT_INKS[1].hex;
-      doc.logoKey = 'black';
     }
     return doc;
   }
@@ -10260,13 +10423,14 @@
     eyebrowInk = st.eyebrowInk && EYEBROW_INKS.some((c) => c.hex === st.eyebrowInk) ? st.eyebrowInk : null;
     syncInkRows();
     syncInkVars();
-    logoKey = logoImgs[st.logoKey] ? st.logoKey : 'white';
-    logoImg = logoImgs[logoKey];
-    [...logoRow.children].forEach((b) => {
-      const on = b.dataset.logo === logoKey;
-      b.classList.toggle('active', on);
-      b.setAttribute('aria-pressed', String(on));
-    });
+    // NULL IS AUTOMATIC and must survive the round trip. A record saved
+    // before this carries an explicit 'white' or 'black' and comes back
+    // PINNED, which is the stated limit: the feature reaches cards made
+    // from here on, and nothing a writer already approved is changed under
+    // them.
+    logoKey = logoImgs[st.logoKey] ? st.logoKey : null;
+    logoAuto = null;
+    syncLogoRow();
     buildUploadSlot();
     buildBubbleControls();
     syncMemeControls();
@@ -10510,7 +10674,14 @@
     bubbleNote: () => bubbleNote.textContent,
     bgPan: () => (photo ? { panX: photo.panX, panY: photo.panY, zoom: photo.scaleMultiplier } : null),
     LOGOS: LOGOS.map((l) => ({ ...l })),
+    // The STORED state: null means automatic, which is what a new card is.
     logo: () => logoKey,
+    // What is actually DRAWN, the way `eyebrowResolved` answers for the
+    // eyebrow. The suite reads this, and reads the mark's own pixels off the
+    // canvas beside it -- state is not a picture.
+    logoResolved,
+    logoAuto: () => logoAuto,
+    logoMarkRect: () => logoMarkRect(lastLayout),
     setLogo,
     INKS: TEXT_INKS.map((c) => ({ ...c })),
     EYEBROW_INKS: EYEBROW_INKS.map((c) => ({ ...c })),

@@ -21,6 +21,7 @@ node tests/card-temp.js
 node tests/card-text.js
 node tests/card-wrapping.js
 node tests/card-list.js
+node tests/card-logo.js
 node tests/card-meme.js
 node tests/card-store.js
 node tests/food-card.js

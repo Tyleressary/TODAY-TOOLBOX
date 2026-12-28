@@ -389,7 +389,8 @@ const ABSURD = 'The quick brown fox jumps over the lazy dog. '.repeat(14);
         quote: document.getElementById('edQuote').textContent.replace(/\s+/g, ' ').trim(),
         head: document.getElementById('edHeadline').textContent.replace(/\s+/g, ' ').trim(),
         source: document.getElementById('edSource').textContent.trim(),
-        ink: window.__card.ink(), logo: window.__card.logo(),
+        // The DRAWN mark: a card nobody has pinned stores null.
+        ink: window.__card.ink(), logo: window.__card.logoResolved(),
         size: l.size,
       };
     };

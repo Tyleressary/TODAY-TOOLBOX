@@ -52,7 +52,9 @@ const near = (a, b, tol = 2) => Math.abs(a - b) <= tol;
       inkTop,
       logoTop: l.logoTop,
       bg: px(20, 20), corner: px(1180, 1480),
-      ink: window.__card.ink(), logo: window.__card.logo(),
+      // The DRAWN mark: a text card is AUTOMATIC and resolves to black,
+      // which `blankDoc()` used to write down as a pin.
+      ink: window.__card.ink(), logo: window.__card.logoResolved(),
       over: !!l.overflow,
     };
   });

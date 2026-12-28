@@ -281,6 +281,85 @@ deliberately.
   automatic eyebrow fall out of step or an override be overwritten. The
   overlay's caret and placeholder read `--card-ink` / `--card-ink-dim`, set
   on the stage for the body and on the eyebrow element for itself.
+- THE LOCKUP PICKS ITS OWN COLOUR OVER A PHOTOGRAPH, and the GATE is the
+  photograph rather than a threshold. `logoKey` is `null` for automatic --
+  the eyebrow colour's own recorded pattern, and for its reason: the mark is
+  RESOLVED at paint time by `logoResolved()` and never copied into state, so
+  an automatic lockup cannot fall out of step with the picture under it and a
+  writer's pick cannot be quietly overwritten. `'white'` / `'black'` mean
+  PINNED, and automatic never overrides one.
+  WHY A THRESHOLD WOULD NOT DO, measured on the cards as they ship, in the
+  band above the mark so the mark is not in its own backdrop: white sits at
+  **3.95:1** on a default headline or quote card against black's 4.13, and at
+  **1.24:1** on a default meme card whose white mark is the approved
+  reference. So "whichever reads better" flips the headline default by a
+  margin of 0.18 and a 3:1 bar flips the meme card -- either moves
+  `a14fcf56d18e9ea3`, `dadee5dc637029f2` and the six default exports.
+  `photoBehindLogo(l)` is the answer: with no picture there the card is on
+  its own approved flat ground and NOTHING is judged, so every default card
+  is untouched BY CONSTRUCTION rather than by a number that happens to clear
+  it -- the same shape as `emFlags()` returning null. Removing the gate was
+  tried: all three default cards flip to black, which `tests/card-logo.js`
+  is what caught.
+  THE MARK FLIPS WHEN WHITE CANNOT BE READ, not merely when black would read
+  BETTER, and that is the half that was got wrong first. The rule shipped as
+  "whichever reads better" and a screenshot showed why it is wrong. Measured
+  across flat photographs from black to white, on a bottom-placed card:
+  WITH THE SCRIM ON the backdrop under the mark is the SCRIM rather than the
+  picture -- it moves only from rgb(83,95,104) to rgb(121,133,142) -- and
+  white never falls below **3.76:1** even over a PURE WHITE photograph. Yet
+  "whichever reads better" still flipped from photo 190 up, swapping the mark
+  on a card whose type above it is all white and reads perfectly.
+  WITH THE SCRIM OFF white is **1.00:1** over white, 1.67 at 200 and 2.32 at
+  170, crossing the bar at about 150 -- which is the case the feature exists
+  for and the case the brief described, "too bright or white and there's no
+  contrast".
+  So the test is white's OWN ratio against `INK_MIN_CONTRAST`, the 3:1 this
+  card already judges its type by (WCAG's bar for large text, which this mark
+  is) rather than a number invented here, AND black must beat white, or a mid
+  grey where neither reads would flip for nothing. Both halves are pinned in
+  `tests/card-logo.js`: the flip, and the scrimmed card that must NOT flip.
+  THE DECISION IS TAKEN WHERE THE CONTRAST NOTE'S IS, beside `syncInkNote(l)`
+  -- the photograph, the gradient and any plate are on the canvas and the type
+  is not -- and the mark is painted ~40 lines further down the SAME render, so
+  one pass decides and draws. There is no feedback loop to settle, because
+  nothing behind the mark depends on the mark. My own first probe read the
+  headline card at 1.82:1 by sampling AFTER the mark was drawn, which is the
+  white artwork measured against itself: the fault this file already records
+  for the note, walked into again.
+  `logoMarkRect(l)` IS THE ONE PLACE THE DRAWN BOX IS COMPUTED, read by the
+  draw and by the check, because they are not `logoRect()`: that is what the
+  TYPE is composed against, while `logoDrawTop()` moves the artwork for a
+  brand that puts it at the opposite end and a meme card hands the layout its
+  own `logoX` / `logoTop`.
+  EACH LOCKUP'S INK IS MEASURED off its own artwork rather than written down,
+  memoised per key and weighted by alpha, so a resupplied file is answered
+  instead of a stale constant -- the reason `build-logos.py` prints the Food
+  marks' inks. Both committed files are flat: white is 255,255,255 over all
+  37,659 of its inked pixels and black 0,0,0 over 37,296.
+  THERE IS NO THIRD CHIP, by request. The two show whichever colour is
+  RESOLVED and clicking one pins it, so the row always says what is drawn and
+  pinning is ONE-WAY on a card; a new card starts automatic again. That is
+  also why `blankDoc()` no longer writes `logoKey` for the Text and Meme
+  cards -- left there, every new card would be born pinned and the check
+  could never fire. Those two facts are `logoFallback()` now, which is what
+  automatic resolves to with no photograph.
+  IT SAYS NOTHING, by request: the lockup is branding rather than copy, so
+  there is nothing for a writer to fix and a note would only nag.
+  A RECORD SAVED BEFORE THIS carries an explicit colour and comes back
+  PINNED. That is the stated limit rather than a fault -- nothing a writer
+  already approved is changed under them -- and it is why no migration like
+  `fixLegacyHeadBreaks()` was written: there is no way to tell a colour
+  somebody chose from one the template wrote.
+  A BRAND WITH ONE LOCKUP is never judged (`LOGOS.length < 2`), the same "a
+  control with one answer" rule Align follows on the meme card; the
+  Commercial Break cards draw `cbLogoImgs` per preset and never touch this.
+  THREE SUITES READ THE STORED KEY WHERE THEY MEANT THE DRAWN MARK and were
+  corrected rather than worked around -- `card-delete.js`, `card-quote.js`
+  and `card-text.js` each asserted `logo() === 'white'` or `'black'` on a
+  card nobody had pinned, which is null now. They read `logoResolved()`, and
+  `card-delete.js` asserts BOTH: white drawn, null stored. A test that
+  asserts a card's state where it means its pixels is the fault this records.
 - The Social Card's contrast note is advisory and must stay that way: colour,
   gradient and placement never adjust each other. It samples the backdrop
   BEFORE the type is drawn — measured afterwards the type is part of its own

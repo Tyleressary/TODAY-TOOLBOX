@@ -210,7 +210,11 @@ const ok = (c, m) => { console.log((c ? '  PASS  ' : '  FAIL  ') + m); if (!c) f
       dek: document.getElementById('edDek').textContent,
     },
     ink: window.__card.ink(), eyebrowInk: window.__card.eyebrowInk(),
-    logo: window.__card.logo(), align: { ...window.__card.align },
+    // THE DRAWN MARK, not the stored key. A blank card is AUTOMATIC, so
+    // `logo()` is null; what "back to default" means here is the colour the
+    // card actually puts on the canvas, which is white as it always was.
+    logo: window.__card.logoResolved(), logoKey: window.__card.logo(),
+    align: { ...window.__card.align },
     typeset: window.__card.typeset(),
     bubbles: window.__card.bubbles().filter(Boolean).length,
     photo: !!window.__card.bgPan(),
@@ -224,6 +228,7 @@ const ok = (c, m) => { console.log((c ? '  PASS  ' : '  FAIL  ') + m); if (!c) f
   ok(!empty.text.eyebrow && !empty.text.headline && !empty.text.dek,
      'the blank template carries no text at all, sample copy included');
   ok(empty.ink === '#ffffff' && empty.eyebrowInk === null && empty.logo === 'white'
+     && empty.logoKey === null
      && empty.align.h === 'center' && empty.align.v === 'original' && empty.typeset === true
      && empty.bubbles === 0 && !empty.photo,
      'and nothing of the deleted card: colours, logo, placement, typeset, bubble and photo are all back to default');
