@@ -1035,7 +1035,7 @@ deliberately.
   sequence. Keep it that way when adding a row -- the supporting image is
   the one exception, and it says why where it is declared. The suite counts
   the groups in panels that are not hidden, which is fifteen on a headline
-  card; List style is a sixteenth and belongs to the text panel, so it is
+  card; Text style is a sixteenth and belongs to the text panel, so it is
   not among them.
 - A style button never converts the selected card. A quote card and a
   headline card do not hold the same copy, so converting in place would
@@ -1264,7 +1264,7 @@ deliberately.
   group may name the styles it appears on with `data-styles`; no attribute
   means all of them. A text card therefore has Logo, Font, Align — Align IS
   the centred/left layout selector — the shared Emphasis buttons, the
-  supporting image, and its own Show and List style, and no BACKGROUND
+  supporting image, and its own Show and Text style, and no BACKGROUND
   photo (`ctl-image`,
   which is the full-bleed one), scrim, strength, height, text colour or
   place. The hidden groups need
@@ -1577,7 +1577,14 @@ deliberately.
   that goes stale when a field is added to `getState()`.
 - The Text card's LIST is four formats of the one body block, never four
   templates: `listStyle` is `plain | bullet | number | check`, a paragraph
-  is an item, and `plain` is exactly what the body has always been. That
+  is an item, and `plain` is exactly what the body has always been.
+  THE CONTROL IS LABELLED **Text style** on screen and `listStyle`,
+  `listSelect`, `ctl-list`, `LIST_STYLES` and `listOn()` everywhere else.
+  That is the repository's keep-the-old-name rule rather than a mismatch to
+  tidy -- the same reason `social-card/` is called TODAY and `cooking-club`
+  names every Food export -- and it is recorded here so the next reader does
+  not "fix" one half of it. `tests/card-list.js` pins the label a writer
+  reads; the identifiers are pinned by every other line that uses them. That
   last part is load-bearing in the same way `emFlags()` returning null is —
   with no list every expression evaluates to the one it replaced, which is
   what leaves every card made before this one where it was. Switching

@@ -89,7 +89,10 @@ const ITEMS = [
              groups: [...document.querySelectorAll('.card-tools .control-group')]
                .filter((x) => getComputedStyle(x).display !== 'none').length };
   });
-  ok(onText.shown && tool.label === 'List style',
+  // THE LABEL ON SCREEN IS "Text style" while every identifier behind it --
+  // `listSelect`, `ctl-list`, `listStyle`, `LIST_STYLES` -- still says list,
+  // which is this repository's standing rule and not a mismatch to tidy.
+  ok(onText.shown && tool.label === 'Text style',
      `and is on a text card, labelled "${tool.label}"`);
   ok(tool.options.join(' ') === 'plain:Plain text bullet:Bullets number:Numbers check:Checkboxes'
      && tool.value === 'plain',
