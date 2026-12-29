@@ -460,6 +460,241 @@ const near = (a, b, tol = 2) => Math.abs(a - b) <= tol;
        === { text: 'Text controls', headline: 'Headline controls', quote: 'Quote controls' }[c.style]),
      'and the toolbar follows whichever is selected');
 
+  /* ---------------- Place: Top, Center, Bottom ---------------- */
+
+  // THE BLOCK IS BUILT AT THE HEAD AND MOVED DOWN AS ONE, inside the slack
+  // its own copy leaves between its ink bottom and the lockup's protected
+  // zone. Top is the design the three supplied references show and is the
+  // default, so it spends nothing and the recorded export holds.
+  //
+  // It writes `textPlace` and NEVER `align.v`: that field describes a
+  // BOTTOM-anchored composition, where `original` is the foot, and it feeds
+  // four shared readers including the one that moves a brand's lockup to the
+  // opposite end from the type. The check below is what says it stayed out
+  // of them.
+  await page.evaluate(() => window.__carousel.setStyle('text'));
+  await page.waitForTimeout(600);
+
+  const place = await page.evaluate(async () => {
+    const api = window.__card;
+    const c = document.getElementById('canvas');
+    const g = c.getContext('2d', { willReadFrequently: true });
+    const tick = () => new Promise((s) => setTimeout(s, 180));
+    // The copy's OWN drawn ink band, stopping above the lockup so the mark
+    // is never mistaken for the type -- state is not a picture.
+    const ink = () => {
+      const d = g.getImageData(0, 0, 1200, 1380).data;
+      let top = null, bot = null;
+      for (let y = 0; y < 1380; y++) {
+        let hit = false;
+        for (let x = 60; x < 1140; x += 2) {
+          const i = (y * 1200 + x) * 4;
+          if (d[i] < 140 && d[i + 1] < 150 && d[i + 2] < 160) { hit = true; break; }
+        }
+        if (hit) { if (top === null) top = y; bot = y; }
+      }
+      return { top, bot };
+    };
+    const rows = [];
+    for (const v of ['top', 'center', 'bottom']) {
+      api.setTextPlace(v); await tick(); await tick();
+      const l = api.layout();
+      rows.push({ v, shift: api.textShift(), ...ink(),
+                  lTop: Math.round(l.top), lBottom: Math.round(l.bottomInk),
+                  rawTop: l.rawTop, over: l.over, alignV: api.align.v,
+                  lit: [...document.getElementById('textPlaceY').children]
+                    .find((x) => x.classList.contains('active')).dataset.v });
+    }
+    api.setTextPlace('top'); await tick();
+    return rows;
+  });
+  const at = (v) => place.find((r) => r.v === v);
+  // The existing top-anchor assertion above must not move, and this says the
+  // default is still it: nothing spent, ink on the card's own margin.
+  ok(at('top').shift === 0 && near(at('top').top, 100, 4),
+     `Top is the default and spends nothing -> shift ${at('top').shift}, ink top ${at('top').top}`);
+  // The slack is logoGuard() - the copy's own bottom, and Bottom spends all
+  // of it: the last ink lands ON the guard, never past it.
+  ok(at('bottom').lBottom === 1317 && at('bottom').shift === 1317 - at('top').lBottom,
+     `Bottom spends the whole slack -> ${at('bottom').shift}px, ink bottom on logoGuard ${at('bottom').lBottom}`);
+  ok(Math.abs(at('center').shift - at('bottom').shift / 2) < 0.51,
+     `Centre splits it -> ${at('center').shift} against half of ${at('bottom').shift}`);
+  ok(place.every((r) => r.rawTop === 100),
+     'rawTop stays the ANCHOR at every placement, never where Place moved it');
+  ok(place.every((r) => r.lit === r.v),
+     'and the buttons say which one is drawn');
+  // THE FOUR SHARED READERS ARE UNTOUCHED, which is the whole reason this is
+  // its own field: a text card's align.v never leaves 'original'.
+  ok(place.every((r) => r.alignV === 'original'),
+     `align.v is never written by this control -> "${at('bottom').alignV}" at every placement`);
+
+  // A card LOADED past the limit is not an edit and is not refused -- it is
+  // clipped and flagged, the rule this suite already records. There is no
+  // slack to spend, so Place spends nothing and the composition is the one
+  // it always was.
+  const over = await page.evaluate(async () => {
+    const api = window.__card;
+    const tick = () => new Promise((s) => setTimeout(s, 180));
+    const base = JSON.parse(JSON.stringify(api.getState()));
+    api.setState({ ...base, textPlace: 'bottom', text: { ...base.text,
+      body: '<div>' + ('Copy that cannot fit on this card at any size in the ladder. '.repeat(22)) + '</div>' } });
+    await tick(); await tick();
+    const l = api.layout();
+    const r = { stored: api.textPlace(), shift: api.textShift(), over: l.over,
+                top: Math.round(l.top), hidden: !!l.hidden,
+                note: document.getElementById('sizeNote').textContent.trim() };
+    api.setState(base); await tick(); await tick();
+    return r;
+  });
+  ok(over.over && over.hidden && over.shift === 0 && over.top === 100
+     && /Shorten text/.test(over.note),
+     `copy with no slack is clipped and warned, and Place spends nothing -> `
+     + `stored "${over.stored}", shift ${over.shift}, ink top ${over.top}`);
+
+  // The caret has to stay on the glyphs at every placement: the body is the
+  // one block the overlay WRAPS FOR ITSELF, so this is the standing check.
+  const caret = await page.evaluate(async () => {
+    const api = window.__card;
+    const cv = document.getElementById('canvas');
+    const tick = () => new Promise((s) => setTimeout(s, 180));
+    const toClient = (x, y) => {
+      const b = cv.getBoundingClientRect();
+      return { x: b.left + (x / 1200) * b.width, y: b.top + (y / 1500) * b.height };
+    };
+    const out = [];
+    for (const v of ['top', 'center', 'bottom']) {
+      api.setTextPlace(v); await tick(); await tick();
+      const l = api.layout();
+      const body = l.blocks.find((x) => x.name === 'body');
+      const hits = [];
+      for (const i of [0, Math.floor(body.baselines.length / 2), body.baselines.length - 1]) {
+        const bl = body.baselines[i];
+        if (bl == null) continue;
+        const pt = toClient(600, bl - l.bodySize * 0.3);
+        const rng = document.caretRangeFromPoint(pt.x, pt.y);
+        hits.push(!!(rng && rng.startContainer.nodeType === 3));
+      }
+      out.push({ v, hits });
+    }
+    api.setTextPlace('top'); await tick();
+    return out;
+  });
+  ok(caret.every((r) => r.hits.length === 3 && r.hits.every(Boolean)),
+     'the caret lands on the glyphs at all three placements, first line, middle and last');
+
+  // A picture in flow is part of the stack, so its band travels with the
+  // copy -- and so do the insertion points a drop is judged against, which
+  // slotBoundaries() probes with the bands OUT and therefore has to rebase.
+  const band = await page.evaluate(async () => {
+    const api = window.__card;
+    const tick = () => new Promise((s) => setTimeout(s, 180));
+    const base = JSON.parse(JSON.stringify(api.getState()));
+    api.setState({ ...base, text: { ...base.text,
+      textHead: 'A short headline',
+      body: '<div>One short paragraph.</div><div>And a second one.</div>' } });
+    await tick(); await tick();
+    const cv = document.createElement('canvas');
+    cv.width = 800; cv.height = 600;
+    const q = cv.getContext('2d'); q.fillStyle = '#c33'; q.fillRect(0, 0, 800, 600);
+    const img = await new Promise((s) => {
+      const i = new Image(); i.onload = () => s(i); i.src = cv.toDataURL('image/png');
+    });
+    api.setSupportImage(img, 'vertical', 'photo');
+    await tick(); await tick();
+    const rows = [];
+    for (const v of ['top', 'center', 'bottom']) {
+      api.setTextPlace(v); await tick(); await tick();
+      const l = api.layout();
+      const fr = api.supportFrame('photo');
+      rows.push({ v, shift: api.textShift(),
+                  bandY: l.bands && l.bands.photo ? Math.round(l.bands.photo.y) : null,
+                  frameY: fr ? Math.round(fr.y0) : null,
+                  slots: (api.supportSlots() || []).map((y) => Math.round(y)) });
+    }
+    api.setTextPlace('top');
+    api.setState(base);
+    await tick(); await tick();
+    return rows;
+  });
+  const bAt = (v) => band.find((r) => r.v === v);
+  ok(band.every((r) => r.bandY !== null && r.frameY === r.bandY),
+     'a picture in flow is drawn from the band the layout moved, at every placement');
+  ok(near(bAt('center').bandY - bAt('top').bandY, bAt('center').shift, 1)
+     && near(bAt('bottom').bandY - bAt('top').bandY, bAt('bottom').shift, 1),
+     `and it travels by exactly the shift -> band ${bAt('top').bandY} / `
+     + `${bAt('center').bandY} / ${bAt('bottom').bandY}`);
+  ok(bAt('top').slots.length === bAt('bottom').slots.length
+     && bAt('top').slots.every((y, i) =>
+          near(bAt('bottom').slots[i] - y, bAt('bottom').shift, 1)),
+     `the drop boundaries follow too, so a drop lands where the pointer is `
+     + `-> ${bAt('top').slots.join(', ')} then ${bAt('bottom').slots.join(', ')}`);
+
+  // A list is four formats of the same block, so its markers move with it.
+  const list = await page.evaluate(async () => {
+    const api = window.__card;
+    const tick = () => new Promise((s) => setTimeout(s, 180));
+    api.setListStyle('bullet'); await tick(); await tick();
+    const out = {};
+    for (const v of ['top', 'center', 'bottom']) {
+      api.setTextPlace(v); await tick(); await tick();
+      const body = api.layout().blocks.find((x) => x.name === 'body');
+      out[v] = api.listRows().map((r) => Math.round(r.baseline - body.baselines[0]));
+    }
+    api.setListStyle('plain'); api.setTextPlace('top'); await tick();
+    return out;
+  });
+  ok(list.top.length > 1 && JSON.stringify(list.top) === JSON.stringify(list.center)
+     && JSON.stringify(list.top) === JSON.stringify(list.bottom),
+     `a list's markers keep their own lines at every placement -> ${list.top.join(', ')}`);
+
+  // The placement is the card's, so it saves, reloads and duplicates; and a
+  // record saved before this comes back at the head, where it already drew.
+  const trip = await page.evaluate(async () => {
+    const api = window.__card;
+    const tick = () => new Promise((s) => setTimeout(s, 180));
+    api.setTextPlace('center'); await tick(); await tick();
+    const st = JSON.parse(JSON.stringify(api.getState()));
+    api.setTextPlace('top'); await tick();
+    api.setState(st); await tick(); await tick();
+    const back = { stored: api.textPlace(), shift: api.textShift(),
+                   lit: [...document.getElementById('textPlaceY').children]
+                     .find((x) => x.classList.contains('active')).dataset.v };
+    const legacy = { ...st }; delete legacy.textPlace;
+    api.setState(legacy); await tick(); await tick();
+    const old = { stored: api.textPlace(), shift: api.textShift() };
+    api.setTextPlace('top'); await tick();
+    return { back, old };
+  });
+  ok(trip.back.stored === 'center' && trip.back.shift > 0 && trip.back.lit === 'center',
+     `a placement survives a save and a reload -> ${trip.back.stored}, ${trip.back.shift}px`);
+  ok(trip.old.stored === 'top' && trip.old.shift === 0,
+     'and a record saved before this comes back at the head, unmoved');
+
+  // The control is the TEXT card's own, and the shared Place is not on it.
+  const where = await page.evaluate(async () => {
+    const vis = () => [...document.querySelectorAll(
+      '.card-tools .tool-panel:not([hidden]) .control-group:not([hidden])')]
+      .map((g) => [...g.classList].find((c) => c.startsWith('ctl-')));
+    const out = {};
+    for (const style of ['text', 'headline', 'quote', 'meme']) {
+      window.__carousel.setStyle(style);
+      await new Promise((s) => setTimeout(s, 180));
+      out[style] = { own: vis().includes('ctl-text-place'), shared: vis().includes('ctl-place') };
+    }
+    window.__carousel.setStyle('text');
+    await new Promise((s) => setTimeout(s, 180));
+    out.label = document.getElementById('textPlaceLabel').textContent.trim();
+    out.buttons = [...document.getElementById('textPlaceY').children].map((b) => b.textContent.trim());
+    return out;
+  });
+  ok(where.text.own && !where.text.shared
+     && !where.headline.own && where.headline.shared
+     && !where.quote.own && where.quote.shared
+     && !where.meme.own && !where.meme.shared,
+     'the text card has its own Place and not the shared one; the others are unchanged');
+  ok(where.label === 'Place' && where.buttons.join(',') === 'Top,Center,Bottom',
+     `the same word the other cards use -> "${where.label}": ${where.buttons.join(' / ')}`);
+
   ok(!errs.length, 'no js errors' + (errs.length ? ': ' + errs.join('; ') : ''));
   console.log(fails ? `FAILURES: ${fails}` : 'all checks passed');
   await br.close();

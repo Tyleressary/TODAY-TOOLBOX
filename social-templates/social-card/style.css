@@ -432,6 +432,11 @@
    row above, which is what once put Text and Align in the empty half of
    the Font row. */
 .card-tools .ctl-list { order: 13; grid-column: 1 / span 12; }
+/* Beside Text style, in the twelve columns that row already had free, so
+   the text card's Place costs the toolbar no height at all -- measured, not
+   assumed. A bare span fills forward along the current row, which is what is
+   wanted here. */
+.card-tools .ctl-text-place { order: 14; grid-column: span 12; }
 
 /* The meme card's own groups. On a meme card the only shared controls are
    the lockup, Emphasis and Align -- 9 + 7 + 8 of the 24 columns, so they

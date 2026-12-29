@@ -1135,7 +1135,9 @@ deliberately.
   defaults to the black one; left margin ~92, so the card's existing 1000px
   box. The headline's ink top is 231 on ALL THREE of the reference's text
   cards, the short one included — which leaves its white space at the bottom
-  — so the block is TOP-ANCHORED, not centred. The 231 is what the mock
+  — so the block is TOP-ANCHORED, which is still the DEFAULT and is still
+  what every card made before Place arrived comes back on; see the Place
+  note below, which moves it down and nothing else. The 231 is what the mock
   measured and is NOT what ships: `TEXT_TOP` is `SAFE_TOP`, the same inset a
   headline card placed Top uses (measured, its ink top is exactly 100), which
   was asked for so the templates agree — and it makes the margins symmetrical
@@ -1343,13 +1345,94 @@ deliberately.
   group may name the styles it appears on with `data-styles`; no attribute
   means all of them. A text card therefore has Logo, Font, Align — Align IS
   the centred/left layout selector — the shared Emphasis buttons, the
-  supporting image, and its own Show and Text style, and no BACKGROUND
-  photo (`ctl-image`,
-  which is the full-bleed one), scrim, strength, height, text colour or
-  place. The hidden groups need
+  supporting image, the Background colour swatches, and its own Show, Text
+  style and PLACE — its own, not the shared one; see the note below — and no
+  BACKGROUND photo (`ctl-image`,
+  which is the full-bleed one), scrim, strength, height or text colour. The
+  hidden groups need
   `.card-tools .control-group[hidden] { display: none; }`: `.control-group`
   sets `display: flex`, and an author rule outranks the UA's `[hidden]`,
   which is why `.tool-panel[hidden]` carries the same line.
+- THE TEXT CARD HAS A VERTICAL **PLACE** — Top, Center, Bottom — and the
+  block is BUILT at the head and then moved down as one, which is
+  `layoutQuote()`'s own shape with the sign reversed. The slack is what the
+  copy itself leaves between its ink bottom and `logoGuard()`, and the move
+  is `max(0, slack) * k` for k of 0, 0.5 and 1. Measured on the template
+  copy: the slack is 188, so Centre spends 94 and Bottom lands the last ink
+  on 1317, which IS `logoGuard()` — never past it, by arithmetic rather than
+  by a clamp.
+  TOP IS THE DEFAULT AND SPENDS NOTHING, which is what leaves the reference
+  composition and the recorded export `2eff58d4ca55a314` byte-identical.
+  THE SHIFT IS THE LAST THING `layoutText()` DOES, after every fit test, and
+  that ordering is load-bearing: `clip`, `hidden` and `over` are what
+  `textSweep()` judges a candidate on, so the sweep cannot move and no size
+  this card has ever chosen can change. The slack is clamped at zero, so a
+  card whose copy OVERFLOWS shifts by nothing and its clip, its warning and
+  its hard refusal behave exactly as they always did — measured, a card
+  loaded past the limit at Bottom still inks at 100 and still says
+  `Shorten text.`
+  FOUR COLLECTIONS MOVE AND NOTHING ELSE HAS TO: `headBaselines`,
+  `bodyBaselines`, the band rects and `listRows`. Everything downstream
+  derives from those — `placeEditable()` takes the overlay's top from
+  `baselines[0]`, `textBoxes()` feeds the proofreader and `judgeInk()`,
+  `frameOf()` reads the bands, `drawListMarks()` reads the rows — so the
+  caret, the marks, the contrast sample and a picture in flow all follow for
+  free. `setFlowGap()` writes a RELATIVE margin and needed nothing.
+  `rawTop` STAYS THE ANCHOR and `top` / `bottomInk` are post-shift, which is
+  the quote card's own distinction and is what anything asking where the
+  stack STARTS reads.
+- IT IS ITS OWN FIELD, `textPlace`, AND NOT `align.v`, and that is the
+  decision the whole thing rests on. `align.v` carries
+  `original | top | center` and describes a BOTTOM-anchored composition
+  where `original` IS the foot and the other two are moves UP. A text card
+  is anchored at the HEAD, so the same three words would mean the opposite
+  things, there would be no value left meaning the foot, and a real
+  `'bottom'` would make this file's own recorded warning — that `align.v`
+  *"says the foot as 'original', never as 'bottom'"* — actively misleading.
+  AND `align.v` FEEDS FOUR SHARED READERS: `placeLimit()`, `gradSide()`,
+  `logoDrawTop()` and both other layouts' own shifts. `logoDrawTop()` puts a
+  brand's artwork at the OPPOSITE END from the type, so a text card writing
+  `center` there would flip Jenna & Sheinelle's lockup to the foot on a card
+  whose copy is still composed against it. Keeping the two apart means NOT
+  ONE of those expressions changes, every recorded hash and all six default
+  exports hold, and `tests/card-text.js` asserts that a text card's
+  `align.v` never leaves `'original'` at any placement.
+  NO MIGRATION, for the same reason: a record saved before this carries no
+  `textPlace` and falls back to `'top'`, which is where it already drew.
+  Nothing a writer approved moves under them — the lockup's pin's own rule.
+  It is the `listStyle` pattern exactly: a module-level `let`, a line in
+  `getState()`, a validated read in `setState()`, and an entry in the
+  workspace adapter's `signature()` so that moving the block COMMITS a
+  provisional card, which is the fault the Social Comment and `cbColour`
+  each walked into in turn.
+- THE CONTROL IS THE TEXT CARD'S OWN and sits in the TEXT panel, not beside
+  the shared `ctl-place`. Those three buttons read Bottom / Top / Center
+  against a bottom anchor, so on a card whose type is at the head they would
+  light "Bottom" — a control lying about the card. The word is **Place**,
+  the same one the other two cards use, so a writer moving between styles
+  has not learned a second name.
+  `wireSegmented()` TAKES A GETTER AND A SETTER now rather than reading
+  `align[axis]`, so all three groups share ONE click handler and a fourth
+  would need no new shape; and it marks through `syncAlignButtons()` rather
+  than its own group, which is what keeps the two Place groups from drifting
+  against each other and leaves one place a button is ever marked from
+  state. `releasePicks()` still fires, because moving the block is a
+  composition change and the type picks its own contrast now.
+  IT COSTS THE TOOLBAR NOTHING, measured rather than assumed: `ctl-list` is
+  `1 / span 12`, so twelve columns were already free on that row, and the
+  group renders at **168px** against the slot's 360px track and shares it —
+  `sameRow` true, Place starting at x1183 where Text style ends at 1181.
+  The suite's sixteen-group count is taken on a HEADLINE card and is
+  untouched by a text-only group.
+  `slotBoundaries()` NEEDED ONE CORRECTION and it is the subtle one. It
+  deliberately probes `textSweep([])` — the layout with the bands OUT — so
+  the insertion points cannot move as the frame does, and that probe has
+  MORE slack than the card the writer is looking at, so it centres lower.
+  The whole computation is done in the probe's own unshifted coordinates,
+  which is what the `TEXT_TOP` fallbacks in it were always in, and the LIVE
+  layout's shift is added at the end. Hit-tested, not reasoned about: the
+  boundaries move by exactly the shift and a drop lands where the pointer
+  is.
 - THREE PICTURES, THREE NAMES, used in the toolbar and everywhere here: the
   BACKGROUND IMAGE fills the card and sits behind everything (`#uploadRow`,
   `ctl-image`, the label written in `buildUploadSlot()`); the INSET IMAGE is

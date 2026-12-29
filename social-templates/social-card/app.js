@@ -286,6 +286,36 @@
   const BOX_STROKE = 0.05;
   const TICK_STROKE = 0.06;
   let listStyle = 'plain';
+
+  // WHERE THE TEXT CARD'S BLOCK SITS between the top margin and the lockup.
+  // `'top'` is the design the three supplied references show -- their
+  // headline inks at 231 on all three, the short one included, which leaves
+  // the white space at the FOOT -- so it is the default and every card made
+  // before this one comes back on it.
+  //
+  // IT IS ITS OWN FIELD AND NOT `align.v`, which is deliberate rather than
+  // untidy. `align.v` carries `original | top | center` and describes a
+  // BOTTOM-ANCHORED composition: `original` IS the foot and the other two
+  // are moves UP. This card is anchored at the HEAD, so the same three words
+  // would mean the opposite things here, there would be no value left that
+  // means the foot, and a real `'bottom'` would make this file's own
+  // recorded warning -- that `align.v` "says the foot as 'original', never
+  // as 'bottom'" -- actively misleading.
+  // And `align.v` feeds FOUR shared readers: `placeLimit()`, `gradSide()`,
+  // `logoDrawTop()` and both other layouts' own shifts. `logoDrawTop()` puts
+  // a brand's artwork at the OPPOSITE END from the type, so a text card
+  // writing 'center' there would flip Jenna & Sheinelle's lockup to the foot
+  // on a card whose copy is still composed against it. Keeping the two
+  // apart means not one of those expressions changes and no card saved
+  // before this moves under its writer.
+  let textPlace = 'top';
+  const TEXT_PLACES = ['top', 'center', 'bottom'];
+  // 0 at the head, half the slack centred, all of it at the foot. Read in
+  // one place, at the end of layoutText().
+  function textShiftK() {
+    return textPlace === 'center' ? 0.5 : textPlace === 'bottom' ? 1 : 0;
+  }
+
   // A list is a text card's business only. Asked on any other style the
   // answer is no, so nothing a headline or quote card does can reach any of
   // the arithmetic below.
@@ -987,6 +1017,7 @@
   const listSelect = document.getElementById('listSelect');
   const alignXGroup = document.getElementById('alignX');
   const alignYGroup = document.getElementById('alignY');
+  const textPlaceGroup = document.getElementById('textPlaceY');
   // The editorial line-breaking pass has no control any more: it is gated on
   // a genuine fault -- a one-word last line under 45% of the longest, or any
   // last line under 30% -- and does nothing at all otherwise, so switching it
@@ -2884,19 +2915,27 @@
     const l = textSweep([]);
     const m = metrics(BODY, l.bodySize);
     const hm = metrics(textHeadStyle(), l.size);
-    const headInk = l.headBaselines.length
-      ? l.headBaselines[l.headBaselines.length - 1] + hm.descent : TEXT_TOP;
-    const bl = l.bodyBaselines;
+    // THE PROBE AND THE LIVE CARD DO NOT SHARE A FRAME once Place can move
+    // the block: the band-less layout has more slack than the one the writer
+    // is looking at, so it centres lower. The whole computation is therefore
+    // done in the probe's own UNSHIFTED coordinates -- which is also what the
+    // TEXT_TOP fallbacks below are already in -- and the LIVE card's shift is
+    // added at the end, so a drop lands on the boundary the pointer is over.
+    const un = (y) => y - l.shiftY;
+    const head = l.headBaselines.map(un);
+    const bl = l.bodyBaselines.map(un);
+    const headInk = head.length ? head[head.length - 1] + hm.descent : TEXT_TOP;
     const ys = [];
     l.bodyStarts.forEach((isFirst, i) => {
       if (!isFirst) return;
       const top = bl.length ? bl[i] - m.ascent : TEXT_TOP;
       const above = i > 0 ? bl[i - 1] + m.descent : headInk;
-      ys.push(i === 0 && !l.headBaselines.length ? TEXT_TOP : (above + top) / 2);
+      ys.push(i === 0 && !head.length ? TEXT_TOP : (above + top) / 2);
     });
     if (!ys.length) ys.push(headInk);
     ys.push(bl.length ? bl[bl.length - 1] + m.descent : headInk);
-    return ys;
+    const live = (lastLayout && lastLayout.shiftY) || 0;
+    return live ? ys.map((y) => y + live) : ys;
   }
 
   function nearestSlot(ys, y) {
@@ -4688,12 +4727,43 @@
                        ?? TEXT_TOP) + descent,
                        ...Object.values(bandRects).map((r) => r.y + r.h));
 
+    // The composition is BUILT at the head and then moved down as one, which
+    // is layoutQuote()'s own shape with the sign reversed: every internal gap
+    // is already baked into the baselines above and the move does not touch
+    // one of them. The slack is what the copy leaves between its own ink
+    // bottom and the lockup's protected zone, and it is CLAMPED AT ZERO --
+    // so a card whose copy overflows shifts by nothing and its clip, its
+    // warning and its hard refusal behave exactly as they always did.
+    //
+    // THE FIT TESTS ARE ALL ABOVE THIS LINE, on the unshifted geometry:
+    // `clip`, `hidden` and `over` are what textSweep() judges a candidate
+    // on, so the sweep cannot move and neither can any size this card has
+    // ever chosen. `over` reads the pre-shift `bottomInk` for the same
+    // reason, and the two agree anyway, because a card that is over has no
+    // slack to spend.
+    const over = bottomInk > logoGuard();
+    const shiftY = over ? 0 : Math.max(0, logoGuard() - bottomInk) * textShiftK();
+    if (shiftY) {
+      // The four collections every other reader derives from. placeEditable()
+      // takes the overlay's top from baselines[0], textBoxes() feeds the
+      // proofreader and judgeInk(), frameOf() reads the bands and
+      // drawListMarks() reads the rows -- so moving these four moves the
+      // whole card, the caret included, with nothing else to keep in step.
+      for (let i = 0; i < headBaselines.length; i++) headBaselines[i] += shiftY;
+      for (let i = 0; i < bodyBaselines.length; i++) bodyBaselines[i] += shiftY;
+      for (const r of Object.values(bandRects)) r.y += shiftY;
+      for (const row of listRows) { row.baseline += shiftY; row.cy += shiftY; }
+    }
+
     return { size: headSize, bodySize, blocks, headLines, bodyLines, bodyFlags, bodyStarts,
              bodyGaps, headBaselines, bodyBaselines, logoTop, logoH, hidden,
              listRows, listIndent: indent, paraFirst,
-             top: TEXT_TOP, rawTop: TEXT_TOP, bottomInk, bands: bandRects,
-             groupH: bottomInk - TEXT_TOP, shiftY: 0,
-             over: bottomInk > logoGuard() };
+             top: TEXT_TOP + shiftY,
+             // Pre-shift, so anything asking where the stack STARTS from
+             // reads the anchor rather than where Place has moved it to --
+             // the quote card's own distinction.
+             rawTop: TEXT_TOP, bottomInk: bottomInk + shiftY, bands: bandRects,
+             groupH: bottomInk - TEXT_TOP, shiftY, over };
   }
 
   // The copy WINS. A card that holds a photograph is swept with the band in
@@ -9313,16 +9383,18 @@
 
   // Two independent settings, combinable; 'original' in both reproduces the
   // existing design exactly.
-  function wireSegmented(group, axis) {
+  // IT TAKES A GETTER AND A SETTER rather than reading `align[axis]`,
+  // because the TEXT card's Place writes `textPlace` instead -- see that
+  // field's own note. One click handler for all three groups, so a fourth
+  // would need no new shape; and the marking goes through
+  // `syncAlignButtons()` rather than this group alone, which is also what
+  // keeps the two Place groups from drifting against each other.
+  function wireSegmented(group, get, set) {
     group.addEventListener('click', (e) => {
       const btn = e.target.closest('button[data-v]');
-      if (!btn || btn.dataset.v === align[axis]) return;
-      align[axis] = btn.dataset.v;
-      [...group.querySelectorAll('button')].forEach((b) => {
-        const on = b.dataset.v === align[axis];
-        b.classList.toggle('active', on);
-        b.setAttribute('aria-pressed', String(on));
-      });
+      if (!btn || btn.dataset.v === get()) return;
+      set(btn.dataset.v);
+      syncAlignButtons();
       // Place decides whether there is a gradient at all, so the whole
       // colour group has to be re-enabled or greyed before the repaint.
       syncGradientEnabled();
@@ -9338,14 +9410,21 @@
       render();
     });
     [...group.querySelectorAll('button')].forEach((b) =>
-      b.setAttribute('aria-pressed', String(b.dataset.v === align[axis])));
+      b.setAttribute('aria-pressed', String(b.dataset.v === get())));
   }
   if (typesetToggle) {
     typesetToggle.addEventListener('change', () => { typeset = typesetToggle.checked; render(); });
   }
 
-  wireSegmented(alignXGroup, 'h');
-  wireSegmented(alignYGroup, 'v');
+  wireSegmented(alignXGroup, () => align.h, (v) => { align.h = v; });
+  wireSegmented(alignYGroup, () => align.v, (v) => { align.v = v; });
+  // The text card's own vertical placement, on the same handler and writing
+  // its own field. The group exists only on the TODAY page, so guard it the
+  // way `buildBgRow()` guards its row.
+  if (textPlaceGroup) {
+    wireSegmented(textPlaceGroup, () => textPlace,
+      (v) => { textPlace = TEXT_PLACES.includes(v) ? v : 'top'; });
+  }
 
   gradToggle.addEventListener('change', () => {
     shown.gradient = gradToggle.checked;
@@ -9481,11 +9560,16 @@
   }
 
   // The alignment buttons, from the state rather than from the click that
-  // changed it: the list select moves Align too, so there are two callers.
+  // changed it: the list select moves Align too, so there are several
+  // callers. THE TEXT CARD'S PLACE IS MARKED HERE TOO, which is what keeps
+  // the two Place groups in step with each other and leaves one place a
+  // button is ever marked from state. It reads `textPlace`, not `align.v`.
   function syncAlignButtons() {
-    [[alignXGroup, 'h'], [alignYGroup, 'v']].forEach(([group, axis]) => {
+    [[alignXGroup, () => align.h], [alignYGroup, () => align.v],
+     [textPlaceGroup, () => textPlace]].forEach(([group, get]) => {
+      if (!group) return;
       [...group.querySelectorAll('button')].forEach((b) => {
-        const on = b.dataset.v === align[axis];
+        const on = b.dataset.v === get();
         b.classList.toggle('active', on);
         b.setAttribute('aria-pressed', String(on));
       });
@@ -10501,6 +10585,7 @@
       textPristine,
       align: { ...align },
       listStyle,
+      textPlace,
       typeset,
       ink,
       eyebrowInk,
@@ -10693,6 +10778,10 @@
     textPristine = st.textPristine !== false;
     syncFontSelect();
     align.h = st.align.h; align.v = st.align.v;
+    // A record saved before this carries none and comes back at the head,
+    // which is where it already drew: no migration, and nothing a writer
+    // approved moves under them.
+    textPlace = TEXT_PLACES.includes(st.textPlace) ? st.textPlace : 'top';
     syncAlignButtons();
     listStyle = LIST_STYLES.includes(st.listStyle) ? st.listStyle : 'plain';
     syncListSelect();
@@ -10870,6 +10959,18 @@
     // wherever it can, and the pixels where only they will do.
     setListStyle,
     listStyle: () => listStyle,
+    // The text card's vertical placement: what is STORED, and the shift the
+    // layout actually spent, so the suite can read the decision and the
+    // pixels beside each other.
+    textPlace: () => textPlace,
+    setTextPlace: (v) => {
+      if (!TEXT_PLACES.includes(v)) return;
+      textPlace = v;
+      syncAlignButtons();
+      releasePicks();
+      render();
+    },
+    textShift: () => (lastLayout ? lastLayout.shiftY || 0 : 0),
     listRows: () => ((lastLayout && lastLayout.listRows) || []).map((r) => ({ ...r })),
     listIndent: () => (lastLayout ? lastLayout.listIndent || 0 : 0),
     listChecks: () => [...EDIT.body.children].map((d) => d.dataset.checked === '1'),

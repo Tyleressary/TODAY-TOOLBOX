@@ -43,6 +43,10 @@
       // the way typing or an upload does.
       st.bgKey,
       st.shown, st.grad, st.pickedColour, st.filename, panel(st.photo), st.listStyle,
+      // Moving the text card's block is an edit, so it commits a provisional
+      // card the way typing or a colour does -- the fault the Social Comment
+      // and `cbColour` each walked into in turn.
+      st.textPlace,
       st.bubbles.map((b) => (b ? [panel(b), Math.round(b.cx), Math.round(b.cy)] : null)),
       // The supporting image, so adding, moving, resizing or reshaping one
       // commits a provisional card the way any other edit does.
