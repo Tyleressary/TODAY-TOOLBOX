@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Bodoni:ital,wght@0,400..700;1,400..700&family=Source+Sans+3:wght@400;600;700;900&display=swap">
 <link rel="stylesheet" href="../../assets/artkit/search.css?v=4">
-<link rel="stylesheet" href="../../assets/toolbox.css?v=21">
+<link rel="stylesheet" href="../../assets/toolbox.css?v=22">
   <link rel="stylesheet" href="../../assets/proofread.css?v=2">
   <link rel="stylesheet" href="../../assets/carousel.css?v=4">
   <link rel="stylesheet" href="style.css?v=63">
@@ -36,6 +36,14 @@
                class="app-logo">
         </a>
       </h1>
+      <!-- BACK, THEN HOME, which is a browser toolbar's own order and puts
+           the more-used control first. The slot is filled by
+           assets/artkit/back.js, which self-mounts: the destination is not
+           known until the button is pressed -- the last Artkit page you were
+           on, or this template's own shelf when you arrived from outside --
+           so it cannot be written here as an href. Each slot declares its
+           own prefix to the site root, which is the registry's rule. -->
+      <div class="app-back-slot" id="appBack" data-root="../../"></div>
       <a class="app-home" href="../../index.html" aria-label="Artkit home" title="Artkit home">
         <img src="../../assets/artkit/icon-home.png?v=1" alt="" aria-hidden="true">
       </a>
@@ -608,6 +616,8 @@
   <script src="../../assets/artkit/registry.js?v=4"></script>
 
   <script src="../../assets/artkit/search.js?v=4"></script>
+
+  <script src="../../assets/artkit/back.js?v=1"></script>
 
   <script src="../../assets/store.js?v=1"></script>
   <script src="../../assets/export-ui.js?v=1"></script>

@@ -611,6 +611,66 @@ deliberately.
   The ROOT home page's own lockup is NOT linked -- it is already home --
   and the landing pages carry the TODAY mark with their own word plus a
   `.home-link`, not this.
+- AND A BACK ICON SITS BEFORE THE HOME ICON, on the nine WORKSPACES only.
+  Back then home is a browser toolbar's own order and puts the more-used
+  control first; the library pages have none, because a sidebar that says
+  where you are and breadcrumbs that lead up are already two ways back and
+  a third would go nowhere new. `tests/artkit-ui.js` checks that half.
+  A PIECE OF HISTORY TO KEEP STRAIGHT, because it reads as a reversal and
+  is not: a `‹ back` TEXT LINK lived in the bar's own CENTRE SLOT on the
+  two landing pages and went with that slot, by request, which is why
+  `.app-back` was pinned as GONE in `tests/landing.js`. This is an ICON in
+  the LEFT group on the WORKSPACES, asked for by name afterwards. The class
+  is reused and that one assertion re-pointed; `.app-centre` and
+  `.app-title` stay in the gone list, so the centre slot itself is still
+  gone and the rule above -- NO CONTROL THAT NAMES A PAGE -- is untouched.
+  Back is not a name; it is a direction.
+  THE REFERRER IS TESTED AGAINST THE SITE ROOT AND NOT THE ORIGIN, which is
+  the whole of why this is right on GitHub Pages: the repository is served
+  under a PROJECT SUBPATH, the same fact `ArtkitRegistry.url()` exists for,
+  so a referrer of the user site's own root is OUTSIDE Artkit and must not
+  be returned to. The root is derived from the slot's own `data-root`, so
+  each page declares its prefix exactly once, as `#appSearch` beside it
+  does. Measured with a real second ORIGIN rather than a second path --
+  `127.0.0.1:8000` and `localhost:8000` serve the same files, so a link
+  from one to the other is a genuine cross-origin arrival: the referrer
+  reads `http://127.0.0.1:8000/` and back correctly stays on localhost.
+  `history.length > 1` IS PART OF THAT TEST rather than a nicety: a tab
+  opened with target=_blank carries a referrer and has nothing to go back
+  to, so `history.back()` there would do nothing at all -- a live control
+  that does nothing is the fault the Discussion card's two gates record.
+  WITH NO HISTORY IT GOES TO THE TEMPLATE'S OWN SHELF, resolved from the
+  REGISTRY and never written into a page -- and that is not tidiness: a
+  relative `../index.html` would get two of the nine WRONG. `split-image/`
+  sits at the repository root and belongs to TODAY.com, and
+  `editorial-templates/calendar/` belongs to START TODAY rather than to the
+  section its folder is named after. The registry already knows both, so
+  adding a template is still one record. Nothing in the registry claiming
+  the page falls back to the Artkit home, so the button is never dead.
+  THE TITLE SAYS WHICH ANSWER WILL RUN -- plain `Back` with history, `Back
+  to Social` without -- so the control never lies about where it goes. It
+  is decided at load, because the referrer and the history length are both
+  known then.
+  IT IS A `<button>`, NOT AN ANCHOR, because the destination is not known
+  until it is pressed and an href would have to claim one of the two
+  answers. THE GLYPH IS DRAWN, exactly as the search field's magnifier is
+  drawn two elements along in the same bar -- a 24 viewBox, `fill: none`,
+  `currentColor` at width 2, round ends, `aria-hidden` -- so the supplied
+  PNG set stays the three files it is and nothing is recoloured. That moved
+  `tests/landing.js`'s drawn-glyph count from one to two, which its own
+  comment already anticipated.
+  IT COSTS THE BAR NOTHING, measured rather than assumed, because the bar's
+  depth is what the card's height budget is measured against: with the slot
+  shown and with it hidden the inner bar is **58** at 1440, 1280, 1152 and
+  820 and **150** at 390 -- identical both ways, the 150 being the wrap the
+  bar already had -- and the cards are still 504x630 and 480x600. It shares
+  `.app-home`'s 34px box, radius, dim ink and `--select-tint` hover in ONE
+  declaration, so the pair cannot drift; the small reset the rule carries
+  is only what a button needs and an anchor does not.
+  `assets/artkit/back.js` SELF-WIRES on `DOMContentLoaded` like
+  `assets/export-ui.js` and self-mounts like `ArtkitSearch.mount()`, so no
+  engine was touched and no page needed an init call -- which is also what
+  says every recorded hash and all six default exports are byte-identical.
 - THE LEFT COLUMN HOLDS THE CARD TYPES and the thumbnails are a FILMSTRIP
   under the canvas, which is the supplied reference's arrangement and not
   the one the brief's own section 3 described; the reference won, by

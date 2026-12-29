@@ -106,6 +106,11 @@ const PAGES = {
         .map((n) => n.textContent.trim()),
       heading: document.querySelector('.ui-title').textContent,
       h1: document.querySelector('h1') ? document.querySelector('h1').className : null,
+      // THE BACK CONTROL IS THE WORKSPACES' and must not appear here. A
+      // library page's sidebar already says where you are and its
+      // breadcrumbs already lead up, so a back icon would be a third way to
+      // go nowhere new.
+      back: !!document.querySelector('.app-back') || !!document.getElementById('appBack'),
     }));
     ok(state.header && state.side && state.search && state.help,
        `${key}: the shell is header, sidebar, search and Help`);
@@ -113,6 +118,8 @@ const PAGES = {
        `${key}: exactly one section is marked current -> ${state.active.join(', ') || '(none)'}`);
     ok(state.h1 === 'ui-brand',
        `${key}: the lockup is the page's heading -> ${state.h1}`);
+    ok(!state.back,
+       `${key}: no back control on a library page -> ${state.back ? 'ONE IS THERE' : 'none'}`);
   }
 
   // THE ACTIVE SECTION IS THE PAGE'S OWN, which is what the sidebar is for.

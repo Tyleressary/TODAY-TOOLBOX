@@ -26,7 +26,14 @@ const LABEL = `(el) => el.innerHTML.replace(/<br\\s*\\/?>/g, ' ')
   const page = await ctx.newPage();
   const errs = [];
   page.on('pageerror', (e) => errs.push('JS: ' + e.message));
-  page.on('console', (m) => { if (m.type() === 'error') errs.push('CON: ' + m.text()); });
+  // The Jenna & Sheinelle page -- which this suite opens now, for the back
+  // control's own shelf check -- loads its faces from an Adobe Fonts kit, the
+  // one thing in this repository that is not self-hosted. A sandbox with no
+  // route to it logs a tunnel failure that is about the network and not about
+  // the page, so it is filtered here exactly as nine other suites filter it.
+  page.on('console', (m) => {
+    if (m.type() === 'error' && !/typekit|TUNNEL/.test(m.text())) errs.push('CON: ' + m.text());
+  });
 
   const open = async (u) => {
     await page.goto(BASE + u, { waitUntil: 'networkidle' });
@@ -162,11 +169,12 @@ const LABEL = `(el) => el.innerHTML.replace(/<br\\s*\\/?>/g, ' ')
         // the two supplied icons, and no drawn glyph left behind
         iconFiles: icons.map((i) => i.src.split('/').pop().split('?')[0]).sort(),
         iconsLoaded: icons.every((i) => i.complete && i.naturalWidth > 0),
-        // ONE drawn glyph is expected now and exactly one: the search
-        // field's magnifier. The point of this count was that no HAND-DRAWN
-        // substitute for the two supplied PNG icons was left behind, and
-        // that still holds -- the glass belongs to a control that did not
-        // exist when the count was written.
+        // TWO drawn glyphs are expected now: the search field's magnifier
+        // and the back control's chevron. The point of this count was that
+        // no HAND-DRAWN substitute for the two supplied PNG icons was left
+        // behind, and that still holds -- both belong to controls that did
+        // not exist when the count was written, and each is drawn the way
+        // an interface glyph in this bar is drawn.
         drawnGlyphs: h ? h.querySelectorAll('svg').length : -1,
         // the workspace itself must still be there
         canvas: !!document.getElementById('canvas'),
@@ -188,9 +196,9 @@ const LABEL = `(el) => el.innerHTML.replace(/<br\\s*\\/?>/g, ' ')
     ok(Math.abs(r.aspect - 7.252) < 0.005 && r.logo > 0,
        `at the artwork's own proportions -> ${r.aspect}:1, drawn ${r.logo}px tall`);
     ok(r.iconFiles.join() === 'icon-download.png,icon-home.png' && r.iconsLoaded
-       && r.drawnGlyphs === 1,
-       `and the two supplied icons, with only the search's glass drawn -> `
-       + `${r.iconFiles.join(', ')}, ${r.drawnGlyphs} svg`);
+       && r.drawnGlyphs === 2,
+       `and the two supplied icons, with the search's glass and the back `
+       + `chevron drawn -> ${r.iconFiles.join(', ')}, ${r.drawnGlyphs} svg`);
     ok(r.exportBtn && /index\.html$/.test(r.home || ''),
        `an Export button and a way home -> ${r.home}`);
     ok(/index\.html$/.test(r.brandHref || '') && r.brandHref === r.home,
@@ -265,11 +273,37 @@ const LABEL = `(el) => el.innerHTML.replace(/<br\\s*\\/?>/g, ' ')
         dialog: q('#exportModal'),
         // ONE heading, and it is the lockup, on every page.
         headings: h1s.map((h) => h.className),
-        // Everything this change removed, on every page: the centre slot and
-        // its two occupants, the band, the intro, and the shell the bar
-        // replaced before them.
-        gone: ['.app-centre', '.app-title', '.app-back', '.brand-band',
+        // Everything that change removed, on every page: the centre slot and
+        // its occupant, the band, the intro, and the shell the bar replaced
+        // before them.
+        // `.app-back` IS NO LONGER IN THIS LIST, and that is deliberate
+        // rather than an omission: what went was a `‹ back` TEXT LINK in
+        // the bar's CENTRE slot, on the two landing pages. The back ICON in
+        // the LEFT group, on the workspaces, was asked for by name
+        // afterwards. `.app-centre` and `.app-title` stay here, so the
+        // centre slot itself is still gone -- which is what that assertion
+        // was about.
+        gone: ['.app-centre', '.app-title', '.brand-band',
                '.page-intro', '.home-link', '.export-panel'].filter(q),
+        // and the back control is in the LEFT group, before the home icon
+        back: (() => {
+          const b = document.querySelector('.app-back');
+          const home = document.querySelector('.app-home');
+          if (!b || !home) return null;
+          const bb = b.getBoundingClientRect();
+          const hb = home.getBoundingClientRect();
+          return {
+            tag: b.tagName,
+            first: bb.left < hb.left,
+            box: [Math.round(bb.width), Math.round(bb.height)],
+            sameBox: Math.round(bb.width) === Math.round(hb.width)
+              && Math.round(bb.height) === Math.round(hb.height),
+            glyph: b.querySelectorAll('svg').length,
+            img: b.querySelectorAll('img').length,
+            title: b.title,
+            label: b.getAttribute('aria-label'),
+          };
+        })(),
         after: after ? after.className.split(' ')[0] : null,
         padTop: after ? getComputedStyle(after).paddingTop : null,
         clear: firstBox
@@ -282,6 +316,16 @@ const LABEL = `(el) => el.innerHTML.replace(/<br\\s*\\/?>/g, ' ')
        `${u}: a way home, except on the home page itself -> icon ${b.home}`);
     ok(b.gone.length === 0,
        `${u}: no centre slot, no band, no intro -> ${b.gone.join(' ') || 'none left'}`);
+    // THE BACK ICON SHARES THE HOME ICON'S BOX and sits before it. It is a
+    // BUTTON rather than an anchor, because its destination is not known
+    // until it is pressed, and its glyph is DRAWN -- the supplied PNG set
+    // is three files and stays three.
+    ok(!!b.back && b.back.tag === 'BUTTON' && b.back.first && b.back.sameBox
+       && b.back.box[0] === 34 && b.back.glyph === 1 && b.back.img === 0
+       && b.back.title === b.back.label,
+       `${u}: back before home, in the home icon's own box -> `
+       + `<${b.back && b.back.tag}> ${b.back && b.back.box.join('x')}, `
+       + `"${b.back && b.back.title}"`);
     ok(b.headings.length === 1 && b.headings[0] === 'app-brand',
        `${u}: the lockup is the one heading -> ${b.headings.join(', ') || 'NONE'}`);
     // The intro's <header> used to be the bar's neighbour on a tool page;
@@ -296,6 +340,97 @@ const LABEL = `(el) => el.innerHTML.replace(/<br\\s*\\/?>/g, ' ')
     ok(b.exportBtn === (kind === 'tool') && b.dialog === (kind === 'tool'),
        `${u}: Export ${kind === 'tool' ? 'in the bar' : 'nowhere, with nothing to export'}`);
   }
+
+  /* ---- the back control: where it goes, and that it never leaves ---- */
+
+  // THERE ARE TWO ANSWERS AND THE TITLE HAS TO MATCH THE ONE THAT WILL RUN.
+  // Arrive from inside Artkit and back is the last page you were on; arrive
+  // from a bookmark, a pasted link or anywhere else and it is the SECTION
+  // SHELF THIS TEMPLATE SITS ON, resolved from the registry.
+  //
+  // The shelf is derived rather than written into each page because a
+  // relative href would get two of the nine wrong, and those two are
+  // checked here by name: `split-image/` sits at the repository root and
+  // belongs to TODAY.com, and `editorial-templates/calendar/` belongs to
+  // START TODAY rather than to the section its folder is named after.
+  const BACK = [
+    ['/editorial-templates/calendar/index.html', 'Start TODAY'],
+    ['/editorial-templates/trivia-tease/index.html', 'TODAY.com'],
+    ['/editorial-templates/word-explain/index.html', 'TODAY.com'],
+    ['/editorial-templates/tease-image-branding-kit/index.html', 'TODAY.com'],
+    ['/split-image/index.html', 'TODAY.com'],
+    ['/social-templates/social-card/index.html', 'Social'],
+    ['/social-templates/food/index.html', 'Social'],
+    ['/social-templates/franchises/index.html', 'Social'],
+    ['/social-templates/jenna-sheinelle/index.html', 'Social'],
+  ];
+  for (const [u, shelf] of BACK) {
+    // `goto` sends no referrer, which IS the cold-open case: a bookmark, a
+    // pasted link, a new tab.
+    await open(u);
+    await page.waitForTimeout(500);
+    const said = await page.$eval('.app-back', (n) => n.title);
+    await page.click('.app-back');
+    await page.waitForLoadState('networkidle');
+    await page.waitForFunction(() => document.body.dataset.shell === 'ready');
+    const landed = await page.$eval('.ui-title', (n) => n.textContent);
+    ok(said === 'Back to ' + shelf && landed === shelf,
+       `${u}: opened cold, back goes to its own shelf -> "${said}", landed on ${landed}`);
+  }
+
+  // AND WITH HISTORY IT IS THE PAGE YOU CAME FROM, which is what the
+  // control was asked for. A real click-through, not a synthesised one.
+  await open('/index.html');
+  await page.waitForFunction(() => document.body.dataset.shell === 'ready');
+  await page.click('.ui-nav a[href$="social-templates/index.html"]');
+  await page.waitForFunction(() => document.body.dataset.shell === 'ready');
+  await page.click('.ui-grid .ui-card[href$="food/index.html"]');
+  await page.waitForLoadState('networkidle');
+  await page.waitForTimeout(700);
+  const warm = await page.evaluate(() => ({
+    ref: document.referrer,
+    title: document.querySelector('.app-back').title,
+  }));
+  await page.click('.app-back');
+  await page.waitForLoadState('networkidle');
+  await page.waitForFunction(() => document.body.dataset.shell === 'ready');
+  const warmLanded = await page.$eval('.ui-title', (n) => n.textContent);
+  ok(warm.title === 'Back' && /social-templates\/index\.html$/.test(warm.ref)
+     && warmLanded === 'Social',
+     `reached from the Social shelf, back says "${warm.title}" and returns there `
+     + `-> ${warmLanded}`);
+
+  // IT NEVER LEAVES ARTKIT, and this is the check that needs a real second
+  // ORIGIN rather than a second path: 127.0.0.1 and localhost serve the
+  // same files from different origins, so a link from one to the other is a
+  // genuine cross-origin referrer. GitHub Pages serves this repository
+  // under a PROJECT SUBPATH, which is why the test is against the site ROOT
+  // and not merely the origin -- a referrer of the user site's own root is
+  // outside Artkit and must not be returned to.
+  const OTHER = BASE.includes('localhost')
+    ? BASE.replace('localhost', '127.0.0.1')
+    : BASE.replace('127.0.0.1', 'localhost');
+  await page.goto(OTHER + '/social-templates/index.html', { waitUntil: 'networkidle' });
+  await page.waitForFunction(() => document.body.dataset.shell === 'ready');
+  await page.evaluate((u) => {
+    const a = document.createElement('a');
+    a.id = 'xorigin'; a.href = u; a.textContent = 'x';
+    document.body.appendChild(a);
+  }, BASE + '/social-templates/food/index.html');
+  await page.click('#xorigin');
+  await page.waitForLoadState('networkidle');
+  await page.waitForTimeout(700);
+  const xo = await page.evaluate(() => ({
+    ref: document.referrer,
+    title: document.querySelector('.app-back').title,
+  }));
+  await page.click('.app-back');
+  await page.waitForLoadState('networkidle');
+  await page.waitForTimeout(400);
+  ok(xo.ref.startsWith(OTHER) && xo.title === 'Back to Social'
+     && page.url().startsWith(BASE),
+     `arrived across origins from ${xo.ref}, back stays on this one `
+     + `-> ${page.url().replace(BASE, '')}`);
 
   /* ---- and every tool still exports, through the bar ---- */
 

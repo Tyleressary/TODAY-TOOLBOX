@@ -957,7 +957,16 @@ body.artkit {
 .app-brand-link { display: block; transition: opacity 0.14s ease; }
 .app-brand-link:hover { opacity: 0.7; }
 
-.app-home {
+/* THE BACK ICON SHARES THE HOME ICON'S BOX, so the two read as one pair
+   and the second control costs the bar no depth -- measured, not assumed:
+   the 58px inner height is what the card's height budget is measured
+   against, and it is unchanged with the pair in place.
+   Back is a `<button>` because its destination is not known until it is
+   pressed, so this rule carries the small reset an anchor does not need;
+   everything else -- the 34px box, the radius, the dim ink and the tinted
+   hover -- is one declaration for both. */
+.app-home,
+.app-back {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -969,11 +978,20 @@ body.artkit {
   transition: background 0.14s ease, color 0.14s ease;
 }
 
+.app-back {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+
 /* The supplied icon, at the size the drawn glyph was. It is already
    #652e84 -- --purple-600 -- so nothing is tinted or recoloured; the hover
    is the tint behind it rather than a change to the artwork. */
 .app-home img { width: 19px; height: 19px; display: block; }
-.app-home:hover { background: var(--select-tint); }
+.app-home:hover,
+.app-back:hover { background: var(--select-tint); }
 
 /* The export sits hard right, which is the only thing in the bar that is
    not navigation. The search takes the `auto` now and Export a fixed gap
