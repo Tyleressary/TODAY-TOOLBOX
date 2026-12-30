@@ -551,6 +551,76 @@ const near = (a, b, tol = 2) => Math.abs(a - b) <= tol;
      `copy with no slack is clipped and warned, and Place spends nothing -> `
      + `stored "${over.stored}", shift ${over.shift}, ink top ${over.top}`);
 
+  /* ---- A DROPPED LINE IS NOT A FIT, AT ANY SIZE ABOVE THE FLOOR ---- */
+
+  // THE BUG THIS PINS. The sweep's acceptance test used to read
+  // `!over && !(withImage.length && hidden)`, so a layout that DROPPED A
+  // LINE counted as fitted whenever no picture was in the flow -- and
+  // `hidden` and `over` are not the same question, because `hidden`
+  // measures every line against 'Hg' and `over` measures the last line's
+  // own ink. Found on the Jenna & Sheinelle card, whose face sets the
+  // shared template copy one line longer: the body clipped a line at 65px,
+  // the TOP of its own ladder, and the sweep stopped there rather than
+  // taking the step it already had.
+  //
+  // The invariant is searched rather than asserted on one hand-picked
+  // string: over a range of copy lengths, a clipped line may only ever
+  // appear once the body is at its floor of 52 and the ink is genuinely
+  // over. Anything else means the ladder stopped early.
+  const ladder = await page.evaluate(async () => {
+    const api = window.__card;
+    const tick = () => new Promise((s) => setTimeout(s, 140));
+    const base = JSON.parse(JSON.stringify(api.getState()));
+    const unit = 'The ladder exists so that copy one line too long is set '
+               + 'smaller rather than cut. ';
+    const rows = [];
+    for (let n = 6; n <= 26; n += 2) {
+      api.setState({ ...base, textPlace: 'top',
+        text: { ...base.text, body: '<div>' + unit.repeat(n) + '</div>' } });
+      await tick(); await tick();
+      const l = api.layout();
+      rows.push({ n, body: l.bodySize, hidden: !!(l.hidden && l.hidden.lines),
+                  over: !!l.over });
+    }
+    api.setState(base); await tick(); await tick();
+    return rows;
+  });
+  const earlyClip = ladder.filter((r) => r.hidden && r.body > 52);
+  ok(earlyClip.length === 0,
+     'a line is never dropped while the body still has a step left -> '
+     + (earlyClip.length ? JSON.stringify(earlyClip)
+        : `${ladder.length} lengths, none clipped above the floor`));
+  // AND THE CHECK IS NOT VACUOUS: the walk must actually have been taken,
+  // or the assertion above would hold for a sweep that never ran.
+  const stepped = ladder.filter((r) => r.body < 65 && !r.over);
+  ok(stepped.length > 0,
+     `and the walk is really taken -> ${stepped.length} of ${ladder.length} `
+     + `lengths set below 65px without overflowing `
+     + `(${stepped.slice(0, 4).map((r) => r.body).join(', ')}…)`);
+
+  /* ---- THE MARK DOES NOT MOVE ON A BRAND THAT DOES NOT ASK IT TO ---- */
+
+  // Place can move the LOCKUP on a brand whose record sets `logoOpposite`.
+  // This card has no brand record at all, so the mark stays at the foot and
+  // `rawTop` stays on the card's own top margin at every placement -- which
+  // is what says textBand() is still the expression it always evaluated
+  // here, and why every recorded hash and all six default exports hold.
+  const mark = await page.evaluate(async () => {
+    const api = window.__card;
+    const tick = () => new Promise((s) => setTimeout(s, 180));
+    const out = [];
+    for (const v of ['top', 'center', 'bottom']) {
+      api.setTextPlace(v); await tick();
+      const l = api.layout();
+      out.push({ v, y0: Math.round(api.logoMarkRect().y0), rawTop: Math.round(l.rawTop) });
+    }
+    api.setTextPlace('top'); await tick();
+    return out;
+  });
+  ok(mark.every((r) => r.y0 === mark[0].y0) && mark.every((r) => r.rawTop === 100),
+     'an unbranded card keeps its mark at the foot and its anchor on the top '
+     + `margin at every placement -> mark ${mark[0].y0}, rawTop ${mark.map((r) => r.rawTop).join('/')}`);
+
   // The caret has to stay on the glyphs at every placement: the body is the
   // one block the overlay WRAPS FOR ITSELF, so this is the standing check.
   const caret = await page.evaluate(async () => {

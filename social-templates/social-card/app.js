@@ -415,11 +415,59 @@
   // The body may come no closer than this to the lockup; past it the card
   // says the copy is too long rather than shrinking the type away.
   const TEXT_LOGO_CLEAR = 100;
-  // The lockup's protected zone, as one function rather than an expression
-  // written out at each place that needs it: the fitting sweep, the clip in
-  // the renderer and the warning all have to mean the same line, or the card
-  // would warn about copy it still drew, or clip copy it said had fitted.
-  function logoGuard() { return logoRect().y0 - TEXT_LOGO_CLEAR; }
+  // THE TEXT CARD'S BAND: the top it builds its stack from, and the floor
+  // that stack may not cross. Those are the two ends of the room the copy
+  // has, and WHICH END THE LOCKUP IS AT decides both of them -- so the band
+  // is read off where the artwork ACTUALLY LANDS rather than being written
+  // out twice and left to drift.
+  //
+  // With the mark at the FOOT -- every TODAY card, and this card's own
+  // default under any brand -- the two are the expressions they have always
+  // been: the card's top margin, and TEXT_LOGO_CLEAR above the reserved box.
+  //
+  // With the mark at the HEAD -- a brand that puts it at the opposite end
+  // from the type, on a card whose block is placed Bottom -- the band is the
+  // MIRROR of that: TEXT_LOGO_CLEAR below the artwork, down to the card's
+  // own bottom margin. Measured on the Jenna & Sheinelle card, both bands
+  // are 1158px tall, 100..1258 and 242..1400, because SAFE_TOP and
+  // TEXT_LOGO_CLEAR are the same number and the mark keeps the same
+  // LOGO_BOTTOM_MARGIN at either end. So Place MOVES the room and never
+  // resizes it, and no copy can fit at one placement and fail at another --
+  // which is the property that makes a moving lockup safe here.
+  // `drawFloor` is the THIRD value and it is not the same as `floor`.
+  // `floor` is what the FITTING tests, and it carries the mark's 100px
+  // clearance; `drawFloor` is the line `drawLines()` will not paint past,
+  // and it protects the ARTWORK. With the mark at the foot it is the mark's
+  // own top -- the expression `drawLines()` already defaults to, so passing
+  // it changes nothing -- and with the mark at the HEAD there is no lockup
+  // below the copy to protect at all, so it is the canvas.
+  // THAT DISTINCTION IS LOAD-BEARING AND WAS FOUND ON SCREEN. The two
+  // floors are measured differently on purpose: the fit lands the last
+  // line's OWN ink on `floor`, while the draw measures every line against
+  // 'Hg', which has a descender the line may not. On a foot-mark card the
+  // 100px clearance absorbs that difference; with the band running to the
+  // card's own margin there is nothing to absorb it, so a `drawFloor` of
+  // `logoRect().y0` silently ate the last line of a Bottom-placed card --
+  // drawn 42px short, with the layout reporting nothing hidden and the
+  // suite agreeing, because both were reading the layout and not the
+  // pixels. `drawLines()`'s own comment said this floor "cannot reach the
+  // composed cards"; it could, the moment the band could pass it.
+  function textBand() {
+    const r = logoRect();
+    const drawn = logoDrawTop();
+    if (!isText() || drawn >= r.y0) {
+      return { top: TEXT_TOP, floor: r.y0 - TEXT_LOGO_CLEAR, drawFloor: r.y0 };
+    }
+    return { top: drawn + r.h + TEXT_LOGO_CLEAR, floor: H - SAFE_TOP, drawFloor: H };
+  }
+  // THE FLOOR OF THAT BAND, under the name its three readers already use:
+  // the fitting sweep, the clip in the renderer and the warning all have to
+  // mean the same line, or the card would warn about copy it still drew, or
+  // clip copy it said had fitted. The name is KEPT even though it now says
+  // the card's own bottom margin on a card whose mark has moved to the head
+  // -- a mechanical rename would churn the file and bury the change that
+  // matters, which is this repository's standing rule.
+  function logoGuard() { return textBand().floor; }
 
   // THE RESERVED BOX AND THE PAINTED BOX ARE NOT ALWAYS THE SAME ONE.
   // logoRect() is the box the TYPE is composed against, and it stays where
@@ -440,6 +488,20 @@
     // correctly and is false on every card nobody has touched. gradSide()
     // draws the same distinction, and for the same reason.
     if (!BRAND.logoOpposite) return logoRect().y0;
+    // A TEXT CARD SAYS WHERE ITS BLOCK SITS WITH `textPlace`, NEVER WITH
+    // `align.v`, and reading the wrong one here is exactly how this card
+    // shipped with its copy drawn straight through the mark. `align.v` never
+    // leaves 'original' on a text card -- that is the field's own recorded
+    // invariant -- so both tests below fell through and the mark went to the
+    // HEAD on every text card this brand made, while the copy went on being
+    // built from the head as well. Measured before the fix: the mark inked
+    // y49..142 and the copy started at y100, a 42px overlap at every
+    // placement, and `text` was the only style of the four that collided.
+    // Centre keeps the foot for the reason the next test does: a centred
+    // composition has no end to be opposite to.
+    if (isText()) {
+      return textPlace === 'bottom' ? LOGO_BOTTOM_MARGIN : logoRect().y0;
+    }
     if (align.v === 'top' || align.v === 'center') return logoRect().y0;
     return LOGO_BOTTOM_MARGIN;
   }
@@ -2919,18 +2981,23 @@
     // the block: the band-less layout has more slack than the one the writer
     // is looking at, so it centres lower. The whole computation is therefore
     // done in the probe's own UNSHIFTED coordinates -- which is also what the
-    // TEXT_TOP fallbacks below are already in -- and the LIVE card's shift is
+    // band-top fallbacks below are already in -- and the LIVE card's shift is
     // added at the end, so a drop lands on the boundary the pointer is over.
+    // The fallbacks read the BAND rather than TEXT_TOP, because the head of
+    // the stack moves with the lockup on a brand that puts the mark at the
+    // opposite end; `l.rawTop` is that head, pre-shift, which is the frame
+    // this whole computation is in.
     const un = (y) => y - l.shiftY;
     const head = l.headBaselines.map(un);
     const bl = l.bodyBaselines.map(un);
-    const headInk = head.length ? head[head.length - 1] + hm.descent : TEXT_TOP;
+    const top0 = l.rawTop;
+    const headInk = head.length ? head[head.length - 1] + hm.descent : top0;
     const ys = [];
     l.bodyStarts.forEach((isFirst, i) => {
       if (!isFirst) return;
-      const top = bl.length ? bl[i] - m.ascent : TEXT_TOP;
+      const top = bl.length ? bl[i] - m.ascent : top0;
       const above = i > 0 ? bl[i - 1] + m.descent : headInk;
-      ys.push(i === 0 && !head.length ? TEXT_TOP : (above + top) / 2);
+      ys.push(i === 0 && !head.length ? top0 : (above + top) / 2);
     });
     if (!ys.length) ys.push(headInk);
     ys.push(bl.length ? bl[bl.length - 1] + m.descent : headInk);
@@ -4600,22 +4667,29 @@
 
     const { h: logoH, y0: logoTop } = logoRect();
 
-    // The stack is TOP-ANCHORED, so whichever block comes first starts on the
-    // card's top margin: drop the headline and the body begins where the
-    // headline would have.
+    // THE HEAD OF THE BAND, which is the card's top margin on every card
+    // whose mark is at the foot and TEXT_LOGO_CLEAR below the artwork on one
+    // whose mark has moved to the head. Taken ONCE here and read everywhere
+    // below, so the whole stack is built against one number.
+    const band = textBand();
+    const bandTop = band.top;
+
+    // The stack is anchored at the HEAD OF THE BAND, so whichever block
+    // comes first starts there: drop the headline and the body begins where
+    // the headline would have.
     const headBaselines = [];
     if (headCount) {
       setStyle(hs, headSize);
       const probe = ctx.measureText(headLines[0] || 'H');
       const ascent = probe.actualBoundingBoxAscent || headSize * 0.75;
       for (let i = 0; i < headCount; i++) {
-        headBaselines.push(TEXT_TOP + ascent + i * headSize * hs.leading);
+        headBaselines.push(bandTop + ascent + i * headSize * hs.leading);
       }
     }
 
     const headInk = headBaselines.length
       ? headBaselines[headBaselines.length - 1] + metrics(hs, headSize).descent
-      : TEXT_TOP;
+      : bandTop;
 
     const bodyBaselines = [];
     if (bodyLines.length) {
@@ -4625,12 +4699,12 @@
         y = headBaselines[headBaselines.length - 1] + GAP_HEAD_BODY;
       } else {
         const probe = ctx.measureText(bodyLines[0] || 'H');
-        y = TEXT_TOP + (probe.actualBoundingBoxAscent || bodySize * 0.75);
+        y = bandTop + (probe.actualBoundingBoxAscent || bodySize * 0.75);
       }
       if (bandsAt(0).length) {
         // With no headline the first picture starts ON the top margin, so
         // the ink above it is one gap higher than the margin.
-        y = layBand(0, headBaselines.length ? headInk : TEXT_TOP - imgGap) + bm.ascent;
+        y = layBand(0, headBaselines.length ? headInk : bandTop - imgGap) + bm.ascent;
       }
       bodyLines.forEach((ln, i) => {
         const k = lineSlot[i];
@@ -4644,7 +4718,7 @@
         bodyBaselines.push(y);
       });
     } else if (bandsAt(0).length) {
-      layBand(0, headBaselines.length ? headInk : TEXT_TOP - imgGap);
+      layBand(0, headBaselines.length ? headInk : bandTop - imgGap);
     }
     if (bandsAt(nParas).length) {
       const lastInk = bodyBaselines.length
@@ -4724,7 +4798,7 @@
     const descent = lastProbe.actualBoundingBoxDescent || bodySize * 0.21;
     const bottomInk = Math.max((bodyBaselines[bodyBaselines.length - 1]
                        ?? headBaselines[headBaselines.length - 1]
-                       ?? TEXT_TOP) + descent,
+                       ?? bandTop) + descent,
                        ...Object.values(bandRects).map((r) => r.y + r.h));
 
     // The composition is BUILT at the head and then moved down as one, which
@@ -4758,12 +4832,16 @@
     return { size: headSize, bodySize, blocks, headLines, bodyLines, bodyFlags, bodyStarts,
              bodyGaps, headBaselines, bodyBaselines, logoTop, logoH, hidden,
              listRows, listIndent: indent, paraFirst,
-             top: TEXT_TOP + shiftY,
+             top: bandTop + shiftY,
              // Pre-shift, so anything asking where the stack STARTS from
              // reads the anchor rather than where Place has moved it to --
              // the quote card's own distinction.
-             rawTop: TEXT_TOP, bottomInk: bottomInk + shiftY, bands: bandRects,
-             groupH: bottomInk - TEXT_TOP, shiftY, over };
+             rawTop: bandTop, bottomInk: bottomInk + shiftY, bands: bandRects,
+             // The line drawLines() will not paint past. With the mark at the
+             // foot this IS the expression it already defaulted to; with the
+             // mark at the head there is no lockup below the copy to protect.
+             textFloor: band.drawFloor,
+             groupH: bottomInk - bandTop, shiftY, over };
   }
 
   // The copy WINS. A card that holds a photograph is swept with the band in
@@ -4797,14 +4875,24 @@
   // says the copy is too long rather than shrinking the type away.
   function textSweep(withImage) {
     const hs = textHeadStyle();
-    // With a picture in the flow a layout that drops a LINE has not fitted
-    // either, so the sweep keeps stepping down rather than stopping at a
-    // size that would cost the copy something. The two are not the same
-    // question: `hidden` measures every line against 'Hg', which has a
-    // descender, where `over` measures the last line's own ink, which often
-    // has none -- so a line can be clipped while the ink still clears the
-    // guard. Without a picture the test is exactly the one it always was.
-    const fits = (x) => !x.over && !((withImage || []).length && x.hidden);
+    // A LAYOUT THAT DROPS A LINE HAS NOT FITTED, whether or not a picture is
+    // in the flow. The two questions are not the same: `hidden` measures
+    // every line against 'Hg', which has a descender, where `over` measures
+    // the last line's own ink, which often has none -- so a line can be
+    // clipped while the ink still clears the guard, and that is the gap this
+    // test used to leave open.
+    //
+    // IT WAS GATED ON A PICTURE and should not have been. Measured on the
+    // Jenna & Sheinelle text card, whose face sets the shared template copy
+    // one line longer than Source Sans 3 does: the body clipped a line at
+    // 65px -- the TOP of its own ladder -- and the sweep stopped there,
+    // because `over` was false. The card then warned about copy it could
+    // have set simply by taking the step down it already had.
+    // It also left the card's own HARD FLOOR half-applied: typing past the
+    // floor is refused on an INK overflow and was quietly accepted on a
+    // line-box one, so the writer got clipped copy instead of a refusal.
+    // Both halves are the same one-line fix.
+    const fits = (x) => !x.over && !x.hidden;
     let l = layoutText(hs.fixed, BODY.size, typeset, withImage);
     if (fits(l)) return { ...l, overflow: false };
     // Copy that will not fit even at the floor is answered in two layouts

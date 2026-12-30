@@ -467,6 +467,30 @@
                 <option value="check">Checkboxes</option>
               </select>
             </div>
+            <!-- WHERE THE BLOCK SITS between the top of its band and the
+                 lockup. The word is Place, the same one the Headline and
+                 Quote cards use, so a writer moving between styles has not
+                 learned a second name -- but this is the TEXT card's own
+                 control and not the shared one. Those three buttons say
+                 Bottom / Top / Center against a BOTTOM anchor, where
+                 `original` IS the foot; this card is anchored at the HEAD,
+                 so the same labels would light "Bottom" on a card whose type
+                 is at the top.
+                 It writes `textPlace` and never `align.v` -- see the field's
+                 own note in app.js for the four shared readers that keeps
+                 untouched. ON THIS BRAND IT ALSO MOVES THE LOCKUP, because
+                 the mark is drawn at the opposite end from the type: Top and
+                 Center keep it at the foot, Bottom sends it to the head and
+                 the copy is composed below it. -->
+            <div class="control-group ctl-text-place">
+              <span class="control-label" id="textPlaceLabel">Place</span>
+              <div class="segmented" id="textPlaceY" role="group"
+                   aria-labelledby="textPlaceLabel">
+                <button type="button" data-v="top" class="active">Top</button>
+                <button type="button" data-v="center">Center</button>
+                <button type="button" data-v="bottom">Bottom</button>
+              </div>
+            </div>
           </div>
           <!-- The meme card's own. ONE editor for six arrangements: the
                arrangement, the panels' photographs, the captions and where
@@ -607,7 +631,7 @@
   <!-- The brand record must load BEFORE the engine, which reads it at
        boot, exactly as the export dialog must sit above these tags. -->
   <script src="brand.js?v=2"></script>
-  <script src="../social-card/app.js?v=87"></script>
+  <script src="../social-card/app.js?v=88"></script>
   <script src="../../assets/carousel.js?v=5"></script>
   <script src="../social-card/carousel.js?v=15"></script>
 

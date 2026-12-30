@@ -220,6 +220,119 @@ const near = (a, b, tol) => a.every((v, i) => Math.abs(v - b[i]) <= tol);
   const reserved = await page.evaluate(() => window.__card.logoRect());
   ok(reserved.y0 > 1300, `while the box the type is composed against stays at the foot -> ${reserved.y0}`);
 
+  /* ---- THE TEXT CARD'S MARK FOLLOWS ITS OWN PLACE, AND NEVER align.v ---- */
+
+  // THE BUG THIS PINS. A text card is anchored at the HEAD and says where
+  // its block sits with `textPlace`; `align.v` never leaves 'original'
+  // there, which means "type at the foot". So logoDrawTop() sent the mark to
+  // the HEAD on every text card this brand made, while the copy went on
+  // being built from the head as well -- measured before the fix, the mark
+  // inked y49..142 and the copy started at y100, a 42px overlap at every
+  // placement, and `text` was the only one of the four styles that collided.
+  await load('text');
+  const placed = {};
+  for (const p of ['top', 'center', 'bottom']) {
+    await page.evaluate((v) => window.__card.setTextPlace(v), p);
+    await page.waitForTimeout(400);
+    placed[p] = await page.evaluate(() => {
+      const l = window.__card.layout();
+      const m = window.__card.logoMarkRect();
+      const atHead = m.y0 < window.__card.geom.H / 2;
+      const g = window.__card.geom;
+      // The floor of the band, read the way the engine reads it: the mark's
+      // clearance when the mark is at the foot, the card's own bottom margin
+      // when it has moved to the head.
+      const floor = atHead ? g.H - g.SAFE_TOP : m.y0 - g.TEXT_LOGO_CLEAR;
+      return { markY0: Math.round(m.y0), markY1: Math.round(m.y1), atHead,
+               firstInk: Math.round(l.top), lastInk: Math.round(l.bottomInk),
+               rawTop: Math.round(l.rawTop), alignV: window.__card.getState().align.v,
+               clipped: !!(l.hidden && l.hidden.lines),
+               band: Math.round(floor - l.rawTop) };
+    });
+  }
+  for (const [p, r] of Object.entries(placed)) {
+    // The one assertion the whole fix is for: the copy and the artwork never
+    // share a pixel, whichever end each of them is at.
+    const clear = r.atHead ? r.firstInk - r.markY1 : r.markY0 - r.lastInk;
+    ok(clear > 0,
+       `${p}: the copy never runs through the mark -> ${clear}px of air `
+       + `(mark ${r.markY0}..${r.markY1}, copy ${r.firstInk}..${r.lastInk})`);
+  }
+  ok(!placed.top.atHead && !placed.center.atHead && placed.bottom.atHead,
+     'the mark takes the end the block is NOT at: foot for Top and Center, '
+     + `head for Bottom -> ${placed.top.markY0} / ${placed.center.markY0} / ${placed.bottom.markY0}`);
+  ok(['top', 'center', 'bottom'].every((p) => placed[p].alignV === 'original'),
+     'and it reads textPlace, never align.v, which never leaves "original"');
+  ok(placed.top.rawTop === 100 && placed.center.rawTop === 100
+     && placed.bottom.rawTop === 242,
+     'the stack is built from the head of its BAND, which moves with the mark '
+     + `-> ${placed.top.rawTop} / ${placed.center.rawTop} / ${placed.bottom.rawTop}`);
+  // PLACE MOVES THE ROOM, IT NEVER RESIZES IT. Both bands are 1158 tall --
+  // 100..1258 with the mark at the foot, 242..1400 with it at the head --
+  // because SAFE_TOP and TEXT_LOGO_CLEAR are the same number and the mark
+  // keeps the same margin at either end. That is what says no copy can fit
+  // at one placement and fail at another.
+  ok(placed.top.band === placed.bottom.band && placed.top.band === 1158,
+     `the band is a MIRROR, not a resize -> ${placed.top.band} with the mark at `
+     + `the foot, ${placed.bottom.band} with it at the head`);
+  ok(['top', 'center', 'bottom'].every((p) => !placed[p].clipped),
+     'and the default card loses no line at any placement');
+
+  // AND THE PIXELS HAVE TO AGREE WITH THE LAYOUT, which is the assertion
+  // that would have caught the second half of this fault and the layout
+  // checks above would not. `drawLines()` carries a floor of its OWN --
+  // `logoRect().y0`, there to protect the artwork -- and its comment said
+  // it "cannot reach the composed cards". It could, the moment the band
+  // could run past it: a Bottom-placed card was drawn 42px short, losing
+  // its last line, while the layout reported nothing hidden and every
+  // assertion above passed. So the card is read off the CANVAS: the lowest
+  // inked row must be where the layout said the copy ends.
+  const drawn = await page.evaluate(async () => {
+    const api = window.__card;
+    const cv = document.getElementById('canvas');
+    const ctx = cv.getContext('2d');
+    const out = {};
+    for (const p of ['top', 'center', 'bottom']) {
+      api.setTextPlace(p);
+      await new Promise((r) => setTimeout(r, 400));
+      const l = api.layout();
+      const d = ctx.getImageData(0, 0, cv.width, cv.height).data;
+      // The copy is charcoal on the card's pale ground; the lockup is white
+      // and is excluded by looking for DARK pixels only.
+      let low = -1;
+      for (let y = cv.height - 1; y >= 0 && low < 0; y--) {
+        for (let x = 0; x < cv.width; x += 2) {
+          const i = (y * cv.width + x) * 4;
+          if (d[i] < 120 && d[i + 1] < 120 && d[i + 2] < 120) { low = y; break; }
+        }
+      }
+      out[p] = { low, says: Math.round(l.bottomInk) };
+    }
+    api.setTextPlace('top');
+    await new Promise((r) => setTimeout(r, 300));
+    return out;
+  });
+  for (const [p, r] of Object.entries(drawn)) {
+    ok(Math.abs(r.low - r.says) <= 6,
+       `${p}: the drawn copy ends where the layout says it does -> `
+       + `lowest ink ${r.low} against ${r.says}`);
+  }
+
+  // ON SCREEN, not merely in the markup. The group lives inside the text
+  // panel, which every other style hides, and it is the WORKSPACE that
+  // shows a panel -- setState alone leaves panelText hidden -- so the style
+  // is driven through the same control a writer clicks.
+  const hasPlace = await page.evaluate(async () => {
+    window.__carousel.setStyle('text');
+    await new Promise((r) => setTimeout(r, 220));
+    const g = document.getElementById('textPlaceY');
+    return { there: !!g && g.getBoundingClientRect().width > 0,
+             label: (document.getElementById('textPlaceLabel') || {}).textContent,
+             buttons: g ? [...g.children].map((b) => b.textContent.trim()) : [] };
+  });
+  ok(hasPlace.there && hasPlace.buttons.join() === 'Top,Center,Bottom',
+     `this page carries the same Place control as TODAY -> ${hasPlace.buttons.join(' / ')}`);
+
   /* ---- ONE LOCKUP, SO NO LOCKUP CONTROL; ONE FAMILY, SO NO FONT CONTROL ---- */
 
   const hidden = await page.evaluate(() => ({

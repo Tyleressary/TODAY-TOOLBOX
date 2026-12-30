@@ -1749,13 +1749,37 @@ deliberately.
   then the headline 100 to 85, and `logoGuard()` is the limit every pass
   tests, so the logo's protected zone is structural rather than a check that
   could be forgotten.
-  With a picture in the flow the sweep's acceptance test also rejects a
-  layout that DROPS A LINE. `over` and `hidden` are not the same question --
-  `hidden` measures every line against `Hg`, which has a descender, where
-  `over` measures the last line's own ink, which often has none -- so a line
-  can be clipped while the ink still clears the guard. Without a picture the
-  test is exactly the one it always was, which is what leaves every existing
-  warning where it was.
+  A LAYOUT THAT DROPS A LINE HAS NOT FITTED, whether or not a picture is in
+  the flow. `over` and `hidden` are not the same question -- `hidden`
+  measures every line against `Hg`, which has a descender, where `over`
+  measures the last line's own ink, which often has none -- so a line can be
+  clipped while the ink still clears the guard.
+  THAT TEST WAS GATED ON A PICTURE and should not have been, which is
+  recorded here as the fault it was rather than quietly corrected. The
+  acceptance test read `!over && !(withImage.length && hidden)`, so with no
+  picture in the flow the sweep ACCEPTED a layout that threw a line away.
+  Found on the Jenna & Sheinelle text card, whose face sets the shared
+  template copy one line longer than Source Sans 3 does: the body clipped a
+  line at **65px, the TOP of its own ladder**, and the sweep stopped there
+  rather than taking the step it already had. The card then warned about
+  copy it could have set simply by stepping down -- measured, one point was
+  enough, and it now sets at 64 with nothing hidden.
+  IT ALSO LEFT THE HARD FLOOR HALF-APPLIED. This file already records that
+  an edit crossing the floor is REFUSED; that was true of an INK overflow
+  and quietly false of a line-box one, so a writer typing past the floor got
+  clipped copy instead of a refusal. Both halves are the same one-line fix.
+  WHAT IT CHANGED, stated because it is a real behaviour change: copy that
+  clipped at the top of the ladder now steps down and fits, and copy that
+  fits at NO size is now refused at the keyboard where it was previously
+  drawn clipped. A card LOADED past the limit is still not an edit, is still
+  not refused, and still warns -- `syncSizeNote()` has always fired on
+  `l.hidden`. Nothing reachable by a default card changed: thirteen of the
+  toolbox's fourteen default exports are byte-identical across this and the
+  band work, the fourteenth being the Jenna text card that was broken.
+  `tests/card-text.js` pins it by SEARCH rather than on one hand-picked
+  string -- over a range of copy lengths, a clipped line may only ever
+  appear once the body is at its floor of 52 -- with a second assertion that
+  the walk is really taken, so the first cannot pass vacuously.
 - The refusal is the brief's, word for word, in `#sizeNote`: **The content is
   too long to accommodate an image. Please shorten the text before adding an
   image.** It is a paragraph of the PAGE and not of the card, so it can never
@@ -2702,6 +2726,90 @@ deliberately.
   the foot.
   `align.v` says the foot as **'original'**, never as 'bottom'. Testing for
   that literal reads correctly and is false on every untouched card.
+- AND THAT TRAP WAS WALKED INTO, ON THE TEXT CARD, which is why the warning
+  above is now followed by a worked example rather than left as advice. A
+  TEXT card says where its block sits with `textPlace`; its `align.v` NEVER
+  leaves `'original'` -- this file's own recorded invariant, asserted by
+  `tests/card-text.js` -- and `'original'` means "type at the foot". So both
+  of `logoDrawTop()`'s tests fell through and the mark went to the HEAD on
+  every text card this brand made, while `layoutText()` went on building the
+  copy from the head as well. Measured on the shipped card: the mark inked
+  **y 49..142** and the copy started at **y 100**, a 42px overlap at every
+  placement, and `text` was the ONLY one of the four styles that collided --
+  headline inks 846..1284 and quote 974..1315, both clear.
+  THE FIX IS TO READ THE FIELD THAT CARD ACTUALLY USES: Top and Centre put
+  the mark at the foot, Bottom sends it to the head. Centre keeps the foot
+  for the reason the headline card's own branch does -- a centred
+  composition has no end to be opposite to.
+- SO THE TEXT CARD IS COMPOSED AGAINST A **BAND**, not against a fixed top
+  and a fixed guard, because once the mark can move the copy has to be built
+  against whichever end the mark is NOT at. `textBand()` is that pair, and
+  it is read off where the artwork ACTUALLY LANDS rather than written out
+  twice: with the mark at the FOOT it returns `TEXT_TOP` and
+  `logoRect().y0 - TEXT_LOGO_CLEAR`, the identical expressions the card has
+  always evaluated; with the mark at the HEAD it returns the MIRROR,
+  `TEXT_LOGO_CLEAR` below the artwork down to `H - SAFE_TOP`.
+  **PLACE MOVES THE ROOM AND NEVER RESIZES IT**, and that is the measured
+  property that makes a moving lockup safe here: both bands are **1158px**
+  tall -- 100..1258 and 242..1400 -- because `SAFE_TOP` and
+  `TEXT_LOGO_CLEAR` are the same number and the mark keeps the same
+  `LOGO_BOTTOM_MARGIN` at either end. So no copy can fit at one placement
+  and fail at another, and the fitting sweep's capacity is untouched.
+  `logoGuard()` IS THE BAND'S FLOOR NOW and keeps its name, which is this
+  repository's standing rule: its three readers -- the fitting sweep, the
+  clip in the renderer and the warning -- all still mean the same line, and
+  a mechanical rename would bury the change that matters. On a card whose
+  mark has moved to the head it says the card's own bottom margin, which the
+  function's own comment records so the name is not later read as a lie.
+- THERE ARE **TWO** FLOORS AND THEY ARE NOT THE SAME ONE, which is the half
+  of this that was got wrong first and was caught on a SCREENSHOT rather
+  than by any number. `textBand().floor` is what the FITTING tests and it
+  carries the mark's 100px clearance; `drawLines()` has a floor of its OWN,
+  defaulting to `logoRect().y0`, whose job is to protect the ARTWORK. That
+  function's comment said the second "cannot reach the composed cards" --
+  true until the band could run PAST it, which is exactly what a
+  Bottom-placed card on this brand does: the copy legitimately reaches 1400
+  and the draw stopped at 1358, dropping the last line.
+  THE TWO ARE MEASURED DIFFERENTLY ON PURPOSE, which is why the gap bites:
+  the fit lands the last line's OWN ink on the floor, while the draw
+  measures every line against `Hg`, which has a descender the line may not.
+  On a foot-mark card the 100px clearance absorbs that difference; with the
+  band running to the card's own margin there is nothing to absorb it.
+  `textBand()` therefore returns a third value, `drawFloor`, and
+  `layoutText()` hands it to `drawLines()` as `textFloor` -- the mechanism
+  the meme card already uses, not a new one. With the mark at the foot it is
+  `logoRect().y0`, the expression `drawLines()` already defaulted to, so
+  nothing changes; with the mark at the head there is no lockup below the
+  copy to protect and it is the canvas.
+  **THE LESSON, WHICH IS THE REASON THIS IS WRITTEN DOWN:** every assertion
+  I had written read the LAYOUT -- `hidden`, `bottomInk`, `rawTop` -- and
+  every one of them passed while the card on screen was missing a line. A
+  layout that says nothing is hidden is not a card that drew everything.
+  `tests/jenna-sheinelle.js` now scans the CANVAS for its lowest inked row
+  and asserts it is where the layout said the copy ends, at all three
+  placements; put the old floor back and that check fails at Bottom with
+  1346 against 1400, which is how it was confirmed to bite.
+  WHAT IT COST, measured over every default card in the toolbox: of the
+  **fourteen** default exports across the four workspaces, exactly ONE moved
+  -- `jenna-sheinelle text`, the card being fixed. `dadee5dc637029f2`,
+  `00a18fbaf8729e21`, `2eff58d4ca55a314`, `24c54c8809bad858`,
+  `21c83cdf15bd72c1`, `b4b34e90474f781e` and `275844263992ebdb` are all
+  byte-identical, and the TODAY text card still reports `rawTop` 100 with
+  its mark on 1417 and its shifts 0 / 94 / 188 at the three placements.
+- THE PLACE CONTROL WAS ON ONE PAGE'S MARKUP AND NOT THE OTHER'S, which is
+  the SECOND time that has happened and is worth a line of its own. The
+  engine supported it in full -- `wireSegmented` binds `#textPlaceY` by id
+  and every call site guards on the element being absent -- so the Jenna &
+  Sheinelle workspace simply had no control, silently, while the field it
+  writes worked perfectly. A control the engine knows about belongs in every
+  page that loads that engine; `tests/jenna-sheinelle.js` now asserts the
+  group is on screen with its three buttons, driven through
+  `window.__carousel.setStyle('text')`, because `setState` alone leaves the
+  text panel hidden and a check that reads the markup would have passed on
+  the broken page.
+  `ctl-bg` STAYS OFF THIS PAGE, deliberately and not by the same oversight:
+  the six backgrounds are TODAY-only by request and this brand declares
+  none.
 - THE GRADIENT RAMPS TO THE PURE SWATCH AND THEN HOLDS IT, which is a
   different shape from the grey scrim and is measured: the ground is still
   flat at y730, the swatch is reached by y1050 and the last 450px are that
