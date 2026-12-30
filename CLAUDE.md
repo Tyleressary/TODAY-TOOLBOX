@@ -4634,3 +4634,81 @@ numbers.
   - Optional punctuation reserves no space when it is not there.
   - Readability, optical balance and hierarchy come before maximum size.
   - All essential content stays inside the approved social safe areas.
+
+## The Split Image tool
+
+- `split-image/` is its OWN small engine, registered under TODAY.com as
+  **Split image template** and sitting at the repository root rather than
+  under `editorial-templates/` -- the registry already knows both facts, which
+  is why the Back control resolves its shelf correctly.
+- EVERY LAYOUT DIVIDED EVENLY until the hero split, and that was not a rule
+  written down anywhere: it was `w / layout.count`, in TWO places that had to
+  agree.
+  `panelEdges(layout, extent)` IS THE ONE PLACE A BOUNDARY IS COMPUTED now,
+  returning the cumulative edges `0..count` along the split axis.
+  `getPanelRect()` reads a pair of them and `drawDividers()` strokes the
+  interior ones, so the rect and the white line drawn on it cannot disagree --
+  the Cover card's `tileAt()` rule, for its reason: written out twice they
+  eventually answer "where does this panel end" differently.
+  WITH NO `fractions` EVERY EDGE IS THE EXPRESSION BOTH CALLERS ALREADY
+  EVALUATED, which is what leaves the four even layouts byte-identical: all
+  **nine** rendered layout-and-size combinations hash the same before and
+  after (`wide 2 eda6e98651ae8fbc`, `3 31bed1474fb24bca`, `4 1d8dc6ecd41fddb8`,
+  `4g 15e102a523bab1b5`; `hd 2 248f54bb33d15c00`, `3 c3f54482ee39c55e`,
+  `4 cd12c2ebb1ceafaf`, `4g 208ee180ba7e158f`; `square 2 7dec7a1f7493af7c`).
+  Guard the reader, never fork the file.
+- THE HERO SPLIT IS **60/40** AND IS STORED AS A PROPORTION, never as pixels,
+  so one record is right at every size it is offered on: 1440/960 on the
+  2400x1200 canvas, which is the supplied mockup, and 1152/768 on 1920x1080.
+  `'hero'` is `[0.6, 0.4]` and `'hero-right'` its mirror, `[0.4, 0.6]`.
+  MEASURED off the supplied figure by scanning it for runs of colour: two
+  blocks of 601 and 398 of its 1074px width, a ratio of **1.510** against
+  1440/960's **1.500**, both full height. THE FIGURE'S OUTER WHITE MARGIN IS
+  ITS OWN PRESENTATION AND NOT GEOMETRY -- it is asymmetric, 27px left against
+  40px right -- and this tool draws no outer margin at all. The gap between
+  the blocks is the DIVIDER, which is the existing 12px white stroke centred
+  on the boundary, confirmed with the user and unchanged.
+  Measured off the rendered canvas afterwards: the divider inks x1434..1445 on
+  the wide hero (12px, centre **1440**) and x954..965 on its mirror (centre
+  **960**), against the even 2-split's own centre 1200 -- so the visible panels
+  are 1434 and 954, the boundary's 12px being shared 6 each side exactly as
+  every other layout shares it.
+- EVERYTHING ELSE FOLLOWED FOR FREE, which is the test of whether the shape
+  was right: `panelImageMetrics()`, `drawPanelImage()`, `drawPlaceholder()`,
+  `drawDragHighlight()`, the clip in `render()`, the pan clamp and
+  `pointInRect()` are all written against the bbox `getPanelRect()` returns,
+  so not one of them was edited and upload, drag-to-reposition, zoom,
+  drop-onto-panel and export all work on the new layouts unchanged.
+- THE SQUARE DISABLES BOTH WITH NO RULE OF ITS OWN. `SQUARE_ONLY_LAYOUT` is
+  `'2'` and `updateSplitsUI()` already computes
+  `allowed = sizeMode !== 'square' || id === SQUARE_ONLY_LAYOUT`, so a new id
+  is refused there by construction, and `setSizeMode()` already falls back to
+  `'2'` when the square is chosen while a disallowed layout is live. That is
+  the whole of the "wide and 16:9 only" decision -- it needed no code, and
+  `tests/split-image.js` asserts the CONSEQUENCE (the square offers exactly
+  one layout) rather than the cause, so a layout added later without thinking
+  about the square is caught.
+- THE LABELS SAY WHICH SIDE THE HERO IS ON -- `Hero-Split (Left)` and
+  `Hero-Split (Right)` -- following the row's existing
+  base-plus-parenthesised-variant pattern (`4-Split` / `4-Split (Grid)`), and
+  they sit beside `2-Split` because all three are two-panel.
+  THE ROW'S WIDTH WAS MEASURED RATHER THAN ASSUMED, because `.segmented` is
+  `display: inline-flex` with no wrap and the row went from four buttons to
+  six: it renders **595px** at 1440, 1280, 1152 and 820, on ONE row, inside
+  its panel, with no page overflow and nothing clipped. So NO CSS was needed
+  and `split-image/style.css` is untouched.
+  IT MUST NEVER BE ANSWERED BY EDITING `.segmented` in `assets/toolbox.css`:
+  this file already records that what these controls RENDER at is what the
+  Social Card's 24-column toolbar grid was derived from, so a global change
+  there reaches another tool's layout. A page-local `#splitsGroup` rule is the
+  answer if one is ever needed.
+  Below about 600px the labels wrap INSIDE their buttons, which is what
+  `4-Split (Grid)` already did at those widths -- pre-existing, not clipping,
+  and the canvas is `max-width: 900px` there anyway.
+- `tests/split-image.js` READS THE CANVAS AND NOT THE LAYOUT, and the comment
+  at its head says why: the Jenna & Sheinelle text card is the worked example,
+  where every layout assertion passed while the drawn card was missing a line.
+  It finds the panel edges and the divider by scanning pixels, and it was
+  confirmed to BITE by reverting `panelEdges()` to the even arithmetic and
+  watching five checks fail. The tool exposes no `window.__card`, which is
+  correct: the suite drives the controls exactly as a writer does.

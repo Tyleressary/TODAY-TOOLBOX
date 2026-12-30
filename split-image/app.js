@@ -16,8 +16,17 @@
   // Fixed layouts. Orientation controls how panels are arranged: side-by-side
   // (vertical dividers), top-to-bottom (horizontal dividers), or a 2x2 grid
   // (one vertical + one horizontal divider, crossing in the middle).
+  //
+  // `fractions` is OPTIONAL and is what makes a split UNEVEN. It is stored as
+  // a proportion rather than as pixels, so one record is correct at every
+  // output size the layout is offered at: the hero split is 1440/960 on the
+  // 2400x1200 canvas, which is the supplied mockup, and 1152/768 on
+  // 1920x1080. A layout that declares none divides evenly, which is the
+  // expression this file always evaluated -- see panelEdges().
   const LAYOUTS = {
     '2': { count: 2, orientation: 'vertical' },
+    'hero': { count: 2, orientation: 'vertical', fractions: [0.6, 0.4] },
+    'hero-right': { count: 2, orientation: 'vertical', fractions: [0.4, 0.6] },
     '3': { count: 3, orientation: 'vertical' },
     '4': { count: 4, orientation: 'vertical' },
     '4g': { count: 4, orientation: 'grid' },
@@ -52,6 +61,26 @@
     return Math.max(min, Math.min(max, v));
   }
 
+  // THE ONE PLACE A PANEL BOUNDARY IS COMPUTED, returning the cumulative
+  // edges 0..count along the split axis. getPanelRect() reads a pair of them
+  // and drawDividers() strokes the interior ones, so the rect and the line on
+  // it cannot disagree -- the fault this repository already records for the
+  // Cover card's tileAt(), where the pan hit test and the file drop had to
+  // answer "which tile is this point in" the same way.
+  //
+  // With no `fractions` every edge is `extent * i / count`, which IS the
+  // arithmetic both callers evaluated before this existed, so the four even
+  // layouts cannot move: guard the reader, never fork the file.
+  function panelEdges(layout, extent) {
+    const edges = [0];
+    for (let i = 0; i < layout.count; i++) {
+      edges.push(layout.fractions
+        ? edges[i] + extent * layout.fractions[i]
+        : (extent * (i + 1)) / layout.count);
+    }
+    return edges;
+  }
+
   function getPanelRect(i, w, h, layout) {
     if (layout.orientation === 'grid') {
       // 0 = top-left, 1 = top-right, 2 = bottom-left, 3 = bottom-right
@@ -60,11 +89,11 @@
       return { minX: (col * w) / 2, maxX: ((col + 1) * w) / 2, minY: (row * h) / 2, maxY: ((row + 1) * h) / 2 };
     }
     if (layout.orientation === 'horizontal') {
-      const stripH = h / layout.count;
-      return { minX: 0, maxX: w, minY: i * stripH, maxY: (i + 1) * stripH };
+      const edges = panelEdges(layout, h);
+      return { minX: 0, maxX: w, minY: edges[i], maxY: edges[i + 1] };
     }
-    const stripW = w / layout.count;
-    return { minX: i * stripW, maxX: (i + 1) * stripW, minY: 0, maxY: h };
+    const edges = panelEdges(layout, w);
+    return { minX: edges[i], maxX: edges[i + 1], minY: 0, maxY: h };
   }
 
   function pointInRect(x, y, rect) {
@@ -119,14 +148,13 @@
       strokeLine(0, h / 2, w, h / 2);
       return;
     }
+    // The interior edges, read from the same accessor the panel rects come
+    // from, so the line is always drawn exactly on the boundary it divides.
+    const horizontal = layout.orientation === 'horizontal';
+    const edges = panelEdges(layout, horizontal ? h : w);
     for (let i = 1; i < layout.count; i++) {
-      if (layout.orientation === 'horizontal') {
-        const y = (h * i) / layout.count;
-        strokeLine(0, y, w, y);
-      } else {
-        const x = (w * i) / layout.count;
-        strokeLine(x, 0, x, h);
-      }
+      if (horizontal) strokeLine(0, edges[i], w, edges[i]);
+      else strokeLine(edges[i], 0, edges[i], h);
     }
   }
 
