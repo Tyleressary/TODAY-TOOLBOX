@@ -873,6 +873,10 @@
 
 .logo-pick.is-white { background: #363b43; }
 .logo-pick.is-black { background: #ffffff; }
+/* Jenna & Sheinelle's second mark. White is both what shows a rose-and-
+   orange wordmark and the kind of ground the mark is FOR -- it is the
+   light-background answer, which is why it never wins over a dark photo. */
+.logo-pick.is-colour { background: #ffffff; }
 
 .logo-pick:hover:not(.active) { border-color: var(--text-dim); }
 

@@ -297,11 +297,21 @@ const near = (a, b, tol) => a.every((v, i) => Math.abs(v - b[i]) <= tol);
       await new Promise((r) => setTimeout(r, 400));
       const l = api.layout();
       const d = ctx.getImageData(0, 0, cv.width, cv.height).data;
-      // The copy is charcoal on the card's pale ground; the lockup is white
-      // and is excluded by looking for DARK pixels only.
+      // THE LOCKUP IS EXCLUDED BY ITS OWN RECT, not by its colour. This read
+      // "the lockup is white, so look for DARK pixels only" and that held
+      // exactly as long as this brand had one mark: the full-colour lockup
+      // sets "Sheinelle" in a plum around rgb(115,74,112), every channel of
+      // which is under 120, so the scan found the artwork and reported the
+      // copy ending at 1449. `logoMarkRect()` is the ONE place the drawn box
+      // is computed and the draw itself reads it, so excluding that box is
+      // both correct and incapable of drifting from what was painted.
+      const m = api.logoMarkRect();
+      const inMark = (x, y) => x >= m.x0 - 2 && x <= m.x1 + 2
+                            && y >= m.y0 - 2 && y <= m.y1 + 2;
       let low = -1;
       for (let y = cv.height - 1; y >= 0 && low < 0; y--) {
         for (let x = 0; x < cv.width; x += 2) {
+          if (inMark(x, y)) continue;
           const i = (y * cv.width + x) * 4;
           if (d[i] < 120 && d[i + 1] < 120 && d[i + 2] < 120) { low = y; break; }
         }
@@ -333,14 +343,36 @@ const near = (a, b, tol) => a.every((v, i) => Math.abs(v - b[i]) <= tol);
   ok(hasPlace.there && hasPlace.buttons.join() === 'Top,Center,Bottom',
      `this page carries the same Place control as TODAY -> ${hasPlace.buttons.join(' / ')}`);
 
-  /* ---- ONE LOCKUP, SO NO LOCKUP CONTROL; ONE FAMILY, SO NO FONT CONTROL ---- */
+  /* ---- TWO LOCKUPS, SO THE CHOICE IS SHOWN; ONE FAMILY, SO NO FONT ---- */
 
-  const hidden = await page.evaluate(() => ({
-    logo: (document.querySelector('.ctl-logo') || {}).hidden,
+  // This read `hidden.logo === true` until the full-colour mark was
+  // supplied, on the grounds that a colour choice with one answer can only
+  // make the card wrong. That reasoning is unchanged and the guard is still
+  // in `app.js`; what changed is the DATA -- this brand ships two marks now,
+  // so the row builds itself and no markup was touched to get it. The FONT
+  // row is still hidden: everything here is still set in Neulis Neue.
+  const row = await page.evaluate(() => ({
+    logoHidden: (document.querySelector('.ctl-logo') || {}).hidden,
+    logoWide: (document.querySelector('.ctl-logo') || { getBoundingClientRect: () => ({ width: 0 }) })
+      .getBoundingClientRect().width > 0,
     font: (document.querySelector('.ctl-font') || {}).hidden,
+    chips: [...document.querySelectorAll('.logo-pick')].map((b) => ({
+      key: b.dataset.logo, title: b.title,
+      bg: getComputedStyle(b).backgroundColor,
+    })),
   }));
-  ok(hidden.logo === true && hidden.font === true && boot.serifIsSans,
-     'a colour choice and a font choice with one answer each are not shown');
+  ok(row.logoHidden !== true && row.logoWide && row.font === true && boot.serifIsSans,
+     'the lockup choice is shown and the font choice, with one answer, is not');
+  ok(row.chips.map((c) => c.key).join() === 'white,colour',
+     `two chips, in the brand record's own order -> ${row.chips.map((c) => c.key).join(', ')}`);
+  // EACH CHIP ON THE BACKDROP THAT SHOWS IT, which is the row's whole job:
+  // charcoal behind the white mark, white behind the rose-and-orange one.
+  ok(row.chips[0].bg === 'rgb(54, 59, 67)' && row.chips[1].bg === 'rgb(255, 255, 255)',
+     `each preview on a backdrop that shows it -> ${row.chips.map((c) => c.bg).join(' / ')}`);
+  // A BRAND NAMES ITS OWN MARK. Without `logoName` these would read
+  // "Colour TODAY logo" on a page whose lockup is not the TODAY one.
+  ok(row.chips.every((c) => /Jenna & Sheinelle logo$/.test(c.title)),
+     `the chips are named for this brand -> "${row.chips[1].title}"`);
 
   /* ---- THE MEME CAPTION BOXES, AND THE INK THAT ANSWERS THEM ---- */
 

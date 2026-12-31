@@ -1388,13 +1388,25 @@
   let logoKey = null;
   // What automatic resolves to with NO photograph behind the mark: the
   // card's own approved colour, which is where `blankDoc()` used to write
-  // it. The Text card's is black because white would vanish on a background
-  // that pale -- measured off its reference, whose ink is rgb(54,59,67).
-  function logoFallback() { return isText() ? 'black' : 'white'; }
-  // A BRAND MAY SUPPLY ONE LOCKUP, and then there is nothing to choose:
-  // Jenna & Sheinelle's artwork is white alone and its workspace hides the
-  // row entirely, the same "a control with one answer" rule Align follows
-  // on the meme card.
+  // it. The Text card takes the ALTERNATE because white would vanish on a
+  // background that pale -- measured off its reference, whose ink is
+  // rgb(54,59,67).
+  // A BRAND'S OWN PAIR, never the literals 'white' and 'black': this card's
+  // LOGOS is [white, black], so for it the two expressions below ARE the
+  // two words they replaced and every recorded hash holds by construction.
+  // Jenna & Sheinelle's is [white, colour], and its text card sits on the
+  // same pale `CARD_BG` where white measures 1.14:1 against the colour
+  // mark's 3.45 -- the same reasoning reaching a second brand rather than a
+  // second rule. The order in `brand.js` is what says which is which.
+  function logoFallback() {
+    return isText() ? LOGOS[LOGOS.length - 1].key : LOGOS[0].key;
+  }
+  // A BRAND MAY SUPPLY ONE LOCKUP, and then there is nothing to choose --
+  // the same "a control with one answer" rule Align follows on the meme
+  // card, which hides the row entirely. NO BRAND EXERCISES THIS TODAY:
+  // Jenna & Sheinelle's artwork was white alone until the colour mark
+  // arrived. The guard stays for the next brand, the way the registry's
+  // optional `art` field does.
   function logoResolved() {
     if (LOGOS.length < 2) return LOGOS[0].key;
     if (logoKey && logoImgs[logoKey]) return logoKey;
@@ -8830,7 +8842,10 @@
       b.type = 'button';
       b.className = `logo-pick is-${l.key}`;
       b.dataset.logo = l.key;
-      b.title = `${l.name} TODAY logo`;
+      // A BRAND NAMES ITS OWN MARK. Without this the Jenna & Sheinelle
+      // chips would read "Colour TODAY logo" for a lockup that is not the
+      // TODAY one; with no record the expression is the string it replaced.
+      b.title = `${l.name} ${BRAND.logoName || 'TODAY'} logo`;
       b.setAttribute('aria-label', b.title);
       const img = document.createElement('img');
       img.src = `../../assets/${l.file}`;
@@ -9122,7 +9137,15 @@
     // Pinned by the writer, or a brand with one lockup: nothing to decide.
     if (logoKey || LOGOS.length < 2) return;
     if (!photoBehindLogo(l)) return;
-    const white = logoInk('white'), black = logoInk('black');
+    // THE BRAND'S OWN PAIR, not the literals: `LOGOS[0]` is the primary --
+    // the mark the reference design uses -- and `LOGOS[1]` the alternate it
+    // may flip to. This card's LOGOS is [white, black], so for it these two
+    // lines ARE the two they replaced; Jenna & Sheinelle's is [white,
+    // colour]. `logoInk()` measures each FILE's own ink, alpha-weighted, so
+    // a multi-colour mark needs no case of its own: the colour lockup comes
+    // back rgb(186, 94, 114), the brand's own Rose.
+    const primary = LOGOS[0].key, alt = LOGOS[1].key;
+    const white = logoInk(primary), black = logoInk(alt);
     if (!white || !black) return;
     const box = logoMarkRect(l);
     const bw = backdropCanvas.width, bh = backdropCanvas.height;
@@ -9157,7 +9180,7 @@
     // this mark is) rather than a number invented here. Black must also BEAT
     // white, or a mid grey where neither reads would flip for nothing.
     const w = contrast(white, back), k = contrast(black, back);
-    logoAuto = (w < INK_MIN_CONTRAST && k > w) ? 'black' : 'white';
+    logoAuto = (w < INK_MIN_CONTRAST && k > w) ? alt : primary;
   }
 
   // THE TYPE PICKS ITS OWN COLOUR, on the same sample and at the same moment

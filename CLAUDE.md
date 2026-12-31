@@ -2849,6 +2849,129 @@ deliberately.
   added yet is answered correctly too.
 - ITS OWN DRAWER, `jenna-sheinelle`, named by the brand so the ONE adapter
   serves both workspaces rather than being copied for the second.
+- AND THEN A SECOND LOCKUP ARRIVED, full colour, so the choice came back. The
+  note above says a dark version would be needed to bring it back; this is
+  that version, and NO MARKUP CHANGED to show it -- `.ctl-logo` was already on
+  the page and `off('.ctl-logo', LOGOS.length < 2)` simply stopped firing.
+  THE COLOUR MARK IS THE LIGHT-BACKGROUND ANSWER, which is measured rather
+  than described. Its alpha-weighted ink is **rgb(186, 94, 114)**, dominant
+  `#c46693` -- the brand's own **Rose** swatch -- and against white it reads
+  **4.26:1** where white reads 1.09, while over a near-black photograph white
+  reads 19.33 against its 4.93. So white still wins on every dark picture and
+  the pair divides exactly where the feature is for:
+
+  | backdrop | white | colour | drawn |
+  |---|---|---|---|
+  | pure white photo | 1.09 | **4.26** | colour |
+  | photo 220 | 1.26 | **3.11** | colour |
+  | photo 190 | 1.71 | 2.29 | colour |
+  | photo 150 | 2.72 | 1.44 | white |
+  | photo 60 | 10.15 | 2.59 | white |
+  | pure black photo | 19.33 | 4.93 | white |
+  | `CARD_BG` pale blue | 1.14 | 3.45 | see the text card below |
+
+  AT PHOTO 190 NEITHER COLOUR CLEARS 3:1 and the stronger is still taken,
+  which is `judgeInk()`'s own recorded rule -- nothing claims the contrast is
+  sufficient, and no third mark is invented.
+- THREE READERS WERE GENERALISED AND NOT ONE THRESHOLD MOVED, which is this
+  repository's standing shape: GUARD THE READER, NEVER FORK THE FILE. The
+  TODAY card's `LOGOS` is `[white, black]`, so for it every one of these IS
+  the literal it replaced, and that is what says `a14fcf56d18e9ea3`,
+  `dadee5dc637029f2`, `3944407463`, `c2fa0c9799848332`, `275844263992ebdb`
+  and `2eff58d4ca55a314` hold BY CONSTRUCTION.
+  `judgeLogo()` weighed `logoInk('white')` against `logoInk('black')` and
+  weighs `LOGOS[0]` against `LOGOS[1]`. `logoInk()` already measured each
+  FILE's own ink, alpha-weighted and memoised, which is precisely why a
+  gradient wordmark needed no case of its own.
+  `logoFallback()` was `isText() ? 'black' : 'white'` and is
+  `isText() ? LOGOS[LOGOS.length - 1].key : LOGOS[0].key`.
+  `buildLogoRow()` titled every chip `"${name} TODAY logo"`, which on this
+  page would say "Colour TODAY logo" for a mark that is not the TODAY one; a
+  brand names its own with `logoName`, and with no record the expression is
+  the string it replaced.
+  SO THE ORDER IN `brand.js` IS LOAD-BEARING: white first is the primary, the
+  mark the sixteen reference tiles use and what automatic resolves to while
+  white can still be read.
+- THE TEXT CARD TAKES THE COLOUR MARK WITH NO PHOTOGRAPH, and it is the ONE
+  default card this work moved -- deliberately, and recorded here rather than
+  left to be found. That card has no picture and no scrim, so its mark sits on
+  the pale `CARD_BG` where white measures **1.14:1** and the colour mark 3.45.
+  It is the rule the TODAY text card already follows in taking black, reaching
+  a second brand through `logoFallback()` rather than through a second rule.
+  IT IS A DEPARTURE FROM THE REFERENCE SHEET, which sets white on all sixteen
+  tiles including its text ones, and it was asked for in those terms after the
+  two ratios were put side by side. Everything else is untouched: of the
+  fourteen default exports across the four workspaces, `jenna-sheinelle text`
+  is the only one that moved, and the other three Jenna cards -- headline,
+  quote and meme -- are byte-identical.
+- THE SCRIM EXEMPTION DOES NOT TRANSFER TO THIS BRAND, and that is STRUCTURAL
+  rather than a disagreement between two rules. `tests/card-logo.js` pins that
+  a TODAY card with the scrim ON does **not** flip over a pure white
+  photograph, because the backdrop under its mark is the scrim and white never
+  falls below 3.76:1 there. This brand sets `logoOpposite`, so a bottom-placed
+  card puts the type -- and therefore the gradient, which follows Place -- at
+  the FOOT while the mark sits at the HEAD. Measured on a pure white photo
+  with the scrim on: the backdrop beside the TODAY mark is **rgb(112,125,134)**
+  and beside the Jenna mark **rgb(251,251,251)**, the bare picture. So the
+  Jenna card correctly flips where the TODAY card correctly does not, and BOTH
+  HALVES ARE PINNED so neither is later "fixed" into agreeing with the other.
+- BOTH FILES SHARE ONE BOX RATIO, and this is the half that would have shipped
+  a 2px fault. `logoRect()` derives the drawn height from `logoImgOf()` -- THE
+  RESOLVED MARK'S OWN NATURAL SIZE -- and the type, the dek gap, the bubble
+  guard and `textBand()` are all composed against that rect, so two files of
+  different proportions move the composition on every flip. That is the fault
+  this file already records for TODAY, whose two lockups are both 720x98.
+  AND THE TWO ARTWORKS DISAGREED, measured at several alpha thresholds:
+
+  | threshold | `logo-white.png` | supplied colour |
+  |---|---|---|
+  | alpha ≥ 1 | 206x94 → **2.1915** | 1389x624 → 2.2260 |
+  | alpha ≥ 64 | 205x92 → 2.2283 | 1387x622 → 2.2299 |
+  | alpha ≥ 200 | 204x91 → 2.2418 | 1385x621 → 2.2303 |
+
+  The colour file is steady at 2.226-2.234 at every threshold because it is
+  1389px wide; the white file reads 2.1915 only at `alpha ≥ 1`, which is where
+  `getbbox()` crops, because on a 206x94 file ONE ROW of antialiasing at each
+  edge is 1.6% of the height. So the committed white mark is about **1.5px
+  taller than its own artwork**, and at `LOGO_WIDTH` 203 the two files give
+  **h 93 and h 91**.
+  THE FIX IS NOT TO RE-CROP THE WHITE FILE, which would move every Jenna card
+  and every recorded export for a correction nobody asked for. `build-logo.py`
+  pads the colour mark into the white mark's own box instead -- scaled to the
+  full width of an **824x376** canvas, whose ratio is exactly 206x94, and
+  centred, so the 3px of slack above and below IS the fringe the white file
+  already carries. Nothing is stretched: the residual is **0.0479%**, which
+  the script asserts is under 0.1%, and it asserts the two ratios are equal.
+  FOUR TIMES RATHER THAN TWO OR THREE, measured: the fringe has to divide
+  evenly or the mark sits half a pixel off its own centre. k=2 leaves 3px (off
+  centre) at 59KB, k=3 divides but rounds the artwork to a 0.13% stretch at
+  94KB, k=4 leaves 6px and holds the stretch to 0.05% at 132KB. Correctness
+  over bytes.
+  `tests/card-logo.js` READS `logoRect()` OFF THE LIVE ENGINE with each mark
+  pinned in turn, on all four styles, rather than trusting the files -- and it
+  was confirmed to bite by writing the unpadded mark and watching it report
+  `93 vs 91` on the headline and quote cards and `499,1358,93 vs 499,1360,91`
+  on the text and meme ones.
+- `LOGOS.length < 2` IS NO LONGER EXERCISED BY ANY BRAND. The guard stays in
+  `app.js` for the next one, the way the registry's optional `art` field does,
+  and `tests/card-logo.js` §4 -- which was *"a brand with one lockup is never
+  judged"* -- is re-pointed at THE RULE REACHING A SECOND BRAND rather than
+  deleted.
+- THE SUITE'S LOWEST-INK SCAN WAS A COLOUR HEURISTIC AND HAD TO BE RE-BASED,
+  which is worth recording because it is the same class of fault as the one it
+  was written to catch. `tests/jenna-sheinelle.js` finds where the drawn copy
+  ends by scanning for DARK pixels, on the stated grounds that *"the lockup is
+  white"* -- true for exactly as long as this brand had one mark. The colour
+  lockup sets "Sheinelle" in a plum around **rgb(115,74,112)**, every channel
+  under the 120 threshold, so the scan found the artwork and reported the copy
+  ending at 1449 against the layout's 1234. It excludes `logoMarkRect()` now,
+  which is the ONE place the drawn box is computed and what the draw itself
+  reads, so the exclusion cannot drift from what was painted.
+- THE CHIPS SAY WHAT IS DRAWN, as they do on the TODAY card: two of them, no
+  third, clicking one pins it one-way on that card, and `releasePicks()` hands
+  the decision back on a background or composition change. `.logo-pick.is-colour`
+  is white, the backdrop that shows a rose-and-orange wordmark and the kind of
+  ground the mark is for.
 
 ## Social placements
 

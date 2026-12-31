@@ -148,13 +148,42 @@
     ],
     gradDefaults: { strength: 1, height: 0.513, swatch: 'rose' },
 
-    // ONE LOCKUP, white, which is the artwork as supplied and what every one
-    // of the sixteen reference tiles uses — including over the pale blue
-    // ground, where it is deliberately quiet. A colour control with one
-    // answer is a control that can only be wrong, so there is none; the same
-    // rule the meme card's Align follows. A dark version would be needed to
-    // bring the choice back.
-    logos: [{ key: 'white', name: 'White', file: 'jenna-sheinelle/logo-white.png' }],
+    // TWO LOCKUPS, white and full colour, so the choice IS shown — the
+    // engine builds the row off this list alone and hides it only while
+    // `LOGOS.length < 2`, which is the "a control with one answer can only
+    // make the card wrong" rule this record used to answer with one mark.
+    // The note that stood here said a dark version would be needed to bring
+    // the choice back; the colour mark is that version, and it is the
+    // LIGHT-BACKGROUND answer — measured, white still wins on every dark
+    // photograph (19.33:1 over black against the colour mark's 4.93).
+    //
+    // WHITE IS FIRST AND THAT IS LOAD-BEARING, not alphabetical: `app.js`
+    // reads `LOGOS[0]` as the brand's primary — what automatic resolves to
+    // with no photograph, and what it falls back to when white can still be
+    // read — and `LOGOS[1]` as the alternate it may flip to. White first is
+    // what keeps all sixteen reference tiles reproduced exactly.
+    //
+    // The ONE exception is the TEXT card, which takes the LAST mark in this
+    // list, exactly as the TODAY card's own text card takes black: that
+    // card has no photograph and no scrim, so its type and its lockup sit
+    // on the pale `CARD_BG` where white measures **1.14:1** and the colour
+    // mark **3.45:1**. That is a deliberate departure from the reference
+    // sheet, which sets white on all sixteen tiles, and it is the one
+    // default card this second lockup moved.
+    //
+    // BOTH FILES SHARE ONE BOX RATIO and must go on doing so.
+    // `logoRect()` derives the drawn height from the RESOLVED mark's own
+    // natural size, so a resupplied file of other proportions would move the
+    // composition every time the mark flipped. `build-logo.py` is where that
+    // is enforced and explained, and it asserts it.
+    logos: [
+      { key: 'white', name: 'White', file: 'jenna-sheinelle/logo-white.png' },
+      { key: 'colour', name: 'Colour', file: 'jenna-sheinelle/logo-colour.png' },
+    ],
+    // The chips' accessible name. Without it they would read "Colour TODAY
+    // logo" on a page whose mark is not the TODAY one; with no record at
+    // all `app.js` says TODAY, which is what the unbranded page wants.
+    logoName: 'Jenna & Sheinelle',
     // Measured off the sheet: the ink spans x 498..700, i.e. 203 wide,
     // centred on the card's own axis (599 against 600). The height is
     // derived from the file's aspect, never given, so nothing is stretched.
