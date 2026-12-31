@@ -2,10 +2,10 @@
  *
  * This is the WHOLE of what makes a Jenna & Sheinelle card different from a
  * Carousel Builder one. `app.js` is the same file, unforked: it reads
- * `window.__brand` for the faces, the gradient's target palette, the lockup
- * and the meme caption boxes, and with no record at all every expression in
- * it is the literal it replaced — which is what keeps the TODAY cards'
- * recorded hashes byte-identical.
+ * `window.__brand` for the faces, the gradient's target palette, the card's
+ * own background grounds, the lockup and the meme caption boxes, and with no
+ * record at all every expression in it is the literal it replaced — which is
+ * what keeps the TODAY cards' recorded hashes byte-identical.
  *
  * It owns no GEOMETRY, and that is measured rather than assumed. The
  * supplied reference sheet is sixteen 1200x1500 tiles — four content types
@@ -147,6 +147,36 @@
       { key: 'plum', name: 'Plum', hex: '#734a70' },
     ],
     gradDefaults: { strength: 1, height: 0.513, swatch: 'rose' },
+
+    // THE SAME FOUR COLOURS AS FLAT GROUNDS, which is what `hex` is for: the
+    // TODAY workspace draws six supplied 1200x1500 JPEGs, and this brand has
+    // no such artwork and needs none -- a solid colour has nothing to fetch,
+    // so `bgImg()` is null, `bgReady()` is true and an export never waits on
+    // one. THE KEYS ARE THE SWATCHES' OWN, which is what makes "the gradient's
+    // palette" checkable rather than asserted: a colour added to one list and
+    // not the other is a visible mismatch.
+    //
+    // THE SCRIM SWITCHES ITSELF OFF over a ground, and the writer's Strength
+    // and Height are KEPT -- `gradientOn()` already ends `&& !bgOn()` and
+    // `syncGradientEnabled()` derives both sliders from it, so a photograph
+    // coming back restores exactly what was set. The two are alternatives at
+    // paint time and never in state.
+    //
+    // THE TYPE AND THE LOCKUP PICK THEMSELVES against one, through the same
+    // `bgChosen()` gate the six TODAY grounds use, and the answer it gives is
+    // this brand's OWN recorded one rather than a new rule -- measured with
+    // the engine's `contrast()` over these flat fills, charcoal wins on Orange
+    // (3.66 against white's 3.08) and white wins on Red, Rose and Plum, which
+    // is exactly what `memeBoxes` below already says of the same four. White
+    // clears the 3:1 bar on all four, so the lockup never flips -- including
+    // on a TEXT card, where the colour mark's own 1.15-1.68 on these grounds
+    // is correctly overridden.
+    backgrounds: [
+      { key: 'orange', name: 'Orange', hex: '#ea6f30' },
+      { key: 'red', name: 'Red', hex: '#c33d31' },
+      { key: 'rose', name: 'Rose', hex: '#c46693' },
+      { key: 'plum', name: 'Plum', hex: '#734a70' },
+    ],
 
     // TWO LOCKUPS, white and full colour, so the choice IS shown — the
     // engine builds the row off this list alone and hides it only while

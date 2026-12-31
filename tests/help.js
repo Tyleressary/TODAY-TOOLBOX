@@ -11,9 +11,13 @@
 //     defaults both to false and `social-templates/food/carousel.js` is the
 //     one caller turning them on. Turn them on elsewhere and this suite says
 //     the Help page now understates what Artkit can do.
+//   * EVERY TEMPLATE OFFERS ITS OWN APPROVED GROUNDS -- six supplied files on
+//     TODAY, four solid colours on Jenna & Sheinelle, none at all on the
+//     Commercial Break templates. The page said "TODAY only" until the second
+//     of those existed.
 //   * ONLY THE FOUR CAROUSEL WORKSPACES SAVE ANYTHING. `assets/store.js` is
 //     loaded by exactly four pages. Add a fifth and the page is out of date.
-// Both are checked against the SOURCE rather than against the sentence, so
+// All three are checked against the SOURCE rather than against the sentence, so
 // the test fails when the application moves, which is the point.
 //
 // The rest is the brief's own list: five categories carrying its questions,
@@ -408,7 +412,7 @@ const rgb = (s) => s.match(/\d+/g).slice(0, 3).map(Number);
      + [...new Set(art.specs)].join(' AND '));
   ok(!bad.length, `every request answered${bad.length ? ' -> ' + bad.join('; ') : ''}`);
 
-  /* ---------------- THE TWO CLAIMS THAT COULD GO STALE ---------------- */
+  /* --------------- THE THREE CLAIMS THAT COULD GO STALE --------------- */
 
   // Checked against the SOURCE, not against the sentence: the page says these
   // two things, and the suite fails when the application stops making them
@@ -442,6 +446,32 @@ const rgb = (s) => s.match(/\d+/g).slice(0, 3).map(Number);
      'the four carousel workspaces save and the other five tools do not'
      + `${saves.length ? ' -> changed: ' + saves.join(', ') : ''}`);
   ok(/do not save at all/i.test(text), 'and the page still says so');
+
+  // EVERY TEMPLATE OFFERS ITS OWN GROUNDS, which the page now says in those
+  // words. It said the colours were "TODAY only" until Jenna & Sheinelle was
+  // given four of its own -- strictly true of the six FILES and misleading
+  // about the feature -- so the count per brand is read off the records
+  // rather than off the sentence. `BRAND.backgrounds` or, for the unbranded
+  // page, the six: three numbers, and the copy names all three.
+  const counts = {};
+  // TODAY is the UNBRANDED page and has no record, so its six are the literal
+  // fallback in the engine itself.
+  const engine = await (await page.request.get(
+    `${BASE}/social-templates/social-card/app.js`)).text();
+  const fallback = engine.match(/BACKGROUNDS = BRAND\.backgrounds \|\| \(BRAND\.key \? \[\] : \[([\s\S]*?)\]\)/);
+  counts.TODAY = fallback ? (fallback[1].match(/key:/g) || []).length : -1;
+  for (const [p, key] of [['jenna-sheinelle', 'Jenna'], ['franchises', 'Franchises']]) {
+    const js = await (await page.request.get(
+      `${BASE}/social-templates/${p}/brand.js`)).text();
+    const m = js.match(/backgrounds:\s*\[([\s\S]*?)\]/);
+    counts[key] = m ? (m[1].match(/key:/g) || []).length : 0;
+  }
+  ok(counts.TODAY === 6 && counts.Jenna === 4 && counts.Franchises === 0,
+     `six, four and none -> TODAY ${counts.TODAY}, Jenna ${counts.Jenna}, `
+     + `Franchises ${counts.Franchises}`);
+  ok(/six supplied backgrounds/i.test(text) && /four solid colours/i.test(text)
+     && /Commercial Break templates have none/i.test(text),
+     'and the page names all three rather than saying "TODAY only"');
 
   ok(!errs.length, `no js errors${errs.length ? ' -> ' + errs.join(' | ') : ''}`);
 

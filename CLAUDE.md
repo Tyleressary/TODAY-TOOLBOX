@@ -2614,14 +2614,18 @@ deliberately.
   `bgReady()` stays false, the card draws its own ground, and the preview and
   the file still agree. Measured, the preview and the decoded JPG differ by
   at most **3 of 255** on every ground, which is JPEG quantisation.
-- TODAY ONLY, by request. `BACKGROUNDS` is `BRAND.backgrounds` or, for the
-  unbranded page, the six; a brand that declares none gets an EMPTY LIST and
-  the page carries no control at all -- these were not designed against Jenna
-  & Sheinelle's approved palette, and a control with no answers can only make
-  the card wrong, the rule that brand's single lockup and single font already
-  follow. The markup lives on the TODAY page alone and `buildBgRow()` guards
-  on the element being absent, which is what lets one engine serve all three
-  pages.
+- THESE SIX ARE TODAY ONLY, by request, and A BRAND DECLARES ITS OWN OR NONE.
+  `BACKGROUNDS` is `BRAND.backgrounds` or, for the unbranded page, the six;
+  a brand that declares none gets an EMPTY LIST and its page carries no control
+  at all, because a control with no answers can only make the card wrong -- the
+  rule the meme card's Align and the Franchise select already follow, and what
+  the Commercial Break workspace still exercises. `buildBgRow()` guards on the
+  element being absent, which is what lets one engine serve every page.
+  THE SIX THEMSELVES STILL REACH NO OTHER BRAND: they were not designed
+  against anyone else's palette. Jenna & Sheinelle declares FOUR OF ITS OWN
+  instead -- see A SECOND BRAND above, where they are recorded -- so this note
+  is about the ARTWORK rather than about the feature, and `ctl-bg` is no
+  longer on one page alone.
   THE MEME CARD AND THE COMMERCIAL BREAK FAMILY ARE UNTOUCHED, and in two
   independent ways: the control names neither style, and `judgeInk()` returns
   early on `isMeme()` or `isCbCard()` whatever their state carries. Their
@@ -2629,7 +2633,10 @@ deliberately.
   so a background colour could not reach them even if the gate were removed.
 - THE PERMANENT RULES this work is built on:
   - A supplied background is drawn as its own file at the card's own size;
-    nothing is recreated from a colour value and nothing is scaled.
+    nothing is recreated from a colour value and nothing is scaled. A
+    background DECLARED as a colour is that flat fill and has no file at all;
+    `bgRec()` is the one place a key becomes a record, so nothing can disagree
+    about which of the two a ground is.
   - Automatic contrast is gated on a background the writer CHOSE, so an
     approved default composition is never re-judged.
   - The backdrop is sampled from what is actually rendered behind the TYPE,
@@ -2656,8 +2663,11 @@ deliberately.
   six default exports byte-identical. Same technique as `emFlags()`
   returning null and `alignLeft()`'s `!isMeme()`: GUARD THE READER, never
   fork the file.
-- A BRAND OWNS FOUR THINGS and no geometry: the faces, the gradient's target
-  palette, the lockup and the meme caption boxes. That is measured rather
+- A BRAND OWNS FIVE THINGS and no geometry: the faces, the gradient's target
+  palette, that palette again as solid card GROUNDS, the lockup and the meme
+  caption boxes. It owned four until the grounds were asked for; the list is
+  what it is rather than a round number, and it is still no geometry at all.
+  That is measured rather
   than asserted -- the supplied `QUOTE TEMPLATES.jpg` is sixteen **1200x1500**
   tiles (four content types across Place and Align) carrying THIS ENGINE'S
   OWN placeholder copy with the face renamed, so the layouts are the ones
@@ -2807,9 +2817,83 @@ deliberately.
   `window.__carousel.setStyle('text')`, because `setState` alone leaves the
   text panel hidden and a check that reads the markup would have passed on
   the broken page.
-  `ctl-bg` STAYS OFF THIS PAGE, deliberately and not by the same oversight:
-  the six backgrounds are TODAY-only by request and this brand declares
-  none.
+  `ctl-bg` STAYED OFF THIS PAGE for a while, deliberately and not by the same
+  oversight -- the six TODAY grounds are that workspace's own artwork and this
+  brand declared no backgrounds at all. It is ON the page now, carrying FOUR
+  grounds of this brand's own; see THE GRADIENT'S PALETTE, AS SOLID GROUNDS
+  below.
+- THE GRADIENT'S PALETTE, AS SOLID GROUNDS. This brand's four approved
+  gradient colours are offered as FLAT CARD BACKGROUNDS as well -- Orange
+  `#ea6f30`, Red `#c33d31`, Rose `#c46693`, Plum `#734a70` -- on the same three
+  styles the TODAY page offers its six on (Headline, Quote and Text; a meme
+  card's panels are its pictures). `backgrounds` in `brand.js` names them with
+  THE SWATCHES' OWN KEYS AND HEXES, which is what makes "the same palette"
+  checkable rather than asserted: a colour added to one list and not the other
+  is a visible mismatch, and `tests/jenna-sheinelle.js` compares the two lists
+  rather than a copy of either.
+  A RECORD IS A FILE OR A COLOUR, and that is the whole of the engine change:
+  `bgRec()` is the ONE place a key becomes a record, `bgOn()` asks it whether a
+  ground exists, and `bgImg()` answers null for a record with no `file`. Every
+  TODAY record carries a file and no hex, so each of those expressions is the
+  literal it replaced -- which is what says all **fourteen** default exports
+  across the four workspaces are byte-identical, measured before and after
+  rather than reasoned about. `bgReady()` and `bgPromise()` needed NOTHING:
+  both already answer "nothing to wait for" when `bgImg()` is null, so a
+  colour is ready by construction and an export never waits on one.
+  NO STYLESHEET CHANGE EITHER, and that is not luck: `.bg-swatch` is
+  `background: var(--bg-swatch, #ffffff) center / cover no-repeat`, which takes
+  a bare colour -- the *None* chip has always put `CARD_BG` in that property.
+  So a colour chip IS its colour, with `background-image: none` and no preview
+  asset; `assets/backgrounds/build-swatches.py` writes previews for FILES and
+  has no business here.
+  THE TYPE AND THE LOCKUP PICK THEMSELVES against one, through the
+  `bgChosen()` gate the six TODAY grounds already use, and THE ANSWER IT GIVES
+  IS THIS BRAND'S OWN RECORDED ONE -- which is the confirmation that no new
+  rule was needed rather than a coincidence. Measured with the engine's own
+  `contrast()` over these flat fills, and with the scrim off the backdrop under
+  the type IS the fill:
+
+  | ground | white | charcoal | type | logo white | logo colour | mark |
+  |---|---|---|---|---|---|---|
+  | Orange | 3.08 | **3.66** | **charcoal** | 3.08 | 1.38 | white |
+  | Red | **5.21** | 2.16 | white | 5.21 | 1.22 | white |
+  | Rose | **3.70** | 3.04 | white | 3.70 | 1.15 | white |
+  | Plum | **7.14** | 1.58 | white | 7.14 | 1.68 | white |
+
+  ORANGE IS THE ONE GROUND THAT TAKES CHARCOAL, which is EXACTLY what this
+  brand's own `memeBoxes` note already says of the same four colours --
+  *"charcoal stays on White and Orange and the three darker fills take white
+  type"*. The shared automatic rule reached a second surface and gave the
+  brand's established answer.
+  AND THE LOCKUP STAYS WHITE ON ALL FOUR, white clearing the 3:1 bar on every
+  one, so `judgeLogo()`'s *"flip only when white cannot be read"* never fires.
+  THE TEXT CARD IS THE CASE THAT MATTERS there: with no background it takes the
+  COLOUR mark by `logoFallback()` -- the one default card the second lockup
+  moved -- and on a chosen ground `judgeLogo()` runs and correctly overrides
+  that, the colour mark reading 1.15-1.68 on these fills.
+  WHICH MARK WAS DRAWN IS READ OFF THE PIXELS, and SATURATION WILL NOT SERVE
+  on this card: over a saturated ground the WHITE mark's own antialiased edge
+  reads 162-189, which is the colour mark's range -- the discriminator
+  `tests/card-logo.js` uses over flat photographs reports the wrong mark here.
+  Measured with each pinned in turn, the white artwork draws **2,895 to 3,459
+  near-white pixels** inside `logoMarkRect()` on every one of these grounds and
+  the colour mark draws **exactly ZERO**, its brightest pixel reaching only
+  131-134. A metric that is right on one backdrop is not right on every
+  backdrop.
+  THE SCRIM TURNS ITSELF OFF and the writer's settings are KEPT, for nothing:
+  `gradientOn()` already ends `&& !bgOn()` and `syncGradientEnabled()` derives
+  the checkbox and both sliders from it. Measured across a colour ->
+  photograph -> colour round trip, Strength and Height come back to the digit.
+  IT COSTS THE TOOLBAR THE SAME WINDOW SIZE IT COST TODAY, measured rather
+  than estimated: the column goes to **667px of content against 638px of room**
+  at 1440x900 -- the identical pair recorded for the TODAY page -- so that size
+  scrolls by 29 where it fitted exactly. 1366x768 and 1280x800 were already
+  scrolling. No control was shrunk to buy the row back, which is this
+  repository's standing rule, and the card is still **504x630**.
+  A NEW CARD DOES NOT INHERIT THE GROUND. `blankDoc()` is a snapshot of the
+  start-up document and `bgKey` starts null, so a new card opens on *None* --
+  exactly as on TODAY. The Commercial Break's `cbColour` is the one named
+  exception to that rule and was asked for in those words; this was not.
 - THE GRADIENT RAMPS TO THE PURE SWATCH AND THEN HOLDS IT, which is a
   different shape from the grey scrim and is measured: the ground is still
   flat at y730, the swatch is reached by y1050 and the last 450px are that
@@ -4956,8 +5040,11 @@ numbers.
 - THE OTHER ANSWERS AND WHERE THEY COME FROM, so the next reader does not have
   to re-derive them: a Coming soon card is a `<span>` with no href
   (`shell.js`); automatic contrast is gated on `bgChosen()`, so a template's
-  own default ground is never judged; the six background colours are TODAY
-  only (`ctl-bg` is on that page alone); `gradientOn()` ends `&& !bgOn()`,
+  own default ground is never judged; the six background FILES are TODAY only
+  while Jenna & Sheinelle declares four solid grounds of its own and the
+  Commercial Break workspace none, so `ctl-bg` is on two of the four pages and
+  the copy must not say "TODAY only" of the FEATURE; `gradientOn()` ends
+  `&& !bgOn()`,
   which is why the scrim switches off over a colour and the settings are kept;
   the three picture names on screen are Background image, Inset image and
   Social comment; EVERY tool exports JPG (the calendar's `image/png` is a

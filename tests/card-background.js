@@ -28,6 +28,11 @@
 //      TYPE AND THE LOCKUP TOGETHER -- the brief's section 4 is the list, and
 //      ordinary editing never clears it.
 //   7. THE PREVIEW IS THE FILE, with the artwork decoded before either.
+//   8. A RECORD IS A FILE OR A COLOUR. The six here are supplied artwork; a
+//      brand may instead declare flat hexes, and Jenna & Sheinelle declares
+//      four -- its own gradient swatches as grounds. Drawn, that is a flat
+//      fill with no scrim and nothing to fetch, and the SAME `bgChosen()`
+//      gate then answers the type and the lockup against it.
 const { chromium } = require('playwright');
 
 const BASE = process.env.BASE || 'http://localhost:8000';
@@ -451,25 +456,66 @@ const CHARCOAL = '#363b43';
   ok(off.memeAuto === null,
      'and a meme card is never judged, whatever its state carries');
 
-  // ---- 11. a brand with no backgrounds of its own gets no control
+  // ---- 11. A BRAND DECLARES ITS OWN, AND A RECORD MAY BE A COLOUR
+  //
+  // This asserted the OPPOSITE until Jenna & Sheinelle was given grounds of
+  // its own: `backgrounds === 0`, no row and no group, on the stated grounds
+  // that the six TODAY files "were not designed against that brand's approved
+  // palette". THAT REASONING IS UNCHANGED and is why the six are still not
+  // offered there; what changed is the DATA -- that brand now declares FOUR of
+  // its own, its approved gradient swatches as flat hexes. A brand that
+  // declares none still gets no control, which the Commercial Break workspace
+  // exercises (`tests/franchises.js`), so the `BRAND.key ? [] : [the six]`
+  // fallback is still covered.
   const jp = await ctx.newPage();
   jp.on('pageerror', (e) => errs.push('JS(J): ' + e.message));
   await jp.goto(JENNA, { waitUntil: 'networkidle' });
   await jp.waitForFunction(() => window.__card, { timeout: 20000 });
-  await jp.waitForTimeout(700);
+  await jp.waitForTimeout(900);
   const jenna = await jp.evaluate(() => ({
-    backgrounds: window.__card.BACKGROUNDS.length,
+    recs: window.__card.BACKGROUNDS,
+    sw: (window.__brand.swatches || []).map((s) => `${s.key}:${s.hex}`),
     row: !!document.getElementById('bgRow'),
-    group: !!document.querySelector('.ctl-bg'),
+    wide: (document.querySelector('.ctl-bg') || { getBoundingClientRect: () => ({ width: 0 }) })
+      .getBoundingClientRect().width,
   }));
-  // These six were not designed against that brand's approved palette, so the
-  // record declares none and the page carries no control at all -- the same
-  // "a control with one answer can only make the card wrong" rule its single
-  // lockup and single font already follow. The engine guards on the element
-  // being absent, which is what lets one file serve both pages.
-  ok(jenna.backgrounds === 0 && !jenna.row && !jenna.group,
-     `a brand declares its own or none -> Jenna & Sheinelle has ${jenna.backgrounds}, ` +
-     `and the page carries no Background colour group`);
+  ok(jenna.recs.length === 4 && jenna.row && jenna.wide > 0,
+     `that brand declares four of its own and the control is on screen -> `
+     + `${jenna.recs.length} grounds, ${Math.round(jenna.wide)}px wide`);
+  // THE SAME PALETTE, checked rather than asserted: the keys and the hexes
+  // are the gradient swatches' own, so a colour added to one list and not the
+  // other is a visible mismatch here.
+  ok(jenna.recs.map((b) => `${b.key}:${b.hex}`).join() === jenna.sw.join()
+     && jenna.recs.every((b) => b.hex && !b.file),
+     `they ARE the gradient palette, as colours rather than artwork -> ${jenna.sw.join(' ')}`);
+
+  // THE CARD DRAWS THE COLOUR, edge to edge, with no scrim on it -- read off
+  // the canvas rather than from the record, and sampled at the corner AND the
+  // centre so a gradient still being drawn over it could not pass.
+  const flat = await jp.evaluate(async () => {
+    const out = [];
+    for (const b of window.__card.BACKGROUNDS) {
+      window.__card.setBg(b.key);
+      await new Promise((s) => setTimeout(s, 90));
+      await new Promise((s) => requestAnimationFrame(() => s()));
+      const c = document.getElementById('canvas').getContext('2d');
+      const at = (x, y) => { const d = c.getImageData(x, y, 1, 1).data; return [d[0], d[1], d[2]]; };
+      const want = [1, 3, 5].map((i) => parseInt(b.hex.slice(i, i + 2), 16));
+      const same = (p) => p.every((v, i) => v === want[i]);
+      out.push({ key: b.key, ok: same(at(3, 3)) && same(at(1196, 1496)) && same(at(600, 700)),
+                 ready: window.__card.bgReady(), corner: at(3, 3).join(',') });
+    }
+    window.__card.setBg(null);
+    await new Promise((s) => setTimeout(s, 120));
+    return out;
+  });
+  ok(flat.every((f) => f.ok),
+     `each is drawn as a flat ground, corner to corner -> `
+     + flat.map((f) => `${f.key} rgb(${f.corner})`).join(', '));
+  // A COLOUR IS READY BY CONSTRUCTION: there is no file, so `bgImg()` is null,
+  // `bgReady()` is true and the export never waits on one.
+  ok(flat.every((f) => f.ready),
+     'a colour needs no fetch, so an export never waits on one');
 
   ok(errs.length === 0, `no js errors${errs.length ? ' -> ' + errs.join(' | ') : ''}`);
 

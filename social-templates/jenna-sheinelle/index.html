@@ -240,11 +240,23 @@
         <span class="control-label" id="logoLabel">Logo</span>
         <div class="logo-row" id="logoRow" role="group" aria-labelledby="logoLabel"></div>
       </div>
+      <!-- The four approved gradient colours again, as FLAT GROUNDS: filled
+           by app.js from the brand's own `backgrounds`, so this page cannot
+           offer one the engine does not know. They are colours rather than
+           artwork -- the TODAY page draws six supplied 1200x1500 JPEGs here --
+           so there is nothing to fetch and the chip is the colour itself.
+           None is the card's own pale ground and has to be there, or a colour
+           would be a one-way door and the photograph could not be got back. -->
+      <div data-styles="headline quote text" class="control-group ctl-bg">
+        <span class="control-label" id="bgLabel">Background colour</span>
+        <div class="bg-row" id="bgRow" role="group" aria-labelledby="bgLabel"></div>
+      </div>
       <!-- The gradient is a switch and two sliders. It had a colour too --
            an eyedropper and an Auto chip that sampled the photograph -- and
            both were removed by request: one approved colour serves every
            template now, and it is the one the reference card already used.
-           See GRAD_BASE in app.js. -->
+           See GRAD_BASE in app.js. A background colour turns the whole group
+           off -- `gradientOn()` ends `&& !bgOn()` -- and keeps its settings. -->
       <div data-styles="headline quote" class="control-group ctl-gradient grad-group">
         <label class="control-label check-label" id="colourLabel">
           <input type="checkbox" id="gradToggle" checked> Gradient
@@ -630,8 +642,8 @@
   <script src="../../assets/proofread-ui.js?v=1"></script>
   <!-- The brand record must load BEFORE the engine, which reads it at
        boot, exactly as the export dialog must sit above these tags. -->
-  <script src="brand.js?v=3"></script>
-  <script src="../social-card/app.js?v=89"></script>
+  <script src="brand.js?v=4"></script>
+  <script src="../social-card/app.js?v=90"></script>
   <script src="../../assets/carousel.js?v=5"></script>
   <script src="../social-card/carousel.js?v=15"></script>
 

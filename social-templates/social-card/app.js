@@ -1270,8 +1270,17 @@
   // `alignLeft()`'s `!isMeme()` already use, and what leaves every recorded
   // card where it was.
   let bgKey = null;
-  function bgOn() { return !!(bgKey && bgImgs[bgKey]); }
-  function bgImg() { return bgOn() ? bgImgs[bgKey] : null; }
+  // A BACKGROUND IS A FILE OR A COLOUR, and `bgRec()` is the ONE place a key
+  // becomes a record, so nothing can disagree about whether one exists. The
+  // six TODAY grounds are supplied artwork drawn 1:1 and carry a `file`; a
+  // brand may instead declare flat `hex` values -- Jenna & Sheinelle's four
+  // approved gradient swatches, which ARE colours and have no artwork to
+  // fetch. Every record this card has ever had carries a file and no hex, so
+  // each expression below is the one it replaced.
+  const BG_BY_KEY = {};
+  function bgRec() { return bgKey ? BG_BY_KEY[bgKey] || null : null; }
+  function bgOn() { return !!bgRec(); }
+  function bgImg() { const b = bgRec(); return b && b.file ? bgImgs[b.key] : null; }
   // Has the WRITER chosen what is behind the type -- a supplied background or
   // a photograph? This is the gate on automatic contrast, and it is the whole
   // reason the recorded hashes hold. Measured on the cards as they ship, the
@@ -1334,10 +1343,12 @@
   // THE NAMES ARE THE SUPPLIED ONES, mixed case included, and this table is
   // the one place that case is written down -- a mechanical rename would
   // bury the change that matters, which is this repository's standing rule.
-  // A BRAND MAY DECLARE ITS OWN or none at all: Jenna & Sheinelle has its own
-  // approved palette and these were not designed against it, so that
-  // workspace shows no background colours rather than six that do not belong
-  // to it.
+  // A BRAND MAY DECLARE ITS OWN or none at all, and these six were not
+  // designed against anyone else's palette. Jenna & Sheinelle declares FOUR of
+  // its own -- its approved gradient swatches as flat grounds, which is what
+  // `hex` is for; the Commercial Break workspace declares none and carries no
+  // control at all, the "a control with no answers can only make the card
+  // wrong" rule its own presets already follow.
   const BACKGROUNDS = BRAND.backgrounds || (BRAND.key ? [] : [
     { key: 'blue', name: 'Blue', file: 'Blue.jpg' },
     { key: 'grey', name: 'Grey', file: 'Grey.jpg' },
@@ -1347,12 +1358,15 @@
     { key: 'green', name: 'Green', file: 'Green.jpg' },
   ]);
   const bgImgs = {};
-  // ALL SIX ARE FETCHED AT BOOT, the same reason the two lockups and the
+  BACKGROUNDS.forEach((b) => { BG_BY_KEY[b.key] = b; });
+  // EVERY FILE IS FETCHED AT BOOT, the same reason the two lockups and the
   // three Commercial Break marks are: a background swapped in on a click must
   // not leave the card blank for a frame, and an export must never encode a
-  // card whose artwork had not arrived. `bgReady()` below is what the
-  // download handler waits on.
-  BACKGROUNDS.forEach((b) => {
+  // card whose artwork had not arrived. `bgReady()` above is what the
+  // download handler waits on, and a COLOUR is ready by construction -- there
+  // is nothing to fetch, so `bgImg()` is null, `bgReady()` is true and
+  // `bgPromise()` resolves at once without either being special-cased.
+  BACKGROUNDS.filter((b) => b.file).forEach((b) => {
     const img = new Image();
     img.onload = () => render();
     img.src = `../../assets/backgrounds/${b.file}`;
@@ -7190,9 +7204,12 @@
       // and forth costs the writer nothing, which is what the brief asks for.
       // The flat ground goes down first, so a frame drawn before the file has
       // arrived is the card's own colour rather than whatever was there.
-      ctx.fillStyle = CARD_BG;
+      // A COLOUR record IS that fill and there is no file behind it, which is
+      // the whole of what a flat brand ground costs here: `hex` where a file
+      // record evaluates `CARD_BG`, the literal this line always had.
+      ctx.fillStyle = bgRec().hex || CARD_BG;
       ctx.fillRect(0, 0, W, H);
-      if (bgReady()) ctx.drawImage(bgImg(), 0, 0, W, H);
+      if (bgReady() && bgImg()) ctx.drawImage(bgImg(), 0, 0, W, H);
     } else if (isText()) {
       ctx.fillStyle = CARD_BG;
       ctx.fillRect(0, 0, W, H);
@@ -8756,7 +8773,10 @@
     if (!bgRow) return;
     bgRow.textContent = '';
     if (!BACKGROUNDS.length) return;
-    const chip = (key, name, title, url) => {
+    // A FLAT GROUND NEEDS NO PREVIEW ASSET, because the preview IS the colour.
+    // `--bg-swatch` already takes a bare colour -- the None chip has always
+    // put `CARD_BG` in it -- so the stylesheet needed no rule for this.
+    const chip = (key, name, title, url, hex) => {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'bg-swatch' + (key === null ? ' is-none' : '');
@@ -8764,7 +8784,7 @@
       b.title = title;
       b.setAttribute('aria-label', title);
       if (url) b.style.setProperty('--bg-swatch', `url("${url}")`);
-      else b.style.setProperty('--bg-swatch', CARD_BG);
+      else b.style.setProperty('--bg-swatch', hex || CARD_BG);
       b.addEventListener('click', () => setBg(key));
       return b;
     };
@@ -8777,7 +8797,7 @@
     bgRow.appendChild(chip(null, 'None', 'No background colour'));
     BACKGROUNDS.forEach((b) => bgRow.appendChild(chip(
       b.key, b.name, `${b.name} background`,
-      `../../assets/backgrounds/swatch/${b.file}`)));
+      b.file ? `../../assets/backgrounds/swatch/${b.file}` : null, b.hex)));
     syncBgRow();
   }
 
@@ -8797,7 +8817,7 @@
   // loses nothing -- which the brief asks for and which falls out of this
   // shape rather than needing a stash to restore from.
   function setBg(key) {
-    if (key !== null && !bgImgs[key]) return;
+    if (key !== null && !BG_BY_KEY[key]) return;
     if ((bgKey || null) === key) return;
     bgKey = key;
     syncBgRow();
@@ -10970,7 +10990,7 @@
     // A record naming a background this workspace does not serve -- a TODAY
     // card opened on a brand that declares none -- comes back with no colour
     // rather than a key nothing can draw.
-    bgKey = bgImgs[st.bgKey] ? st.bgKey : null;
+    bgKey = BG_BY_KEY[st.bgKey] ? st.bgKey : null;
     syncBgRow();
     syncGradientEnabled();
     buildUploadSlot();

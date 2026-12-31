@@ -374,6 +374,125 @@ const near = (a, b, tol) => a.every((v, i) => Math.abs(v - b[i]) <= tol);
   ok(row.chips.every((c) => /Jenna & Sheinelle logo$/.test(c.title)),
      `the chips are named for this brand -> "${row.chips[1].title}"`);
 
+  /* ---- THE GRADIENT'S PALETTE AGAIN, AS FLAT GROUNDS ---- */
+
+  // The TODAY workspace draws six supplied 1200x1500 JPEGs here; this brand
+  // has no such artwork and declares its four approved gradient swatches as
+  // `hex` instead. `tests/card-background.js` §11 proves the MECHANISM -- that
+  // each is drawn as a flat fill with nothing to fetch; what is brand-specific,
+  // and what is checked here, is that the palette is the gradient's own and
+  // that the automatic contrast these grounds trigger gives THIS brand's
+  // recorded answer.
+  await load('headline');
+  const bgRow = await page.evaluate(() => ({
+    chips: [...document.querySelectorAll('.bg-swatch')].map((b) => ({
+      k: b.dataset.bg, bg: getComputedStyle(b).backgroundColor,
+      img: getComputedStyle(b).backgroundImage, title: b.title,
+    })),
+    recs: window.__card.BACKGROUNDS.map((b) => `${b.key}:${b.hex}`),
+    sw: window.__card.swatches.map((s) => `${s.key}:${s.hex}`),
+  }));
+  ok(bgRow.chips.map((c) => c.k).join() === 'none,orange,red,rose,plum',
+     `five chips, None first -> ${bgRow.chips.map((c) => c.k).join(', ')}`);
+  // THE CHIP IS THE COLOUR, with no preview asset behind it: `--bg-swatch`
+  // already took a bare colour, which the None chip has always proved, so the
+  // stylesheet needed no rule for this.
+  ok(bgRow.chips.slice(1).every((c) => c.img === 'none')
+     && bgRow.chips[1].bg === 'rgb(234, 111, 48)'
+     && bgRow.chips[4].bg === 'rgb(115, 74, 112)',
+     `each chip IS its colour, not an image -> ${bgRow.chips[1].bg} / ${bgRow.chips[4].bg}`);
+  ok(bgRow.recs.join() === bgRow.sw.join(),
+     `the grounds are the gradient's own palette -> ${bgRow.sw.join(' ')}`);
+
+  // THE TYPE PICKS ITSELF, AND IT IS READ OFF THE CANVAS. Measured with the
+  // engine's own contrast() over these flat fills: charcoal wins on Orange
+  // (3.66 against white's 3.08) and white on Red, Rose and Plum -- which is
+  // EXACTLY what this brand's `memeBoxes` note already records of the same
+  // four colours, so the shared automatic rule gives the brand's own answer
+  // rather than a new one. The ink is counted as drawn pixels either side of
+  // the ground's own luminance, with the lockup's box excluded: that mark is
+  // white artwork and would vote in every count.
+  const grounds = await page.evaluate(async () => {
+    const out = [];
+    for (const b of window.__card.BACKGROUNDS) {
+      window.__card.setBg(b.key);
+      await new Promise((s) => setTimeout(s, 110));
+      await new Promise((s) => requestAnimationFrame(() => s()));
+      const m = window.__card.logoMarkRect();
+      const d = document.getElementById('canvas').getContext('2d')
+        .getImageData(0, 0, 1200, 1500).data;
+      const g = [1, 3, 5].map((i) => parseInt(b.hex.slice(i, i + 2), 16));
+      const lum = (r, gr, bl) => 0.2126 * r + 0.7152 * gr + 0.0722 * bl;
+      const base = lum(g[0], g[1], g[2]);
+      let light = 0, dark = 0, mark = 0;
+      for (let y = 0; y < 1500; y += 2) for (let x = 0; x < 1200; x += 2) {
+        const i = (y * 1200 + x) * 4;
+        const r = d[i], gr = d[i + 1], bl = d[i + 2];
+        if (Math.abs(r - g[0]) < 24 && Math.abs(gr - g[1]) < 24 && Math.abs(bl - g[2]) < 24) continue;
+        if (x >= m.x0 - 2 && x <= m.x1 + 2 && y >= m.y0 - 2 && y <= m.y1 + 2) {
+          // WHICH MARK WAS DRAWN, by its own ink: the white artwork is pure
+          // white over all 37,659 of its inked pixels and the colour one holds
+          // NO white at all. Saturation will not serve here -- over a
+          // saturated ground the white mark's antialiased edge reads 162-189,
+          // which is the colour mark's own range.
+          if (r >= 240 && gr >= 240 && bl >= 240
+              && Math.max(r, gr, bl) - Math.min(r, gr, bl) < 12) mark++;
+          continue;
+        }
+        if (lum(r, gr, bl) > base) light++; else dark++;
+      }
+      out.push({ key: b.key, drawn: light > dark ? 'light' : 'dark', light, dark,
+                 ink: window.__card.inkResolved(), logo: window.__card.logoResolved(),
+                 markWhite: mark });
+    }
+    window.__card.setBg(null);
+    await new Promise((s) => setTimeout(s, 120));
+    return out;
+  });
+  const inkOf = (k) => grounds.find((g) => g.key === k);
+  ok(inkOf('orange').ink === '#363b43' && inkOf('orange').drawn === 'dark',
+     `Orange is the one ground that takes charcoal -> resolved ${inkOf('orange').ink}, `
+     + `drawn ${inkOf('orange').dark} dark against ${inkOf('orange').light} light`);
+  ok(['red', 'rose', 'plum'].every((k) => inkOf(k).ink === '#ffffff' && inkOf(k).drawn === 'light'),
+     `the three darker grounds take white -> `
+     + ['red', 'rose', 'plum'].map((k) => `${k} ${inkOf(k).drawn}`).join(', '));
+
+  // AND THE LOCKUP STAYS WHITE ON ALL FOUR. White clears the 3:1 bar on every
+  // one (3.08 to 7.14), so `judgeLogo()`'s "flip only when white cannot be
+  // read" never fires -- which is checked on the PIXELS and not on the state.
+  // The separation is wide and was measured both ways with each mark pinned
+  // in turn: reading EVERY pixel of the box, the white artwork draws 2,895 to
+  // 3,459 near-white ones on each of these grounds and the colour mark draws
+  // EXACTLY ZERO, its brightest pixel reaching only 131-134. The scan below
+  // steps 2 in each axis, so it sees a quarter of those -- 740 to 771 against
+  // nothing at all.
+  ok(grounds.every((g) => g.logo === 'white' && g.markWhite > 300),
+     `the mark stays white on all four -> `
+     + grounds.map((g) => `${g.key} ${g.markWhite}`).join(', ') + ' white pixels drawn');
+
+  // THE TEXT CARD IS THE CASE THAT MATTERS, because with no background it
+  // takes the COLOUR mark by `logoFallback()` -- the one default card the
+  // second lockup moved. On a chosen ground `judgeLogo()` runs and correctly
+  // overrides that: measured, the colour mark reads 1.15-1.68 on these four
+  // against white's 3.08-7.14.
+  await load('text');
+  const textBg = await page.evaluate(async () => {
+    const bare = window.__card.logoResolved();
+    const on = [];
+    for (const b of window.__card.BACKGROUNDS) {
+      window.__card.setBg(b.key);
+      await new Promise((s) => setTimeout(s, 110));
+      const l = window.__card.layout();
+      on.push(`${b.key}:${window.__card.logoResolved()}:${l.hidden && l.hidden.lines ? 'clipped' : 'whole'}`);
+    }
+    window.__card.setBg(null);
+    await new Promise((s) => setTimeout(s, 120));
+    return { bare, on };
+  });
+  ok(textBg.bare === 'colour' && textBg.on.every((s) => /:white:whole$/.test(s)),
+     `a text card takes the colour mark bare and white on a ground, losing no copy -> `
+     + `${textBg.bare} -> ${textBg.on.join(' ')}`);
+
   /* ---- THE MEME CAPTION BOXES, AND THE INK THAT ANSWERS THEM ---- */
 
   await load('meme');
