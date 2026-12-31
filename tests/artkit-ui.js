@@ -705,6 +705,7 @@ const PAGES = {
     ['/split-image/index.html', true],
     ['/index.html', false],
     ['/social-templates/index.html', false],
+    ['/help/index.html', false],
   ];
   let leaks = [];
   for (const [path, isWorkspace] of pagesToCheck) {

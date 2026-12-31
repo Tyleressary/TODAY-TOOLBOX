@@ -36,6 +36,7 @@ node tests/card-quote-cb.js
 node tests/card-discussion-cb.js
 node tests/landing.js
 node tests/split-image.js
+node tests/help.js
 ```
 
 Each script prints a `PASS` or `FAIL` line per check, ends with
@@ -341,6 +342,23 @@ BASE=http://localhost:9000 node tests/card-delete.js
   clipped, and a file dropped on each slot filling the panel it belongs to —
   checked by colour, so which panel took which file is read from the pixels
   rather than inferred from the control.
+- **`help.js`** — the Help page. Most of it is the STRUCTURE the copy sits
+  in rather than the copy itself: the shell's header, sidebar, breadcrumb and
+  search still there, the shell's own `Help` heading kept in the document and
+  hidden only visually, the brief's five FAQ categories carrying its
+  twenty-six questions in its own order, and the accordion proved to be a
+  native `<details>` that opens on a click AND on Enter with the shell's one
+  focus ring on it. Then the things a later change could silently falsify:
+  the contact button's `mailto:` address and subject, its label measured
+  against its own fill (it shipped for one build as ink on ink — a black pill
+  with invisible type — because `.help a` outranked a bare `.help-btn`), the
+  ink on all three tints against 4.5:1, the bands filling the content column
+  while no paragraph is stretched across it, and no sideways scroll at six
+  widths. The last two checks read the SOURCE rather than the sentence: the
+  page says duplicate and reorder are TODAY Food only and that the other five
+  tools do not save, so the suite asserts `assets/carousel.js` still defaults
+  both to false and that exactly four pages load `assets/store.js` — the copy
+  needs rewriting when the application moves, not before.
 - **`card-quote.js`** — the Quote card: the reference composition read off the
   rendered canvas, the automatic sizing from a short quote to one too long for
   the card, a long source, no caption, the quotation marks added on commit,

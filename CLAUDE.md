@@ -4733,3 +4733,120 @@ numbers.
   stayed -- the pixel scan, the 1440/1152 boundaries, the 12px divider, the
   four even layouts unmoved, the square offering exactly one layout, and the
   drop-into-panel check, which always drove `hero` rather than the twin.
+
+## The Help page
+
+- `help/index.html` IS A PAGE OF COPY IN THE LIBRARY SHELL, and nothing more:
+  it declares the same three facts every library page does (`data-root`,
+  `data-section="help"`) and puts its whole content in a `[data-ui-content]`
+  wrapper, which `shell.js` MOVES into the main column in place of the card
+  grid. No fork of `shell.js`, `shell.css`, `registry.js` or `search.js` was
+  needed and none was made, so the header, sidebar, breadcrumbs and global
+  search are the shared ones.
+- THE SHELL'S OWN PAGE TITLE IS STILL THERE AND IS HIDDEN VISUALLY, which is
+  the one piece of sleight of hand on the page and is written down so it is
+  not later read as a bug. `shell.js` writes `<h2 class="ui-title">Help</h2>`
+  on every library page; the supplied design puts the welcome band directly
+  under the breadcrumb with `How can we help?` as the largest type, and the
+  breadcrumb already names the page once. So it is clipped to a pixel rather
+  than removed: it stays in the document, in the heading outline and in the
+  accessibility tree, which is what a screen reader and `tests/artkit-ui.js`
+  both read. Removing it would mean forking the shell for one page.
+- THE BANDS FILL THE CONTENT COLUMN AND THE PARAGRAPHS DO NOT, and the brief
+  asks for both -- "use the available page width more effectively" and "do not
+  stretch long paragraphs across the entire screen". They are not in conflict
+  because they are about different boxes: the welcome band, the card row, the
+  FAQ rows and the contact band are full-width objects, and `--help-measure`
+  (68ch) caps the PROSE inside them. Measured at 1672: the bands are **1362**,
+  which is the content column exactly -- and the same 1362 the Social page's
+  three-column grid measures, so a band lines up with the cards on the shelf
+  next door. The widest paragraph is **608**.
+- THE ACCORDION IS A NATIVE `<details>`/`<summary>` WITH NO JAVASCRIPT. The
+  keyboard behaviour, the expanded state a screen reader reads and
+  find-in-page are the BROWSER'S rather than three listeners and an
+  `aria-expanded` to keep in step -- the same reasoning the export `<dialog>`
+  already follows in this repository. `shell.css`'s one `:focus-visible` rule
+  reaches every summary, so "clear keyboard focus states" needed no rule here.
+  `list-style: none`, `display: flex` and the WebKit pseudo-element turn the
+  native triangle off; the chevron is a drawn glyph that takes a quarter turn
+  on `[open]`, so one mark says which way it goes.
+- THE GLYPHS ARE DRAWN INLINE AND ARE NOT FILES. Five of them -- the welcome
+  mark, the three card icons and the chevron -- each in the BACK CONTROL'S own
+  spec: a 24 viewBox, `fill: none`, `currentColor` at width 2, round caps and
+  joins, `aria-hidden`. They are NOT in `assets/artkit/illustrations/`, and
+  that is the mechanism rather than tidiness: `tests/artkit-ui.js` counts the
+  SVGs in that folder against the registry records naming one, so a sixteenth
+  file with no template behind it fails that suite. This was confirmed with
+  the user before it was built.
+  THEY ARE ICONS AND NOT ILLUSTRATIONS, which is why the welcome mark is 44px
+  rather than a 240x200 drawing: the stroke scales with the box, so a large
+  one would carry an 8px stroke and read as exactly the cartoon the brief asks
+  to avoid. THE SIDEBAR ICONS ARE STILL OUT, waiting on the user's own
+  designs; this page adds none and must not be read as reinstating them.
+- `assets/artkit/help.css` DECLARES NO NEW COLOUR. Every value is a `--t-*`
+  tint, a `--ui-*` token or a measure derived from one, so the page cannot
+  drift from the palette the rest of the library is drawn from -- the standing
+  rule that the interface and the graphics are two design systems. Three
+  numbers are its own and they are the brief's section 9 written once rather
+  than per block: `--help-measure` 68ch, `--help-gap` 44px and `--help-rhythm`
+  18px. The breakpoints are the SHELL'S (1152, 820) plus one of its own at
+  560, and nothing is shrunk: the card row drops three to two to one.
+- TWO COLOUR BUGS SHIPPED FOR ONE BUILD AND BOTH WERE SPECIFICITY, recorded
+  because the first is invisible to every assertion that reads state rather
+  than pixels. `.help a` is **(0,1,1)** and a bare `.help-btn` was **(0,1,0)**,
+  so the anchor rule won and the Contact Tyler button drew its label in the
+  ink the pill is FILLED with: measured `rgb(21,24,28)` on `rgb(21,24,28)`, a
+  black blob with no type in it, and the icon with it since it reads
+  `currentColor`. And `.help-who p` (0,2,0) set the dim ink for the whole
+  block, so the NAME and the ADDRESS -- the two things somebody is there to
+  read -- came back dim. The fixes are structural rather than an escalation:
+  the button's selector carries the anchor, and the ROLE took its own class
+  instead of the two exceptions fighting `.help-who p`. No `!important`.
+  `tests/help.js` measures the button's label against its own fill, which is
+  the only kind of check that could have caught it: **1.00:1** with the bug
+  put back, **17.81:1** without.
+- THE PAGE'S OWN HORIZONTAL OVERFLOW IS ZERO AT EVERY WIDTH, 1672 down to 390,
+  and the one thing that had to give was the contact button: its label does
+  not wrap, so it rendered **179px** against a **158px** content column at
+  390. Below 560 it takes the column's width and lets the label wrap.
+  THE SHELL'S OWN OVERFLOW AT THAT WIDTH IS NOT TOUCHED and is recorded here
+  rather than fixed from one page's stylesheet: `shell.css` holds the sidebar
+  at 180px below 820, which leaves 210px of content, and a library CARD
+  overflows by **96px** on the home page and the Social page at 390. That is a
+  pre-existing limit of the shared shell. Help is now the only library page
+  clean at phone width.
+- EVERY INSTRUCTIONAL CLAIM WAS CHECKED AGAINST THE CODE before it was
+  written, which the brief asks for in those words -- *"Do not describe
+  planned functionality as though it is already available"* -- and the two
+  that are most likely to drift into being wrong are stated on the page as
+  LIMITS rather than glossed:
+  **DUPLICATE AND REORDER EXIST IN TODAY FOOD ONLY.** `assets/carousel.js`
+  defaults `features: { duplicate, reorder }` to false and
+  `social-templates/food/carousel.js` is the one caller turning them on.
+  **ONLY THE FOUR CAROUSEL WORKSPACES SAVE ANYTHING.** `assets/store.js` is
+  loaded by exactly four pages; Split image, Trivia, Word, the Tease image
+  branding kit and the Challenge calendar save nothing at all.
+  `tests/help.js` asserts BOTH AGAINST THE SOURCE and not against the
+  sentence, so the suite fails when the APPLICATION moves -- which is when the
+  copy needs rewriting, and not before. That is the maintenance rule for this
+  page: a claim that cannot be pinned to code does not belong on it.
+- THE OTHER ANSWERS AND WHERE THEY COME FROM, so the next reader does not have
+  to re-derive them: a Coming soon card is a `<span>` with no href
+  (`shell.js`); automatic contrast is gated on `bgChosen()`, so a template's
+  own default ground is never judged; the six background colours are TODAY
+  only (`ctl-bg` is on that page alone); `gradientOn()` ends `&& !bgOn()`,
+  which is why the scrim switches off over a colour and the settings are kept;
+  the three picture names on screen are Background image, Inset image and
+  Social comment; EVERY tool exports JPG (the calendar's `image/png` is a
+  logo-tinting cache, not its download); and the export dialog's own words are
+  `subject-yourinitials-YYMMDD` with the date prefilled by `autoTail`.
+  SAFE AREAS ARE ANSWERED HONESTLY AND MUST STAY THAT WAY: there is no
+  on-screen guide or placement control -- `assets/safe-guides.js` was removed
+  by request and only `assets/safe-areas.js` remains -- so the page says the
+  templates are COMPOSED to clear the crops and names the Cooking Club lockup
+  as the worked example. Do not rewrite that answer into a feature.
+- A TEMPLATE OR A FEATURE ADDED LATER ADDS A QUESTION HERE, not a page. The
+  five categories are the brief's; a new answer joins one of them, goes in
+  `tests/help.js`'s `FAQ` table in the same order, and -- if it makes a claim
+  about how the application behaves -- brings a check against the source with
+  it.
