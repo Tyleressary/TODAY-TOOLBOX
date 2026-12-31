@@ -452,14 +452,53 @@
   // suite agreeing, because both were reading the layout and not the
   // pixels. `drawLines()`'s own comment said this floor "cannot reach the
   // composed cards"; it could, the moment the band could pass it.
+  // HAS THE ARTWORK LEFT THE BOX THE TYPE IS COMPOSED AGAINST? One
+  // predicate, read by textBand(), by both bottom-anchored stacks and by
+  // their draw floor, so the four cannot disagree about where the mark is.
+  // False for every brand that does not move its lockup, which is what
+  // makes each of those expressions the literal it replaced.
+  function logoMoved() { return logoDrawTop() < logoRect().y0; }
+
   function textBand() {
     const r = logoRect();
     const drawn = logoDrawTop();
-    if (!isText() || drawn >= r.y0) {
+    if (!isText() || !logoMoved()) {
       return { top: TEXT_TOP, floor: r.y0 - TEXT_LOGO_CLEAR, drawFloor: r.y0 };
     }
     return { top: drawn + r.h + TEXT_LOGO_CLEAR, floor: H - SAFE_TOP, drawFloor: H };
   }
+
+  // THE BASELINE A BOTTOM-ANCHORED STACK WALKS UP FROM, and the fix for an
+  // empty reserved box. The headline and quote layouts both anchored on
+  // `logoRect().y0 - gap`, which is right while the mark sits in that box --
+  // and on a brand that puts the artwork at the OPPOSITE END from the type
+  // a Bottom-placed card leaves the box empty, so the copy stopped short of
+  // the card's own margin with nothing at all beneath it. Measured on the
+  // Jenna & Sheinelle cards before this: the headline's dek inked to 1282
+  // and the quote's caption to 1313 of 1500, leaving 218px and 187px of
+  // nothing. The hole is deeper on that brand than it would be on any other
+  // because its mark is 93px tall against this card's 34.
+  // THE FLOOR IS `textBand()`'s OWN, so all four styles on such a brand
+  // agree on one line rather than each keeping a gap to a mark that is not
+  // there. The gap constants are untouched and still mean what they say.
+  // THE DESCENT IS 'Hg's AND NOT THE LAST LINE'S OWN INK, for two reasons:
+  // it is what drawLines() measures its floor against, so a line placed
+  // here can never be refused there; and it does not depend on which glyphs
+  // the writer has typed, so the whole stack does not shift when a
+  // descender appears on the last line.
+  function footBaseline(gap, st, size) {
+    const r = logoRect();
+    if (!logoMoved()) return r.y0 - gap;
+    return H - SAFE_TOP - metrics(st, size).descent;
+  }
+
+  // The line drawLines() will not paint past, for those same two stacks.
+  // With the mark in its box it is the mark's own top -- the expression
+  // drawLines() already defaults to -- and with the mark at the head there
+  // is no lockup below the copy to protect, so it is the canvas. Passing
+  // the wrong one here is how the text card lost its last line: the stack
+  // moves and the floor does not, and every layout assertion still passes.
+  function footDrawFloor() { return logoMoved() ? H : logoRect().y0; }
   // THE FLOOR OF THAT BAND, under the name its three readers already use:
   // the fitting sweep, the clip in the renderer and the warning all have to
   // mean the same line, or the card would warn about copy it still drew, or
@@ -4454,19 +4493,24 @@
 
     const { h: logoH, y0: logoTop } = logoRect();
 
-    // Walk upward from the logo.
+    // Walk upward from the logo -- or, where the artwork has moved to the
+    // head and that reserved box is empty, up from the card's own floor.
+    // The descent passed is the LOWEST VISIBLE block's, because that is the
+    // ink that has to land on it: the dek when it is live, the headline
+    // when it is not. Both branches read the same anchor, as they always
+    // did, so the two cannot drift.
     let dekBaselines = [];
     let cursor;
     if (dekLines.length || (shown.dek && !dekText.trim())) {
       const n = dekLines.length
         || placeholderLines(EDIT.dek, DEK, DEK.size).length;
-      const lastDekBaseline = logoTop - GAP_DEK_LOGO;
+      const lastDekBaseline = footBaseline(GAP_DEK_LOGO, DEK, DEK.size);
       for (let i = n - 1; i >= 0; i--) {
         dekBaselines[i] = lastDekBaseline - (n - 1 - i) * DEK.size * DEK.leading;
       }
       cursor = dekBaselines[0] - hs.gapDek;
     } else {
-      cursor = logoTop - GAP_DEK_LOGO;
+      cursor = footBaseline(GAP_DEK_LOGO, hs, size);
     }
 
     // An empty headline still reserves its placeholder, so there is always
@@ -4555,6 +4599,9 @@
 
     return { size, blocks, headLines, dekLines, eyeLines, headBaselines, dekBaselines, eyeBaselines,
              logoTop, logoH,
+             // The stack can now run PAST the reserved box, so the draw's own
+             // floor has to move with it or the dek is silently dropped.
+             textFloor: footDrawFloor(),
              top: rawTop + shiftY,
              // Pre-shift, so the fit test is about the group's HEIGHT rather
              // than where it was moved to.
@@ -4973,9 +5020,17 @@
 
     const { h: logoH, y0: logoTop } = logoRect();
 
-    // Walk upward from the lockup. `cursor` is where the next block's LAST
-    // baseline goes.
-    let cursor = logoTop - GAP_QUOTE_LOGO;
+    // Walk upward from the lockup -- or, where the artwork has moved to the
+    // head and that reserved box is empty, up from the card's own floor.
+    // `cursor` is where the next block's LAST baseline goes, and the first
+    // VISIBLE block is the one that consumes it, so the descent handed over
+    // is that block's. The test is `stack()`'s own, written once here so the
+    // two cannot answer "is this block live" differently.
+    const shows = (lines, show) => lines.length || show;
+    const lowest = shows(captionLines, shown.caption) ? { st: CAPTION, size: CAPTION.size }
+      : shows(sourceLines, shown.source) ? { st: SOURCE, size: SOURCE.size }
+      : { st: QUOTE, size };
+    let cursor = footBaseline(GAP_QUOTE_LOGO, lowest.st, lowest.size);
 
     const stack = (lines, show, st, el, gapAbove) => {
       const baselines = [];
@@ -5041,7 +5096,11 @@
 
     return { size, blocks, quoteLines, sourceLines, captionLines,
              quoteBaselines, sourceBaselines, captionBaselines,
-             logoTop, logoH, top: rawTop + shiftY,
+             logoTop, logoH,
+             // The stack can now run PAST the reserved box, so the draw's own
+             // floor has to move with it or the caption is silently dropped.
+             textFloor: footDrawFloor(),
+             top: rawTop + shiftY,
              // Pre-shift, so the fit test is about the stack's HEIGHT rather
              // than where Place has moved it to.
              rawTop, bottomInk: bottomInk + shiftY,

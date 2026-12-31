@@ -348,6 +348,124 @@ const near = (a, b, tol) => a.every((v, i) => Math.abs(v - b[i]) <= tol);
   ok(hasPlace.there && hasPlace.buttons.join() === 'Top,Center,Bottom',
      `this page carries the same Place control as TODAY -> ${hasPlace.buttons.join(' / ')}`);
 
+  /* ---- AND THE HEADLINE AND QUOTE CARDS CLOSE THE SAME EMPTY BOX ---- */
+
+  // The text card got its band when the mark learned to move; these two did
+  // not, and went on walking up from `logoRect().y0` -- the reserved box at
+  // the FOOT, which on a Bottom-placed card of this brand is EMPTY. Measured
+  // before the fix: the headline's dek inked to 1282 and the quote's caption
+  // to 1313 of 1500, leaving 218px and 187px of nothing underneath. The hole
+  // is deeper here than it would be on any other brand because this mark is
+  // 93px tall where TODAY's is 34.
+  //
+  // READ OFF THE CANVAS, for the reason the text card's own scan records: a
+  // layout that says nothing is hidden is not a card that drew everything.
+  // `drawLines()` keeps a floor at `logoRect().y0` to protect the artwork,
+  // so moving the stack past it without moving the floor drops the last
+  // block entirely while every layout assertion still passes -- which is
+  // exactly how the text card shipped broken once.
+  //
+  // THE DETECTOR IS NEAR-WHITE AND NOT DARK. The text card's scan looks for
+  // dark pixels because its copy is charcoal; these two set WHITE type over
+  // the scrim, so the same scan would find nothing at all and pass vacuously.
+  // The lockup is excluded by `logoMarkRect()`, the one place the drawn box
+  // is computed and what the draw itself reads.
+  const FLOOR = 1400;            // H - SAFE_TOP, textBand()'s own floor
+  for (const style of ['headline', 'quote']) {
+    const seen = await page.evaluate(async (s) => {
+      const api = window.__card;
+      window.__carousel.setStyle(s);
+      await new Promise((r) => setTimeout(r, 700));
+      const cv = document.getElementById('canvas');
+      const c2 = cv.getContext('2d');
+      const out = {};
+      for (const v of ['original', 'top', 'center']) {
+        api.setAlign(null, v);
+        await new Promise((r) => setTimeout(r, 450));
+        const l = api.layout();
+        const d = c2.getImageData(0, 0, cv.width, cv.height).data;
+        const m = api.logoMarkRect();
+        const inMark = (x, y) => x >= m.x0 - 3 && x <= m.x1 + 3
+                              && y >= m.y0 - 3 && y <= m.y1 + 3;
+        const white = (i) => d[i] > 243 && d[i + 1] > 243 && d[i + 2] > 243;
+        let low = -1, high = -1;
+        for (let y = cv.height - 1; y >= 0 && low < 0; y--) {
+          for (let x = 0; x < cv.width; x += 2) {
+            if (!inMark(x, y) && white((y * cv.width + x) * 4)) { low = y; break; }
+          }
+        }
+        for (let y = 0; y < cv.height && high < 0; y++) {
+          for (let x = 0; x < cv.width; x += 2) {
+            if (!inMark(x, y) && white((y * cv.width + x) * 4)) { high = y; break; }
+          }
+        }
+        out[v] = { low, high, says: Math.round(l.bottomInk), size: l.size,
+                   markY0: Math.round(m.y0), alignV: api.align.v };
+      }
+      api.setAlign(null, 'original');
+      await new Promise((r) => setTimeout(r, 300));
+      return out;
+    }, style);
+
+    // THE PIXELS AND THE LAYOUT AGREE, at every placement. This is the half
+    // that bites: revert the draw floor and the Bottom row reports its ink
+    // ~120px above what the layout claims, because the last block was never
+    // painted.
+    for (const [v, r] of Object.entries(seen)) {
+      ok(Math.abs(r.low - r.says) <= 6,
+         `${style} ${v}: the drawn copy ends where the layout says -> `
+         + `lowest ink ${r.low} against ${r.says}`);
+    }
+    // AND BOTTOM USES THE ROOM. One floor for all four styles on this brand,
+    // so a writer moving between them sees one composition.
+    ok(Math.abs(seen.original.says - FLOOR) <= 1,
+       `${style}: a Bottom-placed card composes against the card's own floor `
+       + `-> ink bottom ${seen.original.says} against ${FLOOR}`);
+    ok(seen.original.markY0 < 200 && seen.top.markY0 > 1200 && seen.center.markY0 > 1200,
+       `${style}: and it is only Bottom that moves the mark -> `
+       + `${seen.original.markY0} / ${seen.top.markY0} / ${seen.center.markY0}`);
+    // TOP AND CENTRE ARE UNTOUCHED TO THE PIXEL, which is what says the
+    // change is scoped to the mark having actually left its box rather than
+    // to the brand or to the style. These are the before-figures, measured.
+    const WAS = { headline: { top: [101, 536], center: [474, 909] },
+                  quote:    { top: [101, 439], center: [538, 876] } }[style];
+    for (const v of ['top', 'center']) {
+      ok(seen[v].high === WAS[v][0] && seen[v].low === WAS[v][1],
+         `${style} ${v}: unmoved, to the pixel -> ink ${seen[v].high}..${seen[v].low} `
+         + `against ${WAS[v][0]}..${WAS[v][1]}`);
+    }
+    ok(seen.original.size === seen.top.size && seen.top.size === seen.center.size,
+       `${style}: and the sweep picks the same size at every placement -> ${seen.original.size}`);
+  }
+  await page.evaluate(() => window.__carousel.setStyle('headline'));
+
+  // THE TODAY CARDS CANNOT SEE ANY OF IT, measured the same way rather than
+  // reasoned about: that brand never moves its mark, so `logoMoved()` is
+  // false and every expression is the literal it replaced.
+  const todayPg = await ctx.newPage();
+  await todayPg.goto(TODAY, { waitUntil: 'networkidle' });
+  await todayPg.waitForFunction(() => window.__card && window.__card.exportURL, { timeout: 25000 });
+  await todayPg.waitForTimeout(1200);
+  const todayInk = await todayPg.evaluate(async () => {
+    const api = window.__card;
+    const out = {};
+    for (const s of ['headline', 'quote']) {
+      window.__carousel.setStyle(s);
+      await new Promise((r) => setTimeout(r, 650));
+      api.setAlign(null, 'original');
+      await new Promise((r) => setTimeout(r, 400));
+      const l = api.layout();
+      out[s] = { bot: Math.round(l.bottomInk), mark: Math.round(api.logoMarkRect().y0) };
+    }
+    return out;
+  });
+  await todayPg.close();
+  ok(todayInk.headline.bot === 1342 && todayInk.quote.bot === 1374,
+     'the TODAY cards are untouched: their mark never leaves its box -> '
+     + `headline ${todayInk.headline.bot}, quote ${todayInk.quote.bot}`);
+  ok(todayInk.headline.mark === 1417 && todayInk.quote.mark === 1417,
+     `and their lockup stays at the foot -> ${todayInk.headline.mark}`);
+
   /* ---- TWO LOCKUPS, SO THE CHOICE IS SHOWN; ONE FAMILY, SO NO FONT ---- */
 
   // This read `hidden.logo === true` until the full-colour mark was

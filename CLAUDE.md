@@ -2971,6 +2971,64 @@ deliberately.
   `21c83cdf15bd72c1`, `b4b34e90474f781e` and `275844263992ebdb` are all
   byte-identical, and the TODAY text card still reports `rawTop` 100 with
   its mark on 1417 and its shifts 0 / 94 / 188 at the three placements.
+- AND THE HEADLINE AND QUOTE CARDS NEEDED THE SAME BAND, which they did not
+  get when the text card did -- so for as long as this brand has existed, a
+  Bottom-placed card of either style left a large empty strip under its copy.
+  Both walked their stack upward from `logoRect().y0 - gap`, which is right
+  while the mark sits in that reserved box; with `logoOpposite` the artwork
+  goes to the HEAD and the box is EMPTY. Measured before the fix: the
+  headline's dek inked to **1282** and the quote's caption to **1313** of
+  1500, leaving **218px and 187px of nothing** beneath them. The hole is
+  deeper on this brand than it could be on any other because its mark is
+  **93px** tall where the TODAY lockup is 34.
+  `logoMoved()` IS THE ONE PREDICATE -- `logoDrawTop() < logoRect().y0` --
+  read by `textBand()`, by both stacks' anchor and by their draw floor, so
+  the four cannot disagree about where the mark is. It is FALSE for every
+  brand that does not move its lockup, which is what makes each of those
+  expressions the literal it replaced; and `logoDrawTop()` already returns
+  the foot for Top and Centre, so **only Place = Bottom on this one brand
+  moves, by construction rather than by a check**.
+  THE FLOOR IS `textBand()`'s OWN, `H - SAFE_TOP` = 1400, so all four styles
+  on the brand agree on one line rather than each keeping a gap to a mark
+  that is not there. `GAP_DEK_LOGO`, `GAP_QUOTE_LOGO`, `LOGO_BOTTOM_MARGIN`
+  and `logoRect()` are untouched and still mean what they say.
+  THE DESCENT `footBaseline()` SUBTRACTS IS 'Hg's AND NOT THE LAST LINE'S
+  OWN INK, for two reasons: it is what `drawLines()` measures its floor
+  against, so a line placed here can never be refused there; and it does not
+  depend on which glyphs the writer typed, so the whole stack does not shift
+  when a descender appears on the last line. On the quote card the style
+  handed over is the LOWEST VISIBLE block's, chosen with `stack()`'s own
+  `!lines.length && !show` test written once, so the two cannot drift.
+  **AND THE SECOND FLOOR HAD TO MOVE WITH THE STACK, which is this file's own
+  recorded trap walked straight back into.** `drawLines()` keeps a floor at
+  `logoRect().y0` to protect the artwork, and the new dek baseline is 1389
+  against it -- so without `footDrawFloor()` the dek and the caption are
+  simply never painted. Confirmed by writing the old floor back: the layout
+  still reports `bottomInk` 1400 while the canvas inks only to **1343**, and
+  every layout assertion passes. Only the pixel scan sees it.
+  WHAT IT COST, measured rather than assumed. The sweeps' gate is
+  `rawTop >= placeLimit()`, and moving the stack down raises `rawTop`, so a
+  larger size could in principle be chosen -- over four headlines and three
+  quotes spanning one line to five, **not one size or line count moved**, because
+  the ladder is bounded by line count and its floor and never by the centre.
+  Contrast IMPROVES, the type sitting deeper in the scrim: the eyebrow 3.41
+  to **3.67** and the quote 3.61 to **3.70**, with the note still quiet. An
+  inset picture is re-placed by the existing `rescueImage()` with no overlap
+  at any of the three placements.
+  TWO OF THE FOURTEEN DEFAULT EXPORTS MOVED and they are the two being
+  fixed: `jenna-sheinelle headline` is `4f2d7dccd89d33bb` / `71691ed02be7c5eb`
+  and `jenna-sheinelle quote` is `0f9b3dde568222c4` / `8adca14bf45272fb`,
+  where they were `521c130f60e35b4b` / `f5a57b4b0ab0bbd2` and
+  `5827c44b3a188eda` / `f208fc463d4b2f7f`. The other twelve, Jenna's own text
+  and meme cards included, are byte-identical.
+  `tests/jenna-sheinelle.js` READS THE CANVAS, as the text card's scan
+  already does and for its reason, with ONE correction that matters: that
+  scan looks for DARK pixels because the body copy is charcoal, and these
+  two set WHITE type, so the same detector would find nothing and pass
+  vacuously. It is near-white here, with the lockup excluded by
+  `logoMarkRect()`. Top and Centre are pinned to the pixel at their
+  before-figures, which is what says the change is scoped to the mark having
+  actually left its box.
 - THE PLACE CONTROL WAS ON ONE PAGE'S MARKUP AND NOT THE OTHER'S, which is
   the SECOND time that has happened and is worth a line of its own. The
   engine supported it in full -- `wireSegmented` binds `#textPlaceY` by id
