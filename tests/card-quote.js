@@ -91,7 +91,10 @@ const ABSURD = 'The quick brown fox jumps over the lazy dog. '.repeat(14);
              styles: [0, 1].map((i) => window.__carousel.styleOf(i)),
              card1Head: window.__carousel.stateOf(0).text.headline,
              live: window.__card.cardStyle(),
-             title: document.getElementById('toolsTitle').textContent };
+             title: document.getElementById('toolsTitle').textContent,
+             panel: (document.querySelector(
+        '.tool-panel[data-style]:not([hidden]):not([data-style="shared"])') || {})
+               .dataset?.style || null };
   });
   ok(made.provisional.count === made.before.count && made.provisional.temp,
      'choosing Quote starts a provisional card rather than adding one');
@@ -99,8 +102,13 @@ const ABSURD = 'The quick brown fox jumps over the lazy dog. '.repeat(14);
      `and keeping it adds a quote card beside the headline one -> ${JSON.stringify(made.styles)}`);
   ok(made.card1Head.replace(/\s+/g, ' ').trim() === made.before.text.replace(/\s+/g, ' ').trim(),
      'card 1 keeps its own headline, untouched');
-  ok(made.live === 'quote' && made.title === 'Quote controls',
-     `the toolbar switches with it -> "${made.title}"`);
+  // WHICH PANEL IS SHOWING, read off the panel rather than off the heading:
+  // the three inspector pages head the column `Customize` and say which card
+  // they are on with the panel they draw, so a check on the words was
+  // asserting a label where it meant a state -- the fault this repository
+  // already records for `logoKey`.
+  ok(made.live === 'quote' && made.panel === 'quote',
+     `the toolbar switches with it -> "${made.panel}" panel, headed "${made.title}"`);
 
   // ---- the reference composition, off the rendered pixels
   const ref = await page.evaluate(async (t) => {
@@ -298,9 +306,14 @@ const ABSURD = 'The quick brown fox jumps over the lazy dog. '.repeat(14);
 
   // ---- the toolbar is the quote's, not everything
   const tools = await page.evaluate(() => {
+    // OFFERED, not DRAWN. The panel is three tabs now, so only one tab's
+    // controls have a box at any moment and `offsetParent` answers "is this
+    // the tab I am on" rather than "does this card have this control".
+    // `closest('[hidden]')` is carousel.js's own answer, which the tab
+    // filter deliberately never touches -- it is pure CSS on `data-tab`.
     const vis = (id) => {
       const el = document.getElementById(id);
-      return !!(el && el.offsetParent !== null);
+      return !!(el && !el.closest('[hidden]'));
     };
     return {
       gone: ['fontSelect', 'eyebrowToggle', 'dekToggle', 'eyebrowRow', 'bubbleRow'].filter(vis),
@@ -385,7 +398,10 @@ const ABSURD = 'The quick brown fox jumps over the lazy dog. '.repeat(14);
       const l = window.__card.layout();
       return {
         style: window.__card.cardStyle(),
-        panel: document.getElementById('toolsTitle').textContent,
+        // The PANEL, not the heading -- see the note above.
+        panel: (document.querySelector(
+        '.tool-panel[data-style]:not([hidden]):not([data-style="shared"])') || {})
+          .dataset?.style || null,
         quote: document.getElementById('edQuote').textContent.replace(/\s+/g, ' ').trim(),
         head: document.getElementById('edHeadline').textContent.replace(/\s+/g, ' ').trim(),
         source: document.getElementById('edSource').textContent.trim(),
@@ -404,7 +420,7 @@ const ABSURD = 'The quick brown fox jumps over the lazy dog. '.repeat(14);
   ok(mixed.count === 4, `four cards in one carousel -> ${mixed.count}`);
   ok(mixed.cards.map((c) => c.style).join(',') === 'headline,quote,headline,quote',
      `each keeps its style -> ${mixed.cards.map((c) => c.style).join(', ')}`);
-  ok(mixed.cards.every((c) => c.panel === (c.style === 'quote' ? 'Quote controls' : 'Headline controls')),
+  ok(mixed.cards.every((c) => c.panel === c.style),
      'and the toolbar follows the card that is selected');
   ok(mixed.cards[1].quote === '“Card two is a quote.”'
      && mixed.cards[3].quote === '“Card four is also a quote.”'

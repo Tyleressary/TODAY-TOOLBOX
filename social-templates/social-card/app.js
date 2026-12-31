@@ -8672,30 +8672,51 @@
     const slot = document.createElement('div');
     slot.className = 'upload-slot' + (photo && photo.img ? ' has-image' : '');
 
-    const label = document.createElement('label');
+    const label = document.createElement('span');
     // The two names the toolbar uses throughout: this one FILLS the card and
     // sits behind everything; the other is a picture placed WITHIN it.
     label.textContent = 'Background image';
-    label.htmlFor = 'file-0';
+    label.className = 'control-label';
+
+    // A CLEAN BUTTON RATHER THAN A NATIVE FILE INPUT, which is what the
+    // inset image, the social comment and both Commercial Break pictures
+    // already use: a `<label>` carrying the button's look over an input
+    // that is hidden but still in the DOM, so it is native, reachable from
+    // the keyboard, and `setInputFiles` still finds it. The input keeps the
+    // id `file-0` -- this repository's standing rule, and what means
+    // nothing that binds to it had to change.
+    const pick = document.createElement('label');
+    pick.className = 'btn-upload';
+    pick.htmlFor = 'file-0';
+    pick.appendChild(uploadIcon());
+    pick.appendChild(document.createTextNode(
+      photo && photo.img ? 'Replace image' : 'Add background image'));
 
     const fileInput = document.createElement('input');
     fileInput.type = 'file';
     fileInput.accept = 'image/*';
-    fileInput.className = 'file-input';
+    fileInput.className = 'file-input sr-field';
     fileInput.id = 'file-0';
     fileInput.addEventListener('change', (e) => {
       const f = e.target.files && e.target.files[0];
       if (f) loadFile(f);
     });
 
+    // A ZOOM WITH NOTHING TO ZOOM IS NOT BUILT AT ALL, where it used to be
+    // built disabled. That is the pattern three of the four pictures here
+    // already follow -- `imageOpts`, `socialOpts` and `cbPhotoOpts` are all
+    // `hidden = !has` -- and it is the "a control with no answers can only
+    // make the card wrong" rule the meme card's Align already follows.
+    const hasPhoto = !!(photo && photo.img);
     const zoomRow = document.createElement('div');
     zoomRow.className = 'zoom-row';
     const zoomLabel = document.createElement('span');
+    zoomLabel.className = 'slider-label';
     zoomLabel.textContent = 'Zoom';
     const zoom = document.createElement('input');
     zoom.type = 'range'; zoom.min = '1'; zoom.max = String(MAX_ZOOM); zoom.step = '0.01';
-    zoom.value = String(photo && photo.img ? photo.scaleMultiplier : 1);
-    zoom.disabled = !(photo && photo.img);
+    zoom.id = 'bgZoom';
+    zoom.value = String(hasPhoto ? photo.scaleMultiplier : 1);
     zoom.addEventListener('input', (e) => {
       // A zoom brings a different part of the photograph under the type.
       if (photo) {
@@ -8716,8 +8737,30 @@
     });
 
     zoomRow.appendChild(zoomLabel); zoomRow.appendChild(zoom);
-    slot.appendChild(label); slot.appendChild(fileInput); slot.appendChild(zoomRow);
+    slot.appendChild(label); slot.appendChild(pick); slot.appendChild(fileInput);
+    if (hasPhoto) slot.appendChild(zoomRow);
     uploadRow.appendChild(slot);
+  }
+
+  // One drawn glyph for the upload buttons, in the spec every other mark in
+  // this interface is drawn to -- a 24 viewBox, `fill: none`, currentColor
+  // at width 2, round caps, aria-hidden. Drawn rather than a file for the
+  // reason the list's bullet and the Food card's star are: a glyph renders
+  // differently wherever the tool is opened, and the illustration folder's
+  // file count is asserted against the registry.
+  function uploadIcon() {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '2');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('stroke-linejoin', 'round');
+    svg.setAttribute('aria-hidden', 'true');
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', 'M12 16V4m0 0L7 9m5-5 5 5M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2');
+    svg.appendChild(path);
+    return svg;
   }
 
   // Decoding is shared; what happens afterwards is not. The background's
@@ -8937,6 +8980,12 @@
   // current rendered text color". There is no third swatch and no Auto chip,
   // by request.
   function syncInkRows() {
+    // AN EYEBROW COLOUR WITH NO EYEBROW IS NOT SHOWN. It sits in the
+    // HEADLINE panel, which `syncStyleBar()` does not walk -- a style change
+    // hides that whole panel instead -- so this one may write `hidden`
+    // directly where the gradient's two sliders need `data-off`.
+    const eyeGroup = document.querySelector('.ctl-eyebrow');
+    if (eyeGroup) eyeGroup.hidden = !shown.eyebrow;
     const on = inkResolved();
     [...inkRow.children].forEach((b) => {
       const is = b.dataset.ink === on;
@@ -9484,6 +9533,13 @@
     const zoom = document.getElementById('bubbleZoom');
     if (!zoom) return;
     const b = selected >= 0 ? bubbles[selected] : null;
+    // THE ZOOM IS NOT SHOWN UNTIL THERE IS A BUBBLE TO ZOOM, where it used
+    // to sit disabled. Its wrapper rather than the slider, so the word
+    // `Zoom` goes with it. It still follows the SELECTION once there is
+    // one -- one slider for two bubbles -- which is why this is a hide and
+    // not a removal: `disabled` still says "pick a bubble first".
+    const wrap = zoom.closest('.bubble-zoom');
+    if (wrap) wrap.hidden = !bubbles.some(Boolean);
     zoom.disabled = !b;
     zoom.value = String(b ? b.scaleMultiplier : 1);
     zoom.title = b ? `Zoom bubble ${selected + 1}` : 'Select a bubble to zoom its photo';
@@ -9641,8 +9697,33 @@
       : centred ? 'Centred text is shown on the bare image' : '';
     strengthRange.disabled = !on;
     heightRange.disabled = !on;
+    // AND THE TWO SLIDERS GO AWAY while the scrim is off, rather than
+    // sitting there greyed: a setting that cannot apply is clutter.
+    //
+    // `data-off` and NOT `hidden` directly, and that is the one trap in
+    // this: both groups carry `data-styles="headline quote"`, so
+    // `syncStyleBar()` writes `hidden = false` over them on the next sync
+    // and the sliders would come back -- which is exactly the regression
+    // this repository already records for `data-brand-off`, where the Jenna
+    // font control reappeared because the engine's one-shot hide was
+    // overwritten. The rail ORs this attribute into its own computation, so
+    // ONE reader still decides whether a group is on screen.
+    offGroup('.ctl-strength', !on);
+    offGroup('.ctl-height', !on);
     stage.classList.toggle('no-gradient', !on);
     document.querySelector('.grad-group').classList.toggle('is-off', !on);
+  }
+
+  // A group the ENGINE has turned off for a reason of its own -- a setting
+  // that cannot apply on this card -- beside the two reasons the rail
+  // already knows about (the style, and the brand).
+  function offGroup(sel, off) {
+    const g = document.querySelector(sel);
+    if (!g) return;
+    if (off) g.dataset.off = '1'; else delete g.dataset.off;
+    if (off) g.hidden = true;
+    else if (g.dataset.styles) g.hidden = !g.dataset.styles.split(' ').includes(cardStyle);
+    else g.hidden = false;
   }
 
   // Strength and Height both change how dark the backdrop is under the type,

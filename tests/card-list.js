@@ -80,6 +80,13 @@ const ITEMS = [
   await page.evaluate(() => window.__carousel.setStyle('text'));
   await page.waitForTimeout(700);
 
+  // BOTH GROUPS ARE ON THE INSPECTOR'S TEXT TAB, so it is opened before the
+  // geometry is read: the panel draws one tab at a time now, and "a row of
+  // its own under Show" is still true -- within that tab, which is where
+  // both controls live.
+  await page.evaluate(() => (window.__inspector
+    ? window.__inspector.reveal('.ctl-list') : null));
+  await page.waitForTimeout(200);
   const onText = await page.evaluate(() => {
     const g = document.querySelector('.ctl-list');
     const r = g.getBoundingClientRect();

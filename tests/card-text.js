@@ -382,16 +382,22 @@ const near = (a, b, tol = 2) => Math.abs(a - b) <= tol;
 
   // ---- the toolbar is the text card's
   const tools = await page.evaluate(() => {
-    const vis = (id) => { const e = document.getElementById(id); return !!(e && e.offsetParent !== null); };
+    // OFFERED, not DRAWN -- see tests/card-quote.js, where the same change
+    // is explained: a tab shows one group of controls at a time, so
+    // `offsetParent` no longer answers what this check is asking.
+    const vis = (id) => { const e = document.getElementById(id); return !!(e && !e.closest('[hidden]')); };
     return {
       title: document.getElementById('toolsTitle').textContent,
+      panel: (document.querySelector(
+        '.tool-panel[data-style]:not([hidden]):not([data-style="shared"])') || {})
+        .dataset?.style || null,
       gone: ['uploadRow', 'gradToggle', 'gradStrength', 'gradHeight', 'inkRow', 'alignY',
              'eyebrowToggle', 'eyebrowRow', 'bubbleRow', 'quoteToggle'].filter(vis),
       here: ['logoRow', 'alignX', 'boldBtn', 'italicBtn', 'fontSelect',
              'textHeadToggle', 'bodyToggle'].filter((id) => !vis(id)),
     };
   });
-  ok(tools.title === 'Text controls' && !tools.gone.length,
+  ok(tools.panel === 'text' && !tools.gone.length,
      `no image, scrim, place, eyebrow, dek, bubble or quote control on a text card `
      + `(${tools.gone.join(', ') || 'none'})`);
   ok(!tools.here.length,
@@ -442,7 +448,9 @@ const near = (a, b, tol = 2) => Math.abs(a - b) <= tol;
       window.__carousel.select(i);
       await wait(420);
       return { style: window.__card.cardStyle(),
-               panel: document.getElementById('toolsTitle').textContent,
+               panel: (document.querySelector(
+        '.tool-panel[data-style]:not([hidden]):not([data-style="shared"])') || {})
+                 .dataset?.style || null,
                head: document.getElementById('edTextHead').textContent,
                body: document.getElementById('edBody').textContent.slice(0, 20),
                bg: (() => { const d = document.getElementById('canvas').getContext('2d')
@@ -456,8 +464,7 @@ const near = (a, b, tol = 2) => Math.abs(a - b) <= tol;
   ok(mixed.cards[0].head === 'The text card'
      && mixed.cards.every((c) => c.bg === '201,237,250'),
      'each card keeps its own copy, and all three share the one background');
-  ok(mixed.cards.every((c) => c.panel
-       === { text: 'Text controls', headline: 'Headline controls', quote: 'Quote controls' }[c.style]),
+  ok(mixed.cards.every((c) => c.panel === c.style),
      'and the toolbar follows whichever is selected');
 
   /* ---------------- Place: Top, Center, Bottom ---------------- */

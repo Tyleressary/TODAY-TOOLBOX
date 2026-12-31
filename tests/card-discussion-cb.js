@@ -15,6 +15,16 @@
 const { chromium } = require('playwright');
 
 const BASE = process.env.BASE || 'http://localhost:8000';
+
+// REVEAL THE TAB THE CONTROL LIVES ON before clicking it. The card panel
+// on the three Carousel Builder pages is three tabs now, so a control that
+// belongs to the card may not be the one DRAWN -- Playwright waits for a box
+// and times out. `__inspector.reveal()` opens the owning tab and is a no-op
+// on a page without the inspector, so the same line is right everywhere.
+const reveal = async (p, sel) => {
+  await p.evaluate((s) => (window.__inspector ? window.__inspector.reveal(s) : null), sel);
+  await p.waitForTimeout(120);
+};
 const FR = `${BASE}/social-templates/franchises/index.html`;
 
 let fails = 0;
@@ -132,7 +142,7 @@ const REF = {
                                       l.blocks.map((b) => [b.size, b.lines.length])]);
   const shots = {};
   for (const c of ['blue', 'yellow', 'coral']) {
-    await page.click(`#cbColourRow button[data-v="${c}"]`);
+    await reveal(page, `#cbColourRow button[data-v="${c}"]`); await page.click(`#cbColourRow button[data-v="${c}"]`);
     await page.waitForTimeout(400);
     const l = await layout();
     shots[c] = { geom: geom(l),
@@ -154,7 +164,7 @@ const REF = {
      'both text containers are white under every one');
   ok(L0.blocks.every((b) => b.ink === '#363b43'),
      `and both blocks are the approved charcoal -> ${L0.blocks.map((b) => b.ink).join()}`);
-  await page.click('#cbColourRow button[data-v="blue"]');
+  await reveal(page, '#cbColourRow button[data-v="blue"]'); await page.click('#cbColourRow button[data-v="blue"]');
   await page.waitForTimeout(350);
 
   /* ---------------- THE TYPE RESPONDS TO THE COPY ---------------- */
@@ -399,7 +409,7 @@ const REF = {
     }, id);
     await page.waitForTimeout(140);
     const before = await page.$eval('#markBtn', (b) => b.disabled);
-    await page.click('#markBtn');
+    await reveal(page, '#markBtn'); await page.click('#markBtn');
     await page.waitForTimeout(340);
     const html = await page.$eval(`#${id}`, (e) => e.innerHTML);
     return { enabled: !before, marked: /<mark>/.test(html) };
@@ -475,6 +485,10 @@ const REF = {
     return { head: g('edCbdHead'), cta: g('edCbdCta'),
              ink: document.getElementById('inkNote').textContent,
              title: document.getElementById('toolsTitle').textContent,
+    stylePanel: (document.querySelector(
+      '.tool-panel[data-style]:not([hidden]):not([data-style="shared"])') || {})
+      .dataset?.style || null,
+    sharedPanel: !document.querySelector('.tool-panel[data-style="shared"]').hidden,
              groups: [...document.querySelectorAll('.tool-panel:not([hidden]) .control-group:not([hidden])')]
                .map((x) => [...x.classList].find((c) => c.startsWith('ctl-'))) };
   });
@@ -490,8 +504,14 @@ const REF = {
   // §13's toolbar exactly: Card type is the franchise row, and the panel
   // carries Emphasis and Colour and nothing else. No size, no padding, no
   // rectangle or logo control.
-  ok(chrome.title === 'Discussion controls',
-     `the panel names itself -> ${chrome.title}`);
+  // A DISCUSSION CARD HAS NO PANEL OF ITS OWN -- `syncStyleBar()` hides every
+  // style panel and leaves `shared` showing, which is the whole of §13's
+  // toolbar. So the check reads which panel is DRAWN rather than the heading,
+  // which the three inspector pages fix at `Customize`: none of the six style
+  // panels, and the shared one on screen.
+  ok(chrome.stylePanel === null && chrome.sharedPanel,
+     `no style panel of its own, the shared one showing -> `
+     + `${chrome.stylePanel}, shared ${chrome.sharedPanel}`);
   ok(chrome.groups.join() === 'ctl-emphasis,ctl-cb-colour',
      `and holds Emphasis and Colour alone -> ${chrome.groups.join(', ')}`);
   ok(await page.$('#cbPhotoFile') !== null,

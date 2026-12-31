@@ -335,6 +335,11 @@ const near = (a, b, tol) => a.every((v, i) => Math.abs(v - b[i]) <= tol);
   const hasPlace = await page.evaluate(async () => {
     window.__carousel.setStyle('text');
     await new Promise((r) => setTimeout(r, 220));
+    // AND ON THE TAB IT LIVES ON. The panel is three tabs now, so a control
+    // the card has may not be the one DRAWN -- Place is on Text. Opening it
+    // is what makes "on screen, not merely in the markup" still mean that.
+    if (window.__inspector) window.__inspector.reveal('#textPlaceY');
+    await new Promise((r) => setTimeout(r, 200));
     const g = document.getElementById('textPlaceY');
     return { there: !!g && g.getBoundingClientRect().width > 0,
              label: (document.getElementById('textPlaceLabel') || {}).textContent,
@@ -351,6 +356,11 @@ const near = (a, b, tol) => a.every((v, i) => Math.abs(v - b[i]) <= tol);
   // in `app.js`; what changed is the DATA -- this brand ships two marks now,
   // so the row builds itself and no markup was touched to get it. The FONT
   // row is still hidden: everything here is still set in Neulis Neue.
+  // The lockup is on the Elements tab; the font row's own point is that it
+  // is HIDDEN, which the tab filter cannot fake either way.
+  await page.evaluate(() => (window.__inspector
+    ? window.__inspector.reveal('.ctl-logo') : null));
+  await page.waitForTimeout(200);
   const row = await page.evaluate(() => ({
     logoHidden: (document.querySelector('.ctl-logo') || {}).hidden,
     logoWide: (document.querySelector('.ctl-logo') || { getBoundingClientRect: () => ({ width: 0 }) })

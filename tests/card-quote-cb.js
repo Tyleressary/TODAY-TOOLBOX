@@ -18,6 +18,16 @@
 const { chromium } = require('playwright');
 
 const BASE = process.env.BASE || 'http://localhost:8000';
+
+// REVEAL THE TAB THE CONTROL LIVES ON before clicking it. The card panel
+// on the three Carousel Builder pages is three tabs now, so a control that
+// belongs to the card may not be the one DRAWN -- Playwright waits for a box
+// and times out. `__inspector.reveal()` opens the owning tab and is a no-op
+// on a page without the inspector, so the same line is right everywhere.
+const reveal = async (p, sel) => {
+  await p.evaluate((s) => (window.__inspector ? window.__inspector.reveal(s) : null), sel);
+  await p.waitForTimeout(120);
+};
 const FR = `${BASE}/social-templates/franchises/index.html`;
 
 let fails = 0;
@@ -342,7 +352,7 @@ const REF = {
   const geom = (l) => JSON.stringify([l.box, l.eye, l.well, l.size]);
   const shots = {};
   for (const c of ['blue', 'yellow', 'coral']) {
-    await page.click(`#cbColourRow button[data-v="${c}"]`);
+    await reveal(page, `#cbColourRow button[data-v="${c}"]`); await page.click(`#cbColourRow button[data-v="${c}"]`);
     await page.waitForTimeout(240);
     shots[c] = { geom: geom(await layout()), ground: await px(20, 1400),
                  eyebox: await px(80, L0.eye.y + 10), quotebox: await px(120, 1290) };
@@ -361,7 +371,7 @@ const REF = {
      && near(shots.yellow.quotebox, [255, 255, 255], 2)
      && near(shots.coral.quotebox, [255, 255, 255], 2),
      'the quote box is white under every one');
-  await page.click('#cbColourRow button[data-v="blue"]');
+  await reveal(page, '#cbColourRow button[data-v="blue"]'); await page.click('#cbColourRow button[data-v="blue"]');
   await page.waitForTimeout(240);
 
   /* ---------------- THE LADDER AND THE FLOOR ---------------- */
@@ -839,11 +849,11 @@ const REF = {
     await page.selectOption('#cardTypeSelect', style);
     await page.waitForTimeout(350);
     for (const c of ['blue', 'yellow', 'coral']) {
-      await page.click(`#cbColourRow button[data-v="${c}"]`);
+      await reveal(page, `#cbColourRow button[data-v="${c}"]`); await page.click(`#cbColourRow button[data-v="${c}"]`);
       await page.waitForTimeout(220);
       notes.push(await page.$eval('#inkNote', (e) => e.textContent));
     }
-    await page.click('#cbColourRow button[data-v="blue"]');
+    await reveal(page, '#cbColourRow button[data-v="blue"]'); await page.click('#cbColourRow button[data-v="blue"]');
   }
   ok(notes.every((n) => n === ''),
      `the contrast note is silent on a palette the writer cannot change -> ${JSON.stringify(notes)}`);

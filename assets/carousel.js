@@ -315,7 +315,12 @@ window.Carousel = (() => {
       // thumbnails shows what each one is rather than what was last chosen.
       syncFranchiseRow(key);
       const st = STYLES.find((x) => x.key === key) || STYLES[0];
-      toolsTitle.textContent = `${st.name} controls`;
+      // A TITLE THE PAGE HAS ALREADY WRITTEN IS LEFT ALONE. The three
+      // workspaces running the design inspector head their panel with one
+      // word, `Customize`, because the card type is already named by the
+      // selector above the canvas; TODAY Food still wants the style's own
+      // name here. One guard rather than a second copy of the rail.
+      if (!toolsTitle.hasAttribute('data-fixed')) toolsTitle.textContent = `${st.name} controls`;
       // Two panels are on screen for a working style: the shared controls --
       // image, logo, gradient, colour, alignment, which belong to the card
       // rather than to its style -- and that style's own. A style with no
@@ -333,7 +338,13 @@ window.Carousel = (() => {
         // first time the rail syncs -- measured, the font control came back
         // on a Jenna & Sheinelle card, offering two options naming the one
         // family it sets everything in.
-        g.hidden = g.dataset.brandOff === '1'
+        // THREE REASONS A GROUP STAYS OFF, and all three are OR'd here so
+        // that ONE reader decides: it is not this style's, the BRAND has
+        // turned it off, or the ENGINE has (a gradient slider with the
+        // scrim switched off). Any of them written as a one-shot hide
+        // elsewhere would be undone by the next sync -- the fault recorded
+        // for `data-brand-off`, where the Jenna font control came back.
+        g.hidden = g.dataset.brandOff === '1' || g.dataset.off === '1'
           || !g.dataset.styles.split(' ').includes(key);
       });
       if (!st.ready) {

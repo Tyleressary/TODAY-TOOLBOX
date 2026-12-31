@@ -672,12 +672,21 @@ const LAYOUTS = {
     ? window.__carousel.setStyle('meme') : null);
   await page.waitForTimeout(400);
   const bar = await page.evaluate(() => {
+    // OFFERED, not DRAWN. The three inspector pages show one TAB of the
+    // panel at a time, so `offsetParent` answers "is this the tab I am on"
+    // rather than "does a meme card have this control", which is what every
+    // assertion below is about. `closest('[hidden]')` is `syncStyleBar()`'s
+    // own answer and the tab filter is pure CSS on `data-tab`, so the two
+    // cannot be confused.
     const live = (sel) => {
       const el = document.querySelector(sel);
-      return !!(el && !el.hidden && el.offsetParent !== null);
+      return !!(el && !el.closest('[hidden]'));
     };
     return {
       title: document.getElementById('toolsTitle').textContent,
+      panel: (document.querySelector(
+        '.tool-panel[data-style]:not([hidden]):not([data-style="shared"])') || {})
+        .dataset?.style || null,
       // The style panels are `display: contents`, so they have no box of
       // their own -- not hidden is the whole of "on screen" for one.
       memePanel: !document.getElementById('panelMeme').hidden,
@@ -707,7 +716,11 @@ const LAYOUTS = {
   ok(bar.memePanel && bar.layout && bar.photos && bar.show && bar.cap && !bar.logo,
      `the Meme panel is on screen with its four groups, and no Logo position `
      + `control -> ${JSON.stringify(bar).slice(0, 140)}`);
-  ok(/meme/i.test(bar.title), `and the toolbar is named for it -> "${bar.title}"`);
+  // WHICH PANEL IS SHOWING, read off the panel rather than off the heading:
+  // the inspector heads its column `Customize` on every card and says which
+  // one it is on with the panel it draws.
+  ok(bar.panel === 'meme',
+     `and the toolbar is the meme card's -> "${bar.panel}" panel, headed "${bar.title}"`);
   ok(!bar.support && !bar.social && !bar.image && !bar.gradient && !bar.place
      && !bar.font && !bar.text && !bar.align,
      'the background image, the inset pictures, the scrim, Place, Font, Text '

@@ -37,6 +37,7 @@ const FAQ = {
     'What is Artkit?',
     'How do I find the right template?',
     'How do I create a graphic?',
+    'Where are the controls for a card?',
     'How do I create a carousel?',
     'How do I add, duplicate, reorder, or delete cards?',
     'What does Coming Soon mean?',
@@ -472,6 +473,34 @@ const rgb = (s) => s.match(/\d+/g).slice(0, 3).map(Number);
   ok(/six supplied backgrounds/i.test(text) && /four solid colours/i.test(text)
      && /Commercial Break templates have none/i.test(text),
      'and the page names all three rather than saying "TODAY only"');
+
+  // ---- THE PANEL IS THREE TABS ON THREE PAGES AND NOT ON FOOD
+  // The page says so by name, and that is exactly the kind of claim this
+  // suite exists to keep honest: read off the MARKUP of the four
+  // workspaces, so it fails when the application moves rather than when the
+  // sentence is reworded.
+  const panels = {};
+  for (const [key, path] of [
+    ['TODAY', 'social-templates/social-card'],
+    ['Jenna', 'social-templates/jenna-sheinelle'],
+    ['Franchises', 'social-templates/franchises'],
+    ['Food', 'social-templates/food'],
+  ]) {
+    const html = await (await page.request.get(`${BASE}/${path}/index.html`)).text();
+    const strip = html.match(/id="toolsTabs"[\s\S]*?<\/div>/);
+    panels[key] = {
+      inspector: /class="card-tools is-inspector"/.test(html),
+      tabs: strip ? [...strip[0].matchAll(/data-tab="(\w+)"/g)].map((m) => m[1]) : [],
+    };
+  }
+  ok(['TODAY', 'Jenna', 'Franchises'].every((k) => panels[k].inspector
+       && panels[k].tabs.join(',') === 'background,text,elements'),
+     'three tabs named Background, Text and Elements on the three Builder pages '
+     + `-> ${['TODAY', 'Jenna', 'Franchises'].map((k) => k + ' [' + panels[k].tabs + ']').join(', ')}`);
+  ok(!panels.Food.inspector && !panels.Food.tabs.length,
+     'and TODAY Food keeps its one list, which the page says in those words');
+  ok(/Customize/.test(text) && /Background/.test(text) && /Elements/.test(text),
+     'and the page names the panel and its tabs');
 
   ok(!errs.length, `no js errors${errs.length ? ' -> ' + errs.join(' | ') : ''}`);
 

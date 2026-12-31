@@ -14,6 +14,16 @@
 const { chromium } = require('playwright');
 
 const BASE = process.env.BASE || 'http://localhost:8000';
+
+// REVEAL THE TAB THE CONTROL LIVES ON before clicking it. The card panel
+// on the three Carousel Builder pages is three tabs now, so a control that
+// belongs to the card may not be the one DRAWN -- Playwright waits for a box
+// and times out. `__inspector.reveal()` opens the owning tab and is a no-op
+// on a page without the inspector, so the same line is right everywhere.
+const reveal = async (p, sel) => {
+  await p.evaluate((s) => (window.__inspector ? window.__inspector.reveal(s) : null), sel);
+  await p.waitForTimeout(120);
+};
 const FR = `${BASE}/social-templates/franchises/index.html`;
 const TODAY = `${BASE}/social-templates/social-card/index.html`;
 
@@ -178,20 +188,31 @@ const near = (a, b, tol) => a.every((v, i) => Math.abs(v - b[i]) <= tol);
   // grid is auto-placed in a single column under the shared Emphasis pair,
   // where the pointer finds Emphasis instead: measured, the Arrow checkbox
   // was unclickable. Hit-test each one rather than trust the layout.
-  const buried = await page.evaluate(() => {
-    const ids = ['cbEyebrowToggle', 'cbArrowToggle', 'cbPhotoPick', 'cbColourRow'];
-    // The colour pills themselves, not just the group that holds them.
+  // EACH ONE ON ITS OWN TAB, because the panel shows one tab at a time and a
+  // control on another has no box for the pointer to find. That is not a
+  // weakening: the fault this check exists for -- a group auto-placed under
+  // the shared Emphasis pair, where the pointer found Emphasis instead -- is
+  // still exactly what it measures, now asked tab by tab.
+  const ids = await page.evaluate(() => {
+    const out = ['cbEyebrowToggle', 'cbArrowToggle', 'cbPhotoPick', 'cbColourRow'];
     [...document.querySelectorAll('#cbColourRow button')].forEach((b, i) => {
       b.id = b.id || `cbColourPill${i}`;
-      ids.push(b.id);
+      out.push(b.id);
     });
-    return ids.filter((id) => {
-      const el = document.getElementById(id);
-      const r = el.getBoundingClientRect();
-      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-      return !(hit === el || el.contains(hit) || hit.contains(el));
-    });
+    return out;
   });
+  const buried = [];
+  for (const id of ids) {
+    await reveal(page, '#' + id);
+    const hit = await page.evaluate((x) => {
+      const el = document.getElementById(x);
+      const r = el.getBoundingClientRect();
+      if (!r.width || !r.height) return false;
+      const h = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return !!h && (h === el || el.contains(h) || h.contains(el));
+    }, id);
+    if (!hit) buried.push(id);
+  }
   ok(buried.length === 0,
      `and every control answers the pointer${buried.length ? ' -> buried: ' + buried.join(', ') : ''}`);
 
@@ -334,7 +355,7 @@ const near = (a, b, tol) => a.every((v, i) => Math.abs(v - b[i]) <= tol);
   /* ---- THE EYEBROW IS OPTIONAL, AND THE BOX FOLLOWS IT ---- */
 
   const withEye = refCard.coral.h;
-  await page.click('#cbEyebrowToggle');
+  await reveal(page, '#cbEyebrowToggle'); await page.click('#cbEyebrowToggle');
   await page.waitForTimeout(400);
   const l2 = await layout();
   ok(l2.coral.h < withEye && l2.coral.y === 190,
@@ -351,7 +372,7 @@ const near = (a, b, tol) => a.every((v, i) => Math.abs(v - b[i]) <= tol);
   ok(JSON.stringify(l2.well) === JSON.stringify(l1.well),
      `while the picture's frame stays exactly where it was `
      + `-> ${JSON.stringify(l1.well)} / ${JSON.stringify(l2.well)}`);
-  await page.click('#cbEyebrowToggle');
+  await reveal(page, '#cbEyebrowToggle'); await page.click('#cbEyebrowToggle');
   await page.waitForTimeout(300);
 
   /* ---- THE HEADLINE GROWS UPWARD, AND STOPS AT FOUR LINES ---- */
@@ -544,10 +565,10 @@ const near = (a, b, tol) => a.every((v, i) => Math.abs(v - b[i]) <= tol);
   /* ---- THE ARROW ---- */
 
   ok((await layout()).arrow, 'the arrow is on by default');
-  await page.click('#cbArrowToggle');
+  await reveal(page, '#cbArrowToggle'); await page.click('#cbArrowToggle');
   await page.waitForTimeout(350);
   ok(!(await layout()).arrow, 'and it can be turned off');
-  await page.click('#cbArrowToggle');
+  await reveal(page, '#cbArrowToggle'); await page.click('#cbArrowToggle');
   await page.waitForTimeout(300);
 
   // IT IS NEVER DRAWN OUTSIDE THE BOX. `CB_HEAD_W - CB_HEAD_PAD * 2` IS the
@@ -632,7 +653,7 @@ const near = (a, b, tol) => a.every((v, i) => Math.abs(v - b[i]) <= tol);
   }));
   ok(opts.zoom && opts.remove && opts.pick === 'Replace',
      `and the controls follow it -> ${JSON.stringify(opts)}`);
-  await page.click('#cbPhotoRemove');
+  await reveal(page, '#cbPhotoRemove'); await page.click('#cbPhotoRemove');
   await page.waitForTimeout(400);
   ok(await page.evaluate(() => document.getElementById('cbPhotoOpts').hidden),
      'Remove puts them away again');
@@ -668,7 +689,7 @@ const near = (a, b, tol) => a.every((v, i) => Math.abs(v - b[i]) <= tol);
   });
   await page.waitForTimeout(300);
   ok((await crop()).scaleMultiplier === 2, 'the zoom slider zooms in');
-  await page.click('#cbPhotoReset');
+  await reveal(page, '#cbPhotoReset'); await page.click('#cbPhotoReset');
   await page.waitForTimeout(300);
   const reset = await crop();
   ok(reset.scaleMultiplier === 1 && reset.panX === 0 && reset.panY === 0,

@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="../../assets/proofread.css?v=2">
   <link rel="stylesheet" href="../../assets/carousel.css?v=4">
   <link rel="stylesheet" href="style.css?v=64">
+  <link rel="stylesheet" href="../../assets/inspector.css?v=1">
 </head>
 <body class="artkit">
   <!-- THE ARTKIT HEADER. One bar on every editing page: the lockup, a way
@@ -212,8 +213,24 @@
       <!-- Right: the toolbar for whichever style is selected. One slot, one
            panel per style; there is deliberately no generic panel holding
            every control in the toolbox. -->
-      <aside class="card-tools" aria-label="Editing toolbar">
-        <h2 class="col-title" id="toolsTitle">Headline controls</h2>
+      <aside class="card-tools is-inspector" aria-label="Editing toolbar">
+        <!-- ONE WORD, as the reference draws it. `data-fixed` is what tells
+             assets/carousel.js to leave the text alone: it writes
+             "<style> controls" into this element on every workspace, and
+             TODAY Food still wants that, so the guard is one condition
+             rather than a second copy of the rail. -->
+        <h2 class="col-title" id="toolsTitle" data-fixed>Customize</h2>
+        <!-- THE TAB STRIP. Three fixed tabs, and a control's tab is WHAT IT
+             CHANGES -- the ground behind the type, the type itself, or an
+             object placed on the card -- declared as `data-tab` on each
+             group below. A tab with nothing in it for the selected card is
+             not shown at all; assets/inspector.js decides that and nothing
+             else here needs to know. -->
+        <div class="tools-tabs" id="toolsTabs" role="tablist" aria-label="Control group">
+          <button type="button" role="tab" data-tab="background" aria-selected="true">Background</button>
+          <button type="button" role="tab" data-tab="text" aria-selected="false">Text</button>
+          <button type="button" role="tab" data-tab="elements" aria-selected="false">Elements</button>
+        </div>
         <div class="tools-slot" id="toolsSlot">
           <div class="tool-panel layout-panel" id="panelShared" data-style="shared">
           <!-- The controls that belong to the CARD rather than to one style:
@@ -226,9 +243,9 @@
                that can sit bottom, top or centred, and the gradient follows
                it. In source order they read the way the grid lays them out,
                so tabbing follows the rows. -->
-      <div data-styles="headline quote" class="control-group ctl-image upload-group" id="uploadRow"></div>
+      <div data-styles="headline quote" class="control-group ctl-image upload-group" id="uploadRow" data-tab="background"></div>
       <!-- Every style but Commercial Break, which draws its own lockup. -->
-      <div data-styles="headline quote text meme" class="control-group ctl-logo">
+      <div data-styles="headline quote text meme" class="control-group ctl-logo" data-tab="elements">
         <span class="control-label" id="logoLabel">Logo</span>
         <div class="logo-row" id="logoRow" role="group" aria-labelledby="logoLabel"></div>
       </div>
@@ -240,7 +257,7 @@
            assets/backgrounds/build-swatches.py. None is the card's own
            ground and has to be there -- without it a colour would be a
            one-way door and the photograph could not be got back. -->
-      <div data-styles="headline quote text" class="control-group ctl-bg">
+      <div data-styles="headline quote text" class="control-group ctl-bg" data-tab="background">
         <span class="control-label" id="bgLabel">Background colour</span>
         <div class="bg-row" id="bgRow" role="group" aria-labelledby="bgLabel"></div>
       </div>
@@ -249,16 +266,16 @@
            both were removed by request: one approved colour serves every
            template now, and it is the one the reference card already used.
            See GRAD_BASE in app.js. -->
-      <div data-styles="headline quote" class="control-group ctl-gradient grad-group">
+      <div data-styles="headline quote" class="control-group ctl-gradient grad-group" data-tab="background">
         <label class="control-label check-label" id="colourLabel">
           <input type="checkbox" id="gradToggle" checked> Gradient
         </label>
       </div>
-      <div data-styles="headline quote" class="control-group ctl-strength">
+      <div data-styles="headline quote" class="control-group ctl-strength" data-tab="background">
         <label class="control-label" for="gradStrength">Strength</label>
         <input id="gradStrength" type="range" min="0" max="1" step="0.01" value="0.70">
       </div>
-      <div data-styles="headline quote" class="control-group ctl-height">
+      <div data-styles="headline quote" class="control-group ctl-height" data-tab="background">
         <label class="control-label" for="gradHeight">Height</label>
         <input id="gradHeight" type="range" min="0.2" max="0.85" step="0.005" value="0.525">
       </div>
@@ -266,14 +283,14 @@
            families, and both reach the same select: a second one would be a
            second binding to keep in step. A quote has no font control --
            Source Sans 3 is the only family a quote is set in. -->
-      <div data-styles="headline text" class="control-group ctl-font">
+      <div data-styles="headline text" class="control-group ctl-font" data-tab="text">
         <label class="control-label" for="fontSelect">Font</label>
         <select class="select-control" id="fontSelect">
           <option value="sans" selected>Source Sans 3</option>
           <option value="serif">Libre Bodoni</option>
         </select>
       </div>
-      <div class="control-group ctl-emphasis">
+      <div class="control-group ctl-emphasis" data-tab="text">
         <span class="control-label" id="emphasisLabel">Emphasis</span>
         <div class="segmented" id="emphasisRow" role="group" aria-labelledby="emphasisLabel">
           <button type="button" id="boldBtn" title="Bold the selection"><b>B</b></button>
@@ -289,18 +306,18 @@
                   aria-label="Highlight"><span class="mark-swatch">H</span></button>
         </div>
       </div>
-      <div data-styles="headline quote" class="control-group ctl-text">
+      <div data-styles="headline quote" class="control-group ctl-text" data-tab="text">
         <span class="control-label" id="inkLabel">Text</span>
         <div class="ink-row" id="inkRow" role="group" aria-labelledby="inkLabel"></div>
       </div>
-      <div data-styles="headline quote text" class="control-group ctl-align">
+      <div data-styles="headline quote text" class="control-group ctl-align" data-tab="text">
         <span class="control-label" id="alignLabel">Align</span>
         <div class="segmented" id="alignX" role="group" aria-labelledby="alignLabel">
           <button type="button" data-v="left">Left</button>
           <button type="button" data-v="center" class="active">Center</button>
         </div>
       </div>
-      <div data-styles="headline quote" class="control-group ctl-place">
+      <div data-styles="headline quote" class="control-group ctl-place" data-tab="text">
         <span class="control-label" id="placeLabel">Place</span>
         <div class="segmented" id="alignY" role="group" aria-labelledby="placeLabel">
           <button type="button" data-v="original" class="active">Bottom</button>
@@ -315,7 +332,7 @@
            on the card itself, the way a bubble is. Laid out last by its
            order, so it is the one group whose source position is not its
            grid position: it was appended to the reference's six rows. -->
-      <div data-styles="headline quote text" class="control-group ctl-support" id="imageGroup">
+      <div data-styles="headline quote text" class="control-group ctl-support" id="imageGroup" data-tab="elements">
         <div class="image-rows" role="group" aria-labelledby="imageLabel">
           <div class="image-row">
             <span class="control-label" id="imageLabel">Inset image</span>
@@ -345,7 +362,7 @@
            rather than from a preset, which is why it has a width where the
            inset image has three shapes. Its options appear only while it is
            selected, like the inset image's. -->
-      <div data-styles="headline quote text" class="control-group ctl-social" id="socialGroup">
+      <div data-styles="headline quote text" class="control-group ctl-social" id="socialGroup" data-tab="elements">
         <div class="image-rows" role="group" aria-labelledby="socialLabel">
           <div class="image-row">
             <span class="control-label" id="socialLabel">Social comment</span>
@@ -382,7 +399,7 @@
            them. Named by the GROUND, which is the thing that changes most
            and what the thumbnail shows; `--select` says which one you are
            on, per the design system's one rule for that. -->
-      <div data-styles="commercial cbquote cbdiscussion" class="control-group ctl-cb-colour">
+      <div data-styles="commercial cbquote cbdiscussion" class="control-group ctl-cb-colour" data-tab="background">
         <span class="control-label" id="cbColourLabel">Colour</span>
         <div class="segmented" id="cbColourRow" role="group"
              aria-labelledby="cbColourLabel">
@@ -394,7 +411,7 @@
       <!-- The card's own photograph: the Title card's frame, the Quote
            card's full-bleed well. One picture either way, cropped in place,
            so one control. -->
-      <div data-styles="commercial cbquote" class="control-group ctl-cb-photo">
+      <div data-styles="commercial cbquote" class="control-group ctl-cb-photo" data-tab="background">
         <div class="image-rows" role="group" aria-labelledby="cbPhotoLabel">
           <div class="image-row">
             <span class="control-label" id="cbPhotoLabel">Photo</span>
@@ -418,24 +435,24 @@
           <div class="tool-panel layout-panel" id="panelHeadline" data-style="headline">
       <!-- The headline card's own: Show|Eyebrow, then Bubbles across both
            columns. Nothing here appears on a quote or a text card. -->
-      <div class="control-group ctl-show">
+      <div class="control-group ctl-show" data-tab="text">
         <span class="control-label">Show</span>
         <div class="toggle-row">
           <label><input type="checkbox" id="eyebrowToggle" checked> Eyebrow</label>
           <label><input type="checkbox" id="dekToggle" checked> Dek</label>
         </div>
       </div>
-      <div class="control-group ctl-eyebrow">
-        <span class="control-label" id="eyebrowInkLabel">Eyebrow</span>
+      <div class="control-group ctl-eyebrow" data-tab="text">
+        <span class="control-label" id="eyebrowInkLabel">Eyebrow colour</span>
         <div class="ink-row" id="eyebrowRow" role="group" aria-labelledby="eyebrowInkLabel"></div>
       </div>
-      <div class="control-group ctl-bubbles bubble-group">
+      <div class="control-group ctl-bubbles bubble-group" data-tab="elements">
         <span class="control-label" id="bubbleLabel">Bubbles</span>
         <div class="bubble-row" id="bubbleRow" role="group" aria-labelledby="bubbleLabel"></div>
       </div>
           </div>
           <div class="tool-panel layout-panel" id="panelQuote" data-style="quote" hidden>
-            <div class="control-group ctl-quote-show">
+            <div class="control-group ctl-quote-show" data-tab="text">
               <span class="control-label">Show</span>
               <div class="toggle-row">
                 <label><input type="checkbox" id="quoteToggle" checked> Quote</label>
@@ -448,7 +465,7 @@
                panel when every style gained them; what is left is the pair of
                blocks, either of which can be switched off. -->
           <div class="tool-panel layout-panel" id="panelText" data-style="text" hidden>
-            <div class="control-group ctl-text-show">
+            <div class="control-group ctl-text-show" data-tab="text">
               <span class="control-label">Show</span>
               <div class="toggle-row">
                 <label><input type="checkbox" id="textHeadToggle" checked> Headline</label>
@@ -458,7 +475,7 @@
             <!-- Four formats of the one body block, never four templates:
                  a paragraph is an item, and only the marker and the indent
                  change. Plain text is what the body has always been. -->
-            <div class="control-group ctl-list">
+            <div class="control-group ctl-list" data-tab="text">
               <label class="control-label" for="listSelect">Text style</label>
               <select class="select-control" id="listSelect">
                 <option value="plain" selected>Plain text</option>
@@ -478,7 +495,7 @@
                  It writes `textPlace` and never `align.v` -- see the field's
                  own note in app.js for the four shared readers that keeps
                  untouched. -->
-            <div class="control-group ctl-text-place">
+            <div class="control-group ctl-text-place" data-tab="text">
               <span class="control-label" id="textPlaceLabel">Place</span>
               <div class="segmented" id="textPlaceY" role="group"
                    aria-labelledby="textPlaceLabel">
@@ -495,21 +512,21 @@
                second binding to the engine's ids is a second thing to keep
                in step. -->
           <div class="tool-panel layout-panel" id="panelMeme" data-style="meme" hidden>
-            <div class="control-group ctl-meme-layout">
+            <div class="control-group ctl-meme-layout" data-tab="background">
               <label class="control-label" for="memeLayoutSelect">Layout</label>
               <select class="select-control" id="memeLayoutSelect"></select>
             </div>
-            <div class="control-group ctl-meme-photos meme-panel-group">
+            <div class="control-group ctl-meme-photos meme-panel-group" data-tab="background">
               <span class="control-label" id="memePhotoLabel">Photos</span>
               <div class="meme-photo-rows" id="memePhotoRow" role="group"
                    aria-labelledby="memePhotoLabel"></div>
             </div>
-            <div class="control-group ctl-meme-show">
+            <div class="control-group ctl-meme-show" data-tab="text">
               <span class="control-label" id="memeShowLabel">Captions</span>
               <div class="toggle-row" id="memeShowRow" role="group"
                    aria-labelledby="memeShowLabel"></div>
             </div>
-            <div class="control-group ctl-meme-cap" id="memeCapGroup">
+            <div class="control-group ctl-meme-cap" id="memeCapGroup" data-tab="text">
               <span class="control-label" id="memeCapLabel">Caption</span>
               <div class="meme-cap-controls" id="memeCapRow" role="group"
                    aria-labelledby="memeCapLabel"></div>
@@ -525,7 +542,7 @@
                box control were here and came out by request, until three
                approved combinations arrive as presets. -->
           <div class="tool-panel layout-panel" id="panelCommercial" data-style="commercial" hidden>
-            <div class="control-group ctl-cb-show">
+            <div class="control-group ctl-cb-show" data-tab="text">
               <span class="control-label">Show</span>
               <div class="toggle-row">
                 <label><input type="checkbox" id="cbEyebrowToggle" checked> Eyebrow</label>
@@ -538,7 +555,7 @@
                what is left is the eyebrow's switch and the bordered image,
                which only this style has. -->
           <div class="tool-panel layout-panel" id="panelCbQuote" data-style="cbquote" hidden>
-            <div class="control-group ctl-cbq-show">
+            <div class="control-group ctl-cbq-show" data-tab="text">
               <span class="control-label">Show</span>
               <div class="toggle-row">
                 <label><input type="checkbox" id="cbqEyebrowToggle" checked> Eyebrow</label>
@@ -551,7 +568,7 @@
                  the template's, so there is no position control and no
                  second editing mode; a drag on the card crops, as it does on
                  every other Commercial Break picture. -->
-            <div class="control-group ctl-cbq-inset">
+            <div class="control-group ctl-cbq-inset" data-tab="elements">
               <div class="image-rows" role="group" aria-labelledby="cbqInsetLabel">
                 <div class="image-row">
                   <span class="control-label" id="cbqInsetLabel">Inset image</span>
@@ -624,8 +641,9 @@
   <script src="../../assets/smart-punctuation.js?v=19"></script>
   <script src="../../assets/proofreader.js?v=1"></script>
   <script src="../../assets/proofread-ui.js?v=1"></script>
-  <script src="app.js?v=90"></script>
-  <script src="../../assets/carousel.js?v=5"></script>
+  <script src="app.js?v=91"></script>
+  <script src="../../assets/inspector.js?v=1"></script>
+  <script src="../../assets/carousel.js?v=6"></script>
   <script src="carousel.js?v=15"></script>
 
 </body>

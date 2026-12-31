@@ -8,6 +8,16 @@
 const { chromium } = require('playwright');
 
 const BASE = process.env.BASE || 'http://localhost:8000';
+
+// REVEAL THE TAB THE CONTROL LIVES ON before clicking it. The card panel
+// on the three Carousel Builder pages is three tabs now, so a control that
+// belongs to the card may not be the one DRAWN -- Playwright waits for a box
+// and times out. `__inspector.reveal()` opens the owning tab and is a no-op
+// on a page without the inspector, so the same line is right everywhere.
+const reveal = async (p, sel) => {
+  await p.evaluate((s) => (window.__inspector ? window.__inspector.reveal(s) : null), sel);
+  await p.waitForTimeout(120);
+};
 const URL = `${BASE}/social-templates/social-card/index.html`;
 
 let fails = 0;
@@ -95,8 +105,8 @@ const ok = (c, m) => { console.log((c ? '  PASS  ' : '  FAIL  ') + m); if (!c) f
   // ---- so does any other intentional edit
   // One per provisional card, each through the control a person would use.
   const edits = [
-    ['the logo', async () => { await page.click('#logoRow button[data-logo="black"]'); }],
-    ['the text colour', async () => { await page.click('#inkRow button:nth-child(2)'); }],
+    ['the logo', async () => { await reveal(page, '#logoRow button[data-logo="black"]'); await page.click('#logoRow button[data-logo="black"]'); }],
+    ['the text colour', async () => { await reveal(page, '#inkRow button:nth-child(2)'); await page.click('#inkRow button:nth-child(2)'); }],
     ['a gradient slider', async () => {
       await page.evaluate(() => {
         const r = document.getElementById('gradStrength');
@@ -104,7 +114,7 @@ const ok = (c, m) => { console.log((c ? '  PASS  ' : '  FAIL  ') + m); if (!c) f
         r.dispatchEvent(new Event('input', { bubbles: true }));
       });
     }],
-    ['placement', async () => { await page.click('#alignY button[data-v="top"]'); }],
+    ['placement', async () => { await reveal(page, '#alignY button[data-v="top"]'); await page.click('#alignY button[data-v="top"]'); }],
     ['a bubble', async () => {
       await page.evaluate(async () => {
         const c = document.createElement('canvas');

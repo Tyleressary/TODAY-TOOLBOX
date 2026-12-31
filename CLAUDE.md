@@ -445,6 +445,171 @@ deliberately.
   `main` catches up, not where the work is done. And still ask first for a
   change whose shape the user has not seen — anything they said they want
   to look at, or work deliberately left half-finished.
+## The design inspector
+
+- THE CARD PANEL IS **THREE TABS IN ONE COLUMN** on the three workspaces that
+  run `social-card/app.js` -- TODAY, Jenna & Sheinelle and Franchises --
+  headed **Customize** and holding **Background | Text | Elements**. It was
+  ONE SURFACE laid out as a 24-column grid with every control a style owns on
+  screen at once, and the column had stopped fitting them: measured, a
+  headline card needed **667px of content against 638px of room** at 1440x900
+  and scrolled at every common window size. It fits at every one now, on
+  every style, on every page.
+  TODAY FOOD KEEPS ITS OWN PANEL, by request, which is why the 24-column grid
+  rules stay in `social-card/style.css` -- that page still reads them, and
+  the comment recording why they are 24 columns stays true of the page it is
+  about.
+- **A TAB IS A CSS FILTER ON `data-tab`, NEVER THE `hidden` ATTRIBUTE**, and
+  that one decision is the whole of why the blast radius was small.
+  `syncStyleBar()` in `assets/carousel.js` writes `hidden` on every sync to
+  say which groups belong to the selected card. A tab filter written the same
+  way would be undone on the next sync -- the regression this file already
+  records for `data-brand-off`. So `hidden` goes on meaning *"this group does
+  not belong to this card"* and nothing else, every existing suite selector
+  keeps its meaning AND ITS COUNTS (sixteen groups on a headline card, five
+  on a Commercial Break quote card), and the two mechanisms cannot race.
+  `tests/inspector.js` asserts both halves: that one tab's worth is DRAWN,
+  and that all sixteen are still un-hidden.
+- THE RULE FOR WHICH TAB A CONTROL GOES IN, so a new one places itself
+  without a decision: **what it changes -- the ground BEHIND the type, the
+  TYPE itself, or an object placed ON the card.** A headline card splits its
+  sixteen as **5 / 7 / 4**, which is the supplied mockup's own three panels,
+  control for control.
+- **A TAB WITH NOTHING IN IT FOR THIS CARD IS NOT SHOWN**, and if the active
+  one empties on a style change the first non-empty one takes over. A
+  Commercial Break Discussion card shows Background and Text and NO Elements
+  tab at all -- the "a control with no answers can only make the card wrong"
+  rule the meme card's Align and the Franchise select already follow.
+- `assets/inspector.css` AND `assets/inspector.js` ARE THE COMPONENT, the
+  `search.css` / `help.css` precedent: a component of its own rather than a
+  fork of the design system. The JS self-wires on `DOMContentLoaded` like
+  `assets/export-ui.js` and `assets/artkit/back.js`, so **no engine was
+  touched and no page needed an init call**, and it declares no colour --
+  every value is an existing `--select`, `--border`, `--text-dim` or a
+  measure derived from one.
+  **`assets/toolbox.css` IS NOT EDITED**, by request, so the five editorial
+  tools, Split Image and the Calendar keep their uppercase labels and native
+  checkboxes. That is a promise about seven pages this suite does not open,
+  so `tests/inspector.js` reads it OFF THE FILE -- the uppercase
+  `.control-label` still there, and no `is-inspector` anywhere in it.
+- **THE IDS DID NOT CHANGE**, which is the mechanism, the same one that let
+  the export panels become a `<dialog>`. A TOGGLE SWITCH is the **same
+  `<input type="checkbox">`** restyled with `appearance: none`, not a
+  replacement widget, so `gradToggle.checked` and the other ten read and
+  write the element they always did; the suite asserts the tag and the type
+  rather than the look.
+- IT OBSERVES `hidden` RATHER THAN THE RENDER HOOK, and that is worth knowing
+  because the other way is an easy mistake to make twice:
+  `window.__cardRendered` is a FUNCTION SLOT, not an event, and
+  `social-card/carousel.js` already owns it for the thumbnails -- so
+  `addEventListener('__cardRendered')` would never fire and ASSIGNING the
+  slot would steal the thumbnail refresh. A `MutationObserver` on the
+  `hidden` attribute is the signal actually depended on and cannot be
+  clobbered.
+- THE PANEL IS **310px**, down from 360, and NARROWING IT DOES NOT MAKE THE
+  GRAPHIC BIGGER -- stated here because the brief's goal reads as though it
+  would. `.canvas-col .card-stage` is
+  `width: min(560px, 100%, calc((100vh - 270px) * 0.8))`, so at 1440x900 the
+  card is HEIGHT-capped at 504 while the centre column already had about
+  300px of width spare. The card is still **504x630**, by request, and Food's
+  still 480x600. What the redesign buys is VERTICAL: the panel stops
+  scrolling and the writer sees four to seven controls instead of sixteen.
+  ROOM STILL COMES FROM THE LAYOUT AND NEVER FROM COMPRESSING WHAT IS IN IT,
+  which is this repository's standing rule: segmented buttons are still 32px
+  and the gradient sliders went from 132px to **221** in the single column --
+  wider in a narrower panel, because they no longer share a row.
+- FOUR CONDITIONAL ROWS, the brief's own list: the background image's zoom
+  and the bubble's zoom are NOT BUILT until a picture is loaded (they were
+  built disabled), the gradient's Strength and Height go with the scrim, and
+  the eyebrow's colour goes with the eyebrow.
+  `ctl-strength` AND `ctl-height` ARE THE TRAP, and they take the
+  `data-brand-off` cure: they live in the shared panel with `data-styles`, so
+  `syncStyleBar()` writes `hidden = false` over any hide the engine sets. A
+  `data-off` attribute is ORed into that same computation, so ONE READER
+  still decides. `ctl-eyebrow` is in the headline panel, which that loop does
+  not touch, so it is set directly.
+- THREE SPECIFICITY FAULTS AND ONE OVERFLOW, each found by measuring rather
+  than by reading, and each the trap this file already records -- an author
+  rule outranks the UA's `[hidden]`:
+  the inspector's own `.control-group { display: flex }` (0,3,1) outranked
+  `.card-tools .control-group[hidden]` (0,2,1), so **hidden Commercial Break
+  groups drew on a TODAY headline card**; `.col-title` in `carousel.css` and
+  `.upload-slot label` in `style.css` both set `text-transform: uppercase`,
+  so "CUSTOMIZE" and "ADD BACKGROUND IMAGE" shouted; and `.bubble-zoom` sets
+  its own `display`, so the bubble Zoom drew with no bubble.
+  AND THE HIDDEN FILE INPUT WAS 2505px WIDE. `#file-0` carries BOTH
+  `file-input` and `sr-field` -- it keeps the first because
+  `tests/card-background.js` finds it by that class -- and
+  `.card-tools .upload-group .file-input` sets `width: 100%`, which outranks
+  `.sr-field`'s 1px. It gave the whole PAGE a horizontal scrollbar, which
+  `tests/card-invariants.js` caught at three window sizes.
+  THE GRID RULE ALSO HAD TO BE SCOPED. `.builder-grid:has(.card-tools.is-inspector)`
+  is more specific than the `@media (max-width: 1040px)` rule that STACKS the
+  three columns, so unqualified it won and the columns stayed side by side on
+  a phone -- measured, the canvas came out **200px wide**. It sits inside
+  `@media (min-width: 1041px)` now, because the stacking rule is what keeps a
+  click on the card's corner from landing on a control.
+- `is-last` IS MARKED FROM GEOMETRY, NOT FROM THE DOM. The last drawn row
+  carries no bottom rule, and the groups still hold the old grid's `order:`
+  properties, so the last group in the DOM is not the last one DRAWN:
+  measured, the marker sat on `ctl-bubbles` while the divider showed under
+  `ctl-social`. It sorts on `getBoundingClientRect().top` -- read what is
+  drawn, which is this repository's standing rule.
+- JENNA'S GRADIENT ROW CLIPPED BY 126px, on headline and quote at all three
+  window sizes, because its `ctl-gradient` holds the switch AND a row of four
+  brand swatches where TODAY's holds only the switch. The stacking is DERIVED
+  FROM CONTENT rather than from a list of class names -- `:has(> .grad-swatches)`
+  joined `.image-rows`, `.upload-slot`, `.logo-row`, `.bubble-row`, `.bg-row`,
+  `.toggle-row` and the rest -- which is the mistake this repository has
+  already made twice with hand-written lists.
+- **WHAT THE SUITES HAD TO LEARN, and it is one idea: OFFERED IS NOT DRAWN.**
+  Seven suites asked "does this card have this control" with
+  `offsetParent !== null` or a rendered box, which now answers "is this the
+  tab I am on". They read `closest('[hidden]')` instead -- `syncStyleBar()`'s
+  own answer, which the tab filter deliberately never touches -- and the
+  click sites open the owning tab first with `window.__inspector.reveal()`,
+  which is a no-op on a page without the inspector so one line is right
+  everywhere.
+  AND FIVE `toolsTitle` ASSERTIONS READ A LABEL WHERE THEY MEANT A STATE.
+  The three inspector pages head the column `Customize` on every card and say
+  which one they are on with the PANEL they draw, so those checks read the
+  visible `.tool-panel`'s `data-style` -- excluding `shared`, which is always
+  showing. A Discussion card has no panel of its own, so there the truth is
+  "no style panel, the shared one showing". That is the truer check and this
+  repository's own recorded lesson: a test that asserts a label where it
+  means what was drawn is the fault this records.
+- **FOUR OF MY OWN CHECKS WERE VACUOUS AND BITE TESTS FOUND THEM**, which is
+  why the rule is written down rather than assumed: A CHECK THAT CANNOT FAIL
+  IS NOT A CHECK. `openTabs()` read `classList.contains('is-empty')`, so with
+  the CSS rule renamed away every tab rendered and the check still passed --
+  the JS was still MARKING them. And the `data-off` check needed THREE
+  corrections before it bit: a group the sync loop actually visits (it reads
+  `[data-styles]`, and `.ctl-font` carries none), a sync that actually runs
+  (`select(current())` is a no-op while `current` is -1), and a position
+  after the gradient section rather than inside it. Both are the suite
+  committing the fault it exists to catch -- reading state where it means
+  pixels.
+- **EVERY RECORDED HASH AND ALL FOURTEEN DEFAULT EXPORTS ARE BYTE-IDENTICAL**,
+  captured before a line was edited and re-hashed after. Nothing in this work
+  touches a layout, a measure, a face or a draw call: `a14fcf56d18e9ea3`,
+  `dadee5dc637029f2`, `3944407463`, `c2fa0c9799848332`, `275844263992ebdb`,
+  `2eff58d4ca55a314` and the rest.
+- THE PERMANENT RULES this component is built on:
+  - A tab is a CSS filter on `data-tab`; `hidden` means "not on this card"
+    and nothing else, so the two never race.
+  - A control's tab follows what it CHANGES -- the ground, the type, or an
+    object on the card -- so a new one places itself with one attribute.
+  - A tab with nothing in it for this card is not shown, and the active one
+    falls back rather than leaving the panel blank.
+  - The inspector's look reaches the inspector only; `assets/toolbox.css` is
+    untouched and a test reads the file to say so.
+  - Room comes from the layout, never from compressing what is in it: 32px
+    rows and 150px sliders are floors.
+  - The element ids do not change, so a toggle is the same checkbox restyled
+    and every engine binding survives the move.
+  - A suite asks whether a card OFFERS a control, never whether it is on the
+    tab currently drawn.
+
 ## The Artkit interface
 
 - THE PRODUCT IS **TODAY ARTKIT** on screen -- every title, the home page's

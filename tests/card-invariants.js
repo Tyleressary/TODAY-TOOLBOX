@@ -361,80 +361,105 @@ const ok = (c, m) => { console.log((c ? '  PASS  ' : '  FAIL  ') + m); if (!c) f
      'on a short window the column scrolls and the last control is still reachable, not clipped');
 
   // ---- compact did not become cramped
+  // EACH CONTROL IS MEASURED ON THE TAB IT LIVES ON, because only one tab
+  // is drawn at a time now and a control in another one has no box at all.
+  // The floors themselves are unchanged: room comes from the layout, never
+  // from compressing what is in it, and the single 310px column gives the
+  // sliders MORE width than the 12-of-24 cells they had.
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.waitForTimeout(300);
-  const sizes = await page.evaluate(() => {
+  const tab = async (t) => {
+    await page.click(`#toolsTabs [data-tab="${t}"]`);
+    await page.waitForTimeout(200);
+  };
+  await tab('background');
+  const bgSizes = await page.evaluate(() => ({
+    slider: Math.round(Math.min(...['gradStrength', 'gradHeight']
+      .map((id) => document.getElementById(id).getBoundingClientRect().width))),
+  }));
+  await tab('text');
+  const txSizes = await page.evaluate(() => {
     const col = document.querySelector('.card-tools');
-    const segH = Math.min(...[...col.querySelectorAll('.tool-panel:not([hidden]) .control-group:not([hidden]) .segmented button')].map(b => b.getBoundingClientRect().height));
-    const sliders = ['gradStrength', 'gradHeight'].map(id => document.getElementById(id).getBoundingClientRect().width);
-    const swatch = Math.min(...[...col.querySelectorAll('.tool-panel:not([hidden]) .ink-swatch')].map(b => b.getBoundingClientRect().width));
-    const logo = Math.min(...[...col.querySelectorAll('.tool-panel:not([hidden]) .logo-pick')].map(b => b.getBoundingClientRect().height));
-    const font = document.getElementById('fontSelect').getBoundingClientRect().height;
-    return { segH: Math.round(segH), slider: Math.round(Math.min(...sliders)),
-             swatch: Math.round(swatch), logo: Math.round(logo), font: Math.round(font) };
+    const box = (el) => el.getBoundingClientRect();
+    return {
+      segH: Math.round(Math.min(...[...col.querySelectorAll('.control-group:not([hidden]) .segmented button')]
+        .filter((b) => box(b).width > 0).map((b) => box(b).height))),
+      swatch: Math.round(Math.min(...[...col.querySelectorAll('.ink-swatch')]
+        .filter((b) => box(b).width > 0).map((b) => box(b).width))),
+      font: Math.round(box(document.getElementById('fontSelect')).height),
+    };
   });
-  ok(sizes.segH >= 32 && sizes.slider >= 150 && sizes.swatch >= 18 && sizes.logo >= 20 && sizes.font >= 28,
+  await tab('elements');
+  const elSizes = await page.evaluate(() => ({
+    logo: Math.round(Math.min(...[...document.querySelectorAll('.logo-pick')]
+      .map((b) => b.getBoundingClientRect().height))),
+  }));
+  const sizes = { ...bgSizes, ...txSizes, ...elSizes };
+  // The swatch floor is 24 now, up from 18, which the reference asks for.
+  ok(sizes.segH >= 32 && sizes.slider >= 150 && sizes.swatch >= 24 && sizes.logo >= 20 && sizes.font >= 28,
      `controls keep their size: segmented ${sizes.segH}px tall, sliders ${sizes.slider}px wide ` +
-     `(132 in the old bar), swatches ${sizes.swatch}px, logo chips ${sizes.logo}px, font select ${sizes.font}px`);
+     `(132 in the old bar, 221 now), swatches ${sizes.swatch}px, logo chips ${sizes.logo}px, font select ${sizes.font}px`);
 
-  // ---- the toolbar is the reference's six rows, plus the one appended
-  // Image | Logo; Background colour; Gradient with Strength over Height
-  // beside it; Font alone; Text | Align | Place; Show | Eyebrow; Bubbles
-  // across the width -- all on ONE surface. Background colour is the row the
-  // reference does not have: it was inserted between Background image and
-  // Gradient, which is the order asked for, and every group below it moved
-  // down one `order` and nothing else changed. Read from rendered geometry, so this fails if the grid stops
-  // producing the arrangement rather than if the CSS merely changes.
+  // ---- THE PANEL IS THREE TABS IN ONE COLUMN
+  // This replaced the reference's six ROWS -- Image | Logo; Background
+  // colour; Gradient with Strength over Height beside it; Font alone; Text |
+  // Align | Place; Show | Eyebrow; Bubbles -- laid out on a 24-column grid.
+  // That arrangement is what the redesign removed, so the section is
+  // re-pointed where it stood rather than deleted: the grid's own rules stay
+  // in style.css because TODAY Food is still laid out by them.
+  //
+  // Read from rendered geometry, as the row checks were, so this fails if
+  // the panel stops producing the arrangement rather than if the CSS merely
+  // changes. tests/inspector.js owns the component itself; what is kept here
+  // is what this suite has always been for -- that the toolbar costs the
+  // CANVAS nothing.
   const L = await page.evaluate(() => {
     const col = document.querySelector('.card-tools');
+    const live = [...col.querySelectorAll('.control-group')].filter((g) => {
+      const p = g.closest('.tool-panel');
+      return !g.hidden && !(p && p.hidden);
+    });
+    const drawn = live.filter((g) => g.getBoundingClientRect().width > 0)
+      .sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top);
     const r = {};
-    for (const g of col.querySelectorAll('.tool-panel:not([hidden]) .control-group:not([hidden])')) {
+    for (const g of drawn) {
       const cls = [...g.classList].find((c) => c.startsWith('ctl-'));
       const b = g.getBoundingClientRect();
       r[cls] = { top: Math.round(b.top), left: Math.round(b.left), right: Math.round(b.right),
                  bottom: Math.round(b.bottom), w: Math.round(b.width) };
     }
     const slot = document.getElementById('toolsSlot');
-    // How many boxes the column draws: the slot is the one surface, and the
-    // panels inside it must be display:contents rather than panels of their own.
+    // How many boxes the column draws: the slot is still the one surface,
+    // and the panels inside it must be display:contents rather than panels
+    // of their own.
     const boxed = [...col.querySelectorAll('.tools-slot, .tool-panel')].filter((e) => {
       const st = getComputedStyle(e);
       return st.display !== 'contents' && st.display !== 'none' && parseFloat(st.borderTopWidth) > 0;
     }).length;
-    return { r, slotW: Math.round(slot.getBoundingClientRect().width), boxed,
-             content: slot.scrollHeight, visible: col.clientHeight };
+    return { r, order: drawn.map((g) => [...g.classList].find((c) => c.startsWith('ctl-'))),
+             live: live.length, slotW: Math.round(slot.getBoundingClientRect().width), boxed,
+             content: col.scrollHeight, visible: col.clientHeight,
+             panelW: Math.round(col.getBoundingClientRect().width) };
   });
   const R = L.r;
-  const row = (a, b) => Math.abs(R[a].top - R[b].top) <= 2;
-  ok(Object.keys(R).length === 16, `sixteen groups placed on the grid -> ${Object.keys(R).length}`);
-  ok(row('ctl-image', 'ctl-logo') && R['ctl-image'].left < R['ctl-logo'].left,
-     'row 1: Image, then Logo');
-  // Its own row, between the two it was asked to sit between.
-  ok(R['ctl-bg'].top > R['ctl-image'].top && R['ctl-bg'].bottom <= R['ctl-gradient'].top + 2
-     && !['ctl-image', 'ctl-logo', 'ctl-gradient', 'ctl-strength'].some((k) => row('ctl-bg', k)),
-     'row 2: Background colour alone, under Background image and over Gradient');
-  ok(row('ctl-gradient', 'ctl-strength') && R['ctl-gradient'].left < R['ctl-strength'].left
-     && R['ctl-height'].top > R['ctl-strength'].top
-     && R['ctl-height'].left === R['ctl-strength'].left,
-     'row 3: Gradient, with Strength and Height stacked in the column beside it');
-  ok(R['ctl-font'].top > R['ctl-height'].top
-     && !['ctl-text', 'ctl-align', 'ctl-place', 'ctl-logo', 'ctl-strength'].some((k) => row('ctl-font', k))
-     && R['ctl-font'].w < L.slotW * 0.6,
-     'row 4: Font keeps its row, in the left half');
-  // Emphasis went into the half of that row that was already empty, which is
-  // why one more control cost the toolbar no height.
-  ok(row('ctl-font', 'ctl-emphasis') && R['ctl-font'].right <= R['ctl-emphasis'].left,
-     'row 4: Emphasis beside it, in the half that was empty');
-  ok(row('ctl-text', 'ctl-align') && row('ctl-text', 'ctl-place')
-     && R['ctl-text'].right <= R['ctl-align'].left && R['ctl-align'].right <= R['ctl-place'].left,
-     'row 5: Text, Align and Place across the width, in that order');
-  ok(row('ctl-show', 'ctl-eyebrow') && R['ctl-show'].left < R['ctl-eyebrow'].left,
-     'row 6: Show, then Eyebrow');
-  ok(R['ctl-bubbles'].top > R['ctl-show'].top && R['ctl-bubbles'].w >= L.slotW - 24,
-     'row 7: Bubbles last, across the full width');
+  ok(L.live === 16, `a headline card still offers sixteen groups -> ${L.live}`);
+  // ONE COLUMN: every row starts on the same left edge and no two share a
+  // top. That is the whole of the layout now, where seven rows of two and
+  // three used to be.
+  const lefts = new Set(Object.values(R).map((b) => b.left));
+  const tops = Object.values(R).map((b) => b.top);
+  ok(lefts.size === 1 && new Set(tops).size === tops.length,
+     `one column, one row per control -> ${lefts.size} left edge(s), ${tops.length} rows`);
+  ok(L.order.join(',') === 'ctl-logo,ctl-bubbles,ctl-support,ctl-social',
+     `Elements reads logo, bubbles, inset image, social comment -> ${L.order.join(',')}`);
+  ok(Object.values(R).every((b) => b.w >= L.slotW - 26),
+     'every row spans the column rather than sharing it');
   ok(L.boxed === 1, `one surface around the whole toolbar, not a box per panel -> ${L.boxed}`);
+  ok(L.panelW >= 300 && L.panelW <= 320,
+     `the panel is ${L.panelW}px, down from 360 and inside the 300-320 asked for`);
   ok(L.content <= L.visible + 1,
-     `the whole toolbar fits without scrolling at 1440x900 (${L.content} of ${L.visible})`);
+     `the whole panel fits without scrolling at 1440x900 (${L.content} of ${L.visible}, ` +
+     `where a headline card needed 667 of 638 before)`);
 
   // ---- and the canvas did not pay for the room
   const cards = {};

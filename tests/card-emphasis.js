@@ -130,8 +130,13 @@ const near = (a, b, t) => Math.abs(a - b) <= t;
   const onEvery = {};
   for (const k of ['headline', 'quote', 'text']) {
     await style(k);
+    // OFFERED, not DRAWN. Emphasis is on the inspector's Text tab, so
+    // `offsetParent` would answer "is that the tab I am on" rather than
+    // "does this style have the buttons" -- which is the question.
+    // `closest('[hidden]')` is `syncStyleBar()`'s own answer and the tab
+    // filter is pure CSS on `data-tab`, so the two cannot be confused.
     onEvery[k] = await page.evaluate(() =>
-      ['boldBtn', 'italicBtn'].every((id) => document.getElementById(id).offsetParent !== null));
+      ['boldBtn', 'italicBtn'].every((id) => !document.getElementById(id).closest('[hidden]')));
   }
   ok(Object.values(onEvery).every(Boolean),
      `the same controls are on the headline, quote and text toolbars -> `

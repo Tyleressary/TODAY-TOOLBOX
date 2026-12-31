@@ -1,0 +1,511 @@
+/* ===================================================================
+   THE ARTKIT DESIGN INSPECTOR
+   ===================================================================
+
+   The card panel as THREE TABS in one ~310px column: Background, Text,
+   Elements. It replaces a 24-column grid that put every control a style
+   owns on screen at once -- sixteen groups on a headline card, measured at
+   667px of content against 638px of room at 1440x900, so the column
+   scrolled at every common window size.
+
+   A COMPONENT, NOT A FORK OF THE DESIGN SYSTEM. `assets/toolbox.css` holds
+   the primitives every tool shares and is NOT edited by this file: the five
+   editorial tools, Split Image and the Calendar keep the controls they have.
+   Everything here is scoped to `.card-tools.is-inspector`, which only the
+   three workspaces running `social-card/app.js` carry -- TODAY Food keeps
+   the grid, which is why those rules stay in `social-card/style.css`.
+
+   NO NEW COLOUR IS DECLARED. Every value is an existing token or a measure
+   derived from one, the rule `assets/artkit/help.css` already follows, so
+   the inspector cannot drift from the palette the rest of Artkit is drawn
+   from. SELECTION IS PURPLE: `--select` says "this is the one you are on",
+   here for the active tab exactly as it does for a segmented button.
+
+   A TAB IS A CSS FILTER ON `data-tab`, NEVER THE `hidden` ATTRIBUTE, and
+   that is the decision the whole component rests on. `syncStyleBar()` in
+   `assets/carousel.js` writes `hidden` on every sync to say which groups
+   belong to the SELECTED CARD; a tab filter written the same way would be
+   undone by the next sync -- the fault this repository already records for
+   `data-brand-off`, where the Jenna font control came back because the
+   engine's one-shot hide was overwritten. Kept apart, the two compose:
+   `hidden` still means "not this card's", so every existing suite selector
+   reading `.control-group:not([hidden])` keeps its meaning AND its counts.
+   =================================================================== */
+
+/* ---------- the panel ---------- */
+
+/* The column itself. `.card-tools` already carries the height budget and
+   `overflow-y: auto` from style.css; what changes here is that it is a
+   flex column so the head stays put and the slot takes the rest. */
+.card-tools.is-inspector {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* ONE WORD, as drawn in the reference. The card type is already named by
+   the selector above the canvas, so the panel does not repeat it; the <h2>
+   carries `data-fixed`, which is what tells carousel.js to leave the text
+   alone on these three pages while TODAY Food keeps its dynamic title. */
+.card-tools.is-inspector .col-title {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  /* `.col-title` in assets/carousel.css is the rail's own small uppercase
+     heading, which this is not: it is the panel's title, in sentence case
+     like every label under it. */
+  text-transform: none;
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+
+/* ---------- the tab strip ---------- */
+
+/* A tray with the chosen pill inside it -- the segmented control's own
+   shape, at its own 2px/1px, because this IS that idea applied to
+   navigation and a second shape would read as a second kind of control.
+   NO ICONS, which the reference also has none of: three labels and their
+   padding render at about 215px of the 286 the slot gives, where an icon
+   on each would push "Background" past its own pill. */
+.card-tools.is-inspector .tools-tabs {
+  display: flex;
+  gap: 1px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-ctl);
+  background: var(--surface-2);
+}
+
+.card-tools.is-inspector .tools-tabs button {
+  appearance: none;
+  flex: 1 1 0;
+  min-width: 0;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-dim);
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  padding: 7px 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.card-tools.is-inspector .tools-tabs button:hover:not([aria-selected="true"]) {
+  background: var(--select-tint);
+  color: var(--text);
+}
+
+.card-tools.is-inspector .tools-tabs button[aria-selected="true"] {
+  background: var(--select);
+  color: #ffffff;
+}
+
+/* A TAB WITH NOTHING IN IT FOR THIS CARD IS NOT SHOWN -- a Commercial Break
+   Discussion card has only Colour and Emphasis, so it has no Elements tab
+   at all. The "a control with no answers can only make the card wrong" rule
+   the meme card's Align and the Franchise select already follow.
+   `display: none` and not the hidden attribute, for the reason at the head
+   of this file: the inspector owns nothing that carousel.js also writes. */
+.card-tools.is-inspector .tools-tabs button.is-empty { display: none; }
+
+/* ---------- the slot ---------- */
+
+/* ONE COLUMN. This overrides the 24-column grid in style.css, which stays
+   there because TODAY Food is still laid out by it. */
+.card-tools.is-inspector .tools-slot {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  row-gap: 0;
+  column-gap: 0;
+  padding: 4px 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+/* Each group is a row with a SUBTLE DIVIDER under it rather than a box of
+   its own: depth in this interface is ground against surface, and a card
+   per control would read as a dashboard. The last one carries none. */
+.card-tools.is-inspector .tools-slot > .tool-panel > .control-group,
+.card-tools.is-inspector .tools-slot > .control-group {
+  width: 100%;
+  min-height: 32px;
+  margin: 0;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+  box-sizing: border-box;
+}
+
+/* THE DIVIDER UNDER THE LAST VISIBLE ROW IS REMOVED IN SCRIPT, not in CSS,
+   and that is not a shortcut taken for want of a selector: the panels are
+   `display: contents`, so the last visible group is the last child of
+   whichever panel happens to hold it, and `:last-child` cannot see across
+   them. `ArtkitInspector` marks it instead, on the same pass that decides
+   which tabs have content. */
+.card-tools.is-inspector .tools-slot > .tool-panel > .control-group.is-last,
+.card-tools.is-inspector .tools-slot > .control-group.is-last { border-bottom: none; }
+
+/* ANYTHING THE ENGINE HAS HIDDEN STAYS HIDDEN, and this is the same
+   specificity trap as the group rule above, one level down: `.bubble-zoom`,
+   `.image-only` and the rest each set their own `display`, which outranks
+   the UA's `[hidden]`. Measured before this was added, the bubble zoom went
+   on drawing on a card with no bubble in it -- the control the conditional
+   rows exist to remove. */
+.card-tools.is-inspector .tools-slot [hidden] { display: none; }
+
+/* A GROUP THAT IS NOT THIS CARD'S STAYS OFF, and this rule has to be here
+   rather than left to style.css. `.control-group[hidden]` is (0,2,1) there;
+   the row rule above is (0,3,1) and later, so it would win and draw every
+   control of every style at once -- measured before this was added, a TODAY
+   headline card drew the Commercial Break Colour and Photo rows. It is the
+   trap this repository already records in those words: `.control-group`
+   sets `display: flex`, and an author rule outranks the UA's `[hidden]`
+   however the attribute is set. Same for a whole style's panel. */
+.card-tools.is-inspector .tools-slot .control-group[hidden] { display: none; }
+.card-tools.is-inspector .tools-slot .tool-panel[hidden] { display: none; }
+
+/* THE TAB FILTER ITSELF. `~=` so a group may name more than one tab, which
+   none does today and the next one might. */
+.card-tools.is-inspector .tools-slot[data-tab="background"] .control-group:not([data-tab~="background"]),
+.card-tools.is-inspector .tools-slot[data-tab="text"] .control-group:not([data-tab~="text"]),
+.card-tools.is-inspector .tools-slot[data-tab="elements"] .control-group:not([data-tab~="elements"]) {
+  display: none;
+}
+
+/* ---------- a row ---------- */
+
+/* INLINE BY DEFAULT -- label left, control right -- and STACKED where the
+   control is a row of chips or a full-width button that could not sit
+   beside its own label. Which of the two a group takes is DERIVED from what
+   it contains rather than from a list of class names, because a list is
+   exactly what goes stale: this repository has made that mistake twice and
+   records both. A group holding a picture's rows, a chip row or a column of
+   switches stacks; everything else is inline. */
+.card-tools.is-inspector .tools-slot .control-group {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.card-tools.is-inspector .tools-slot .control-group:has(> .image-rows),
+.card-tools.is-inspector .tools-slot .control-group:has(> .upload-slot),
+.card-tools.is-inspector .tools-slot .control-group:has(> .logo-row),
+.card-tools.is-inspector .tools-slot .control-group:has(> .bubble-row),
+.card-tools.is-inspector .tools-slot .control-group:has(> .bg-row),
+.card-tools.is-inspector .tools-slot .control-group:has(> .toggle-row),
+.card-tools.is-inspector .tools-slot .control-group:has(> .meme-photo-rows),
+.card-tools.is-inspector .tools-slot .control-group:has(> .meme-cap-controls),
+/* Jenna & Sheinelle's gradient group holds its switch AND the brand's four
+   approved colours, where TODAY's holds only the switch. Measured before
+   this line, the swatch row overflowed the group by 126px. Derived from
+   what the group CONTAINS, which is the whole point of the rule: the two
+   pages share one stylesheet and neither names the other. */
+.card-tools.is-inspector .tools-slot .control-group:has(> .grad-swatches) {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+/* SENTENCE CASE, scoped. `.control-label` in assets/toolbox.css keeps its
+   uppercase and its letter-spacing for every other tool in the toolbox --
+   the decision was that this reaches the inspector only. The label TEXT is
+   untouched: three suites read `Text style`, `Inset image` and
+   `Background image` off these elements. */
+.card-tools.is-inspector .tools-slot .control-label,
+.card-tools.is-inspector .tools-slot .slider-label {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+
+/* A stacked group's label is the quieter of the two, because it heads a
+   block rather than naming the thing beside it. */
+.card-tools.is-inspector .tools-slot .control-group:not(:has(> .image-rows)) > .control-label {
+  margin: 0;
+}
+
+/* ---------- controls inside a row ---------- */
+
+/* A slider takes the room the label leaves, and keeps the 150px the suite
+   pins -- measured, it gets more here than the 12-of-24 cell it had. */
+.card-tools.is-inspector .tools-slot input[type="range"] {
+  flex: 1 1 auto;
+  min-width: 150px;
+  width: auto;
+  margin: 0;
+}
+
+.card-tools.is-inspector .tools-slot .select-control {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 190px;
+}
+
+/* 32px rows, so the tray's own padding is what gives rather than the hit
+   area: 7px of button plus 2px of tray each side is 32 exactly. */
+.card-tools.is-inspector .tools-slot .segmented { flex: 0 0 auto; }
+.card-tools.is-inspector .tools-slot .segmented button { padding: 7px 10px; }
+
+/* The two chip rows sit right in an inline row and fill a stacked one. */
+.card-tools.is-inspector .tools-slot .ink-row,
+.card-tools.is-inspector .tools-slot .logo-row,
+.card-tools.is-inspector .tools-slot .bg-row,
+.card-tools.is-inspector .tools-slot .bubble-row { flex: 0 0 auto; }
+
+.card-tools.is-inspector .tools-slot .control-group:has(> .bg-row) > .bg-row,
+.card-tools.is-inspector .tools-slot .control-group:has(> .logo-row) > .logo-row { flex-wrap: wrap; }
+
+/* ---------- 24px swatches ---------- */
+
+/* The reference asks for 24x24, and both kinds take it: the ink swatches
+   were 18 (sized against a horizontal bar that no longer exists) and the
+   background swatches 26x32. `cover` is what keeps the 4:5 artwork
+   undistorted in a square box, so the asset needs no rebuild. */
+.card-tools.is-inspector .tools-slot .ink-swatch { width: 24px; height: 24px; }
+.card-tools.is-inspector .tools-slot .bg-swatch { width: 24px; height: 24px; }
+
+/* ---------- the toggle switch ---------- */
+
+/* THE SAME `<input type="checkbox">`, RESTYLED -- never a replacement
+   widget. That is the whole mechanism, and it is the one the export dialog
+   already used: `gradToggle.checked`, `eyebrowToggle.checked` and the nine
+   others go on reading and writing the element they always did, so not one
+   line of the engine's wiring changed. */
+.card-tools.is-inspector .tools-slot input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: 0 0 auto;
+  position: relative;
+  width: 34px;
+  height: 20px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-2);
+  cursor: pointer;
+  transition: background 0.16s ease, border-color 0.16s ease;
+}
+
+.card-tools.is-inspector .tools-slot input[type="checkbox"]::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(23, 23, 28, 0.25);
+  transition: transform 0.16s ease;
+}
+
+.card-tools.is-inspector .tools-slot input[type="checkbox"]:checked {
+  background: var(--select);
+  border-color: var(--select);
+}
+
+.card-tools.is-inspector .tools-slot input[type="checkbox"]:checked::after {
+  transform: translateX(14px);
+}
+
+.card-tools.is-inspector .tools-slot input[type="checkbox"]:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.card-tools.is-inspector .tools-slot input[type="checkbox"]:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* A switch's own words sit to its LEFT, so every row in the panel reads
+   label-then-control whether the label is the group's or the switch's. */
+.card-tools.is-inspector .tools-slot .check-label,
+.card-tools.is-inspector .tools-slot .toggle-row label {
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  margin: 0;
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--text);
+  cursor: pointer;
+}
+
+/* A Show group is a COLUMN of switches, one per line, rather than a row of
+   checkboxes crowded together: each is its own decision and reads as one. */
+.card-tools.is-inspector .tools-slot .toggle-row {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  width: 100%;
+  flex-wrap: nowrap;
+}
+
+/* ---------- upload buttons ---------- */
+
+/* A CLEAN BUTTON, never a native file input. The inset image, the social
+   comment and both Commercial Break pictures were already a `.btn-mini`
+   label over an `.sr-field` input; the background image is brought onto the
+   same pattern in `buildUploadSlot()`, so there is ONE way to add a picture
+   in the panel rather than two. */
+.card-tools.is-inspector .tools-slot .upload-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  width: 100%;
+}
+
+.card-tools.is-inspector .tools-slot .btn-upload {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 34px;
+  padding: 7px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-ctl);
+  background: var(--surface-2);
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  /* `.upload-group .upload-slot label` in style.css is the old caption's
+     uppercase, and this element IS a label inside that slot. Sentence case
+     like every other word in the panel. */
+  text-transform: none;
+  letter-spacing: 0;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+
+.card-tools.is-inspector .tools-slot .btn-upload:hover {
+  border-color: var(--select);
+  background: var(--select-tint);
+}
+
+.card-tools.is-inspector .tools-slot .btn-upload svg {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+}
+
+/* THE HIDDEN INPUT MUST ACTUALLY BE HIDDEN, and this is the specificity
+   trap a third time: the background image's input carries BOTH `file-input`
+   and `sr-field` -- it keeps `file-input` because tests/card-background.js
+   finds it by that class -- and `.card-tools .upload-group .file-input` in
+   style.css sets `width: 100%`, which outranks `.sr-field`'s 1px. Measured,
+   the input rendered 2505px wide and gave the whole PAGE a horizontal
+   scrollbar, which tests/card-invariants.js caught at three window sizes.
+   `setInputFiles` works on a clipped input, as it already does for the four
+   pictures that have always been built this way. */
+.card-tools.is-inspector .tools-slot .upload-slot .file-input.sr-field {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  border: 0;
+}
+
+/* The picture rows keep their own shape; only the label joins the rest. */
+.card-tools.is-inspector .tools-slot .image-rows { width: 100%; }
+
+.card-tools.is-inspector .tools-slot .image-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.card-tools.is-inspector .tools-slot .image-row .control-label { margin-right: auto; }
+
+.card-tools.is-inspector .tools-slot .image-hint {
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--text-dim);
+  line-height: 1.35;
+}
+
+/* ---------- narrow windows ---------- */
+
+/* Below the workspace's own stacking breakpoint the column is the page's
+   width, so the panel stops being a 310px track and the tabs spread. */
+@media (max-width: 1040px) {
+  .card-tools.is-inspector { max-height: none; }
+}
+
+/* ---------- the column's own track ---------- */
+
+/* 310px, inside the 300-320 the reference asks for, down from 360. The
+   `:has()` is on the grid itself, so no page needs a class of its own and
+   nothing here enumerates workspaces -- the shape `.builder-grid:not(:has(>
+   .rail-col))` in style.css already uses for Commercial Break's missing
+   card-type column. TODAY Food has no inspector and keeps its own track.
+
+   WHAT THIS DOES NOT DO, stated because the brief's goal depends on it:
+   it does NOT make the graphic bigger. `.canvas-col .card-stage` is
+   `min(560px, 100%, calc((100vh - 270px) * 0.8))`, so at 1440x900 the card
+   is HEIGHT-capped at 504 while the centre column already had ~300px of
+   width spare. The 50px this returns joins that slack. What the redesign
+   actually buys is vertical: measured, a headline card needed 667px of a
+   638px column and scrolled at every common window size. */
+/* INSIDE the workspace's own breakpoint, and that is not tidiness: these
+   selectors are more specific than the `@media (max-width: 1040px)` rule in
+   style.css that stacks the three columns, so unqualified they won WINS over
+   it and the columns stayed side by side on a phone. Measured, the canvas
+   came out 200px wide. The stacking rule is the one that keeps a click on
+   the card's corner from landing on a control, so this has to sit above it
+   rather than beside it. */
+@media (min-width: 1041px) {
+  .builder-grid:has(.card-tools.is-inspector) {
+    grid-template-columns: 200px minmax(0, 1fr) 310px;
+  }
+
+  .builder-grid:not(:has(> .rail-col)):has(.card-tools.is-inspector) {
+    grid-template-columns: minmax(0, 1fr) 310px;
+  }
+}
+
+/* ---------- the franchise row, above the tabs ---------- */
+
+/* SENTENCE CASE like every other label here. `.franchise-label` in
+   style.css is uppercase and letter-spaced, which is the old bar's voice;
+   this is the inspector-scoped override, exactly as `.control-label` and
+   `.col-title` take one. The width stays, so the two selects still line up
+   with each other. */
+.card-tools.is-inspector .franchise-row {
+  margin-bottom: 10px;
+}
+
+.card-tools.is-inspector .franchise-label {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text);
+}

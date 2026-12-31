@@ -532,7 +532,12 @@ const TOO_LONG = 'The content is too long to accommodate an image. '
   /* ---- the two names ---- */
 
   const names = await page.evaluate(() => ({
-    background: document.querySelector('#uploadRow .upload-slot label').textContent.trim(),
+    // THE CONTROL'S OWN LABEL, not the button inside it. The inspector
+    // replaced the bare file input with a `.btn-upload` label, so that
+    // selector now finds the BUTTON, whose words are an action ("Add
+    // background image"). The name of the control is the `.control-label`
+    // beside it, which is what this check is about.
+    background: document.querySelector('#uploadRow .control-label').textContent.trim(),
     inset: document.getElementById('imageLabel').textContent.trim(),
   }));
   ok(names.background === 'Background image' && names.inset === 'Inset image',
@@ -1016,6 +1021,12 @@ const TOO_LONG = 'The content is too long to accommodate an image. '
   for (const style of ['headline', 'quote', 'text']) {
     await setStyle(style);
     await page.evaluate(() => window.__card.clearSupportImage());
+    // THE GROUP IS ON THE ELEMENTS TAB. The panel shows one tab at a time
+    // now, so it has to be opened before the box can be measured -- the
+    // control is still OFFERED on every style, which is what this is about.
+    await page.evaluate(() => (window.__inspector
+      ? window.__inspector.reveal('#imageGroup') : null));
+    await page.waitForTimeout(150);
     const box = await page.evaluate(() => {
       const g = document.getElementById('imageGroup');
       const r = g.getBoundingClientRect();
