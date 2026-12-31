@@ -54,15 +54,16 @@
         <span class="control-label">Splits</span>
         <div class="segmented" id="splitsGroup">
           <button type="button" data-value="2" class="active">2-Split</button>
-          <!-- THE HERO SPLIT IS UNEVEN, 60/40, and its mirror sits beside it.
-               Both are two-panel, so they belong next to 2-Split rather than
-               at the end of the row. They are stored as PROPORTIONS, so the
-               same record is right at either size the row offers them on:
-               1440/960 on the 2400x1200 canvas, 1152/768 on 1920x1080. The
-               square disables them with no rule of its own -- see
-               SQUARE_ONLY_LAYOUT in app.js. -->
-          <button type="button" data-value="hero">Hero-Split (Left)</button>
-          <button type="button" data-value="hero-right">Hero-Split (Right)</button>
+          <!-- THE HERO SPLIT IS UNEVEN, 60/40, and it is two-panel, so it
+               belongs next to 2-Split rather than at the end of the row. It is
+               stored as a PROPORTION, so the same record is right at either
+               size the row offers it on: 1440/960 on the 2400x1200 canvas,
+               1152/768 on 1920x1080. The square disables it with no rule of
+               its own -- see SQUARE_ONLY_LAYOUT in app.js. A mirrored 40/60
+               twin shipped beside it and was removed by request; the label
+               carries no "(Left)" because there is no longer a side to tell
+               it apart from. -->
+          <button type="button" data-value="hero">Hero-Split</button>
           <button type="button" data-value="3">3-Split</button>
           <button type="button" data-value="4">4-Split</button>
           <button type="button" data-value="4g">4-Split (Grid)</button>
@@ -119,6 +120,6 @@
   <script src="../assets/artkit/back.js?v=1"></script>
 
   <script src="../assets/export-ui.js?v=1"></script>
-  <script src="app.js?v=13"></script>
+  <script src="app.js?v=14"></script>
 </body>
 </html>

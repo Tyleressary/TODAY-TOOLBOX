@@ -2,8 +2,11 @@
 //
 // Every layout this tool offered divided the canvas evenly — `getPanelRect()`
 // was `w / layout.count` — so a 2-split was always 1200/1200 on the 2400x1200
-// canvas. The supplied mockup asks for 1440 + 960, which is 60/40, and a
-// mirror of it.
+// canvas. The supplied mockup asks for 1440 + 960, which is 60/40.
+//
+// A mirrored 40/60 twin shipped beside it and was removed by request, so what
+// is left is one uneven layout. Its assertions came out with it; nothing that
+// carries weight did.
 //
 // THE CHECKS READ THE CANVAS, NOT THE LAYOUT. That is the lesson the Jenna &
 // Sheinelle text card cost: every assertion there read the layout object —
@@ -82,12 +85,6 @@ const ok = (c, m) => { console.log((c ? '  PASS  ' : '  FAIL  ') + m); if (!c) f
     ok(hero.runs.length === 1 && hero.runs[0].w === 12,
        `${size}: and its divider is the same 12px every other layout draws -> `
        + (hero.runs[0] ? hero.runs[0].w : 'none'));
-
-    const mirror = await shot(size, 'hero-right');
-    const medge = W - edge;
-    ok(mirror.runs.length === 1 && mirror.runs[0].centre === medge,
-       `${size}: the mirror divides at ${medge}, so the wide panel is on the right -> `
-       + mirror.runs.map((r) => r.centre).join(','));
   }
 
   // The mockup's own numbers, stated as themselves rather than derived, so the
@@ -110,18 +107,16 @@ const ok = (c, m) => { console.log((c ? '  PASS  ' : '  FAIL  ') + m); if (!c) f
   ok([even, three, four].every((s) => s.runs.every((r) => r.w === 12)),
      'and every one of those dividers is still 12px');
 
-  /* ---- the square, which the hero splits are deliberately not offered on ---- */
+  /* ---- the square, which the hero split is deliberately not offered on ---- */
 
   const sqHero = await shot('square', 'hero');
   ok(sqHero.disabled, 'the hero split is disabled on the square output');
-  const sqMirror = await shot('square', 'hero-right');
-  ok(sqMirror.disabled, 'and so is its mirror');
   ok(sqHero.active === '2',
-     'choosing the square while a hero split is live falls back to 2-Split -> '
+     'choosing the square while the hero split is live falls back to 2-Split -> '
      + sqHero.active);
 
   // That restriction needs no rule of its own: SQUARE_ONLY_LAYOUT is '2', and
-  // neither new id is '2'. This asserts the consequence rather than the cause,
+  // 'hero' is not '2'. This asserts the consequence rather than the cause,
   // which is what would catch a later layout being added without thinking
   // about the square.
   const sqAllowed = await page.evaluate(async () => {
@@ -133,7 +128,7 @@ const ok = (c, m) => { console.log((c ? '  PASS  ' : '  FAIL  ') + m); if (!c) f
   ok(sqAllowed.length === 1 && sqAllowed[0] === '2',
      'the square offers exactly one layout, as it always has -> ' + sqAllowed.join(','));
 
-  /* ---- the row the two buttons joined ---- */
+  /* ---- the row the button joined ---- */
 
   const row = await page.evaluate(() => {
     const g = document.getElementById('splitsGroup');
@@ -146,14 +141,16 @@ const ok = (c, m) => { console.log((c ? '  PASS  ' : '  FAIL  ') + m); if (!c) f
       pageOverflow: document.documentElement.scrollWidth > window.innerWidth,
     };
   });
-  ok(row.labels.length === 6
-     && row.labels[1] === 'Hero-Split (Left)' && row.labels[2] === 'Hero-Split (Right)',
-     'both hero buttons sit next to 2-Split, the other two-panel option -> '
+  // Plain `Hero-Split`, with no "(Left)": with no mirror beside it there is no
+  // side to tell it apart from, and this repository does not let a control name
+  // a choice that does not exist.
+  ok(row.labels.length === 5 && row.labels[1] === 'Hero-Split',
+     'the hero button sits next to 2-Split, the other two-panel option -> '
      + row.labels.join(' | '));
   ok(!row.clipped && !row.spills && !row.pageOverflow,
      'and the row still fits its panel with nothing clipped');
 
-  /* ---- a photograph lands in the panel it was put in, at both hero widths ---- */
+  /* ---- a photograph lands in the panel it was put in ---- */
 
   // A 1x1 of a known colour per panel, so which panel took which file can be
   // read off the canvas rather than inferred from the control that was used.

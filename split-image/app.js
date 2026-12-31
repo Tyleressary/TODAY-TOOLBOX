@@ -26,7 +26,6 @@
   const LAYOUTS = {
     '2': { count: 2, orientation: 'vertical' },
     'hero': { count: 2, orientation: 'vertical', fractions: [0.6, 0.4] },
-    'hero-right': { count: 2, orientation: 'vertical', fractions: [0.4, 0.6] },
     '3': { count: 3, orientation: 'vertical' },
     '4': { count: 4, orientation: 'vertical' },
     '4g': { count: 4, orientation: 'grid' },

@@ -333,14 +333,14 @@ BASE=http://localhost:9000 node tests/card-delete.js
   switched too, its fourth having gone with the panel inside it.
 - **`split-image.js`** — the Split Image tool's layouts, read off the CANVAS
   rather than off the layout object: the hero split dividing at 1440 of 2400
-  and 1152 of 1920 with its mirror at 960 and 768, the divider still the same
-  12px every other layout draws, and the four even layouts unmoved at their
-  own midpoints and thirds and quarters. Then the rules around it: both hero
-  buttons disabled on the square output with the selection falling back to
-  2-Split, the square still offering exactly one layout, the six-button row
-  fitting its panel with nothing clipped, and a file dropped on each slot
-  filling the panel it belongs to — checked by colour, so which panel took
-  which file is read from the pixels rather than inferred from the control.
+  and 1152 of 1920, the divider still the same 12px every other layout draws,
+  and the four even layouts unmoved at their own midpoints and thirds and
+  quarters. Then the rules around it: the hero button disabled on the square
+  output with the selection falling back to 2-Split, the square still offering
+  exactly one layout, the five-button row fitting its panel with nothing
+  clipped, and a file dropped on each slot filling the panel it belongs to —
+  checked by colour, so which panel took which file is read from the pixels
+  rather than inferred from the control.
 - **`card-quote.js`** — the Quote card: the reference composition read off the
   rendered canvas, the automatic sizing from a short quote to one too long for
   the card, a long source, no caption, the quotation marks added on commit,
